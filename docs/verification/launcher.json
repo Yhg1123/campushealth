@@ -1,0 +1,9 @@
+{
+  "executedAt": "2026-11-30T17:45:10.407Z",
+  "windowsBat": true,
+  "rebuildWhileRunning": true,
+  "fullStopStart": true,
+  "databaseCountsPreserved": true,
+  "students": 6,
+  "runtimeJarCopy": true
+}

@@ -1,0 +1,25 @@
+package cn.campushealth;
+
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+public class ApiErrors {
+    private static final Logger log = LoggerFactory.getLogger(ApiErrors.class);
+    @ExceptionHandler(ApiException.class)
+    ResponseEntity<?> business(ApiException e) { return error(e.status, e.getMessage()); }
+    @ExceptionHandler({DataIntegrityViolationException.class, ConcurrencyFailureException.class})
+    ResponseEntity<?> conflict(Exception e) { return error(409, "数据已变更、编号重复或关联约束不满足，请刷新后重试。"); }
+    @ExceptionHandler({HttpMessageNotReadableException.class, IllegalArgumentException.class})
+    ResponseEntity<?> invalid(Exception e) { return error(400, "请求内容或日期格式不正确。"); }
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<?> unexpected(Exception e) { log.error("Request failed: {}", e.getClass().getName()); return error(500, "服务暂时不可用，请查看服务日志。"); }
+    static ResponseEntity<?> error(int code, String message) { return ResponseEntity.status(code).body(Map.of("code", code, "message", message)); }
+}

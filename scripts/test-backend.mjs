@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {mkdir,writeFile,readFile} from 'node:fs/promises'
+import {openSync,closeSync} from 'node:fs'
+import {join} from 'node:path'
+import {randomBytes} from 'node:crypto'
+import net from 'node:net'
+import {root,jar,buildBackend} from './build.mjs'
+import {ensureDatabase,databaseQuery} from './database.mjs'
+
+const checks=[],testName='campus_health_test_'+randomBytes(6).toString('hex'),outDir=join(root,'backend','target')
+let child,config,port,created=false
+const delay=ms=>new Promise(done=>setTimeout(done,ms))
+const mark=name=>{checks.push(name);console.log('PASS '+name)}
+async function available(p){return new Promise(done=>{const s=net.createServer();s.on('error',()=>done(false));s.listen(p,'127.0.0.1',()=>s.close(()=>done(true)))})}
+async function start(){const fd=openSync(join(outDir,'integration-server.log'),'a');try{child=spawn('java',['-Dfile.encoding=UTF-8','-Duser.timezone=Asia/Shanghai','-jar',jar],{cwd:root,windowsHide:true,stdio:['ignore',fd,fd],env:{...process.env,CAMPUS_API_PORT:String(port),CAMPUS_DB_URL:`jdbc:mysql://127.0.0.1:${config.port}/${testName}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true`,CAMPUS_DB_USER:config.user,CAMPUS_DB_PASSWORD:config.password,CAMPUS_INITIAL_PASSWORD:'Campus@2026',CAMPUS_PROJECT_ID:'integration-test',CAMPUS_HEALTH_INSTANCE:testName,DEEPSEEK_API_KEY:''}})}finally{closeSync(fd)}for(let i=0;i<120;i++){if(child.exitCode!==null)throw Error('测试后端启动失败，查看 backend/target/integration-server.log');try{const r=await fetch(`http://127.0.0.1:${port}/api/health`,{signal:AbortSignal.timeout(800)});if(r.ok)return}catch{}await delay(300)}throw Error('测试后端启动超时')}
+async function stop(){if(child&&child.exitCode===null){child.kill();for(let i=0;i<50&&child.exitCode===null;i++)await delay(100)}}
+class Client{
+ constructor(){this.cookie='';this.csrf=''}
+ async request(path,{method='GET',body,headers={},expect=200}={}){const r=await fetch(`http://127.0.0.1:${port}/api`+path,{method,headers:{...(this.cookie?{Cookie:this.cookie}:{}),...(this.csrf?{'X-CSRF-Token':this.csrf}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{}),...headers},...(body!==undefined?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(10000)});const value=await r.json();assert.equal(r.status,expect,`${method} ${path}: ${JSON.stringify(value)}`);return {value,response:r}}
+ async login(username,password='Campus@2026'){const{value,response}=await this.request('/auth/login',{method:'POST',body:{username,password}});this.cookie=response.headers.getSetCookie()[0].split(';')[0];this.csrf=value.csrfToken;this.user=value.user;return this}
+ async get(path='/workspace'){return(await this.request(path)).value}
+ async post(path,body,expect=200){return(await this.request(path,{method:'POST',body,expect})).value}
+ async put(path,body,expect=200){return(await this.request(path,{method:'PUT',body,expect})).value}
+}
+try{
+ config=await ensureDatabase();await buildBackend();await mkdir(outDir,{recursive:true})
+ assert.match(testName,/^campus_health_test_[0-9a-f]+$/)
+ await databaseQuery(`CREATE DATABASE ${testName} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON ${testName}.* TO 'campus_health'@'127.0.0.1'`);created=true
+ for(let p=18080;p<18100;p++)if(await available(p)){port=p;break}assert.ok(port);await start()
+ const anonymous=new Client();await anonymous.request('/workspace',{expect:401})
+ await anonymous.post('/auth/login',{username:'DEMO-S001',password:'wrong'},401)
+ const admin=await new Client().login('DEMO-A001'),s1=await new Client().login('DEMO-S001'),s2=await new Client().login('DEMO-S002'),d1=await new Client().login('DEMO-D001'),d2=await new Client().login('DEMO-D002')
+ const initial=await admin.get(),students=initial.users.filter(u=>u.role==='学生')
+ assert.deepEqual(students.map(s=>s.name).sort(),['翁子衡','徐锦康','冯靖宸','刘勇志','王子煜','陈键'].sort());assert.equal(initial.serverDate,new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date()))
+ mark('真实MySQL迁移初始化、六位组员资料与密码登录')
+ const own=await s1.get();assert.equal(own.users.filter(u=>u.role==='学生').length,1);assert.ok(own.appointments.every(a=>a.studentId==='S001'));assert.ok(own.records.every(a=>a.studentId==='S001'));assert.ok(!JSON.stringify(own).includes('徐锦康'))
+ await s1.request('/health-records/S002',{expect:403});await s1.post('/admin/hospitals',{name:'unauthorized'},403)
+ await s1.request('/consultations',{method:'POST',body:{subject:'test',content:'test'},headers:{'X-CSRF-Token':''},expect:403})
+ await s1.request('/consultations',{method:'POST',body:{subject:'test',content:'test'},headers:{Origin:'https://untrusted.example'},expect:403})
+ mark('学生数据隔离、角色越权、CSRF和请求来源防护')
+ const date=new Date(initial.serverDate+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+3);const future=date.toISOString().slice(0,10)
+ const schedule=await admin.post('/admin/schedules',{hospitalId:'H001',typeId:'E001',date:future,start:'08:30',end:'09:30',capacity:1,status:'开放'})
+ const booked=await Promise.all([s1,s2].map(async client=>{try{return{client,result:await client.post('/appointments',{scheduleId:schedule.id,studentId:'S006'})}}catch(e){assert.match(e.message,/409/);return null}}))
+ const winners=booked.filter(Boolean);assert.equal(winners.length,1);const winner=winners[0].client,loser=winner===s1?s2:s1,booking=winners[0].result.id
+ let workspace=await admin.get(),ap=workspace.appointments.find(a=>a.id===booking);assert.equal(workspace.schedules.find(s=>s.id===schedule.id).reserved,1);assert.equal(ap.studentId,winner.user.id)
+ await loser.post(`/appointments/${booking}/cancel`,{reason:'越权测试',version:ap.version},403)
+ await admin.post(`/appointments/${booking}/confirm`,{version:ap.version});await admin.post(`/appointments/${booking}/confirm`,{version:ap.version},409)
+ ap=(await winner.get()).appointments.find(a=>a.id===booking)
+ await winner.post(`/appointments/${booking}/cancel`,{reason:'自动化测试取消',version:ap.version});await winner.post(`/appointments/${booking}/cancel`,{reason:'重复取消',version:ap.version},409)
+ workspace=await admin.get();assert.equal(workspace.schedules.find(s=>s.id===schedule.id).reserved,0);assert.equal(workspace.appointments.find(a=>a.id===booking).status,'已取消')
+ mark('并发抢最后名额、禁止超额、预约确认版本冲突与取消释放')
+ const c=await s1.post('/consultations',{subject:'测试问诊流程',content:'仅用于验证问诊和归档。'})
+ const accepts=await Promise.all([d1,d2].map(async client=>{try{await client.post(`/consultations/${c.id}/accept`);return client}catch(e){assert.match(e.message,/409/);return null}}));assert.equal(accepts.filter(Boolean).length,1)
+ const owner=accepts.find(Boolean),other=owner===d1?d2:d1
+ await other.post(`/consultations/${c.id}/messages`,{content:'越权'},403);await s2.post(`/consultations/${c.id}/messages`,{content:'越权'},403)
+ await owner.post(`/consultations/${c.id}/messages`,{content:'医生测试回复'});await s1.post(`/consultations/${c.id}/messages`,{content:'学生测试补充'});await owner.post(`/consultations/${c.id}/messages`,{content:'   '},400)
+ await owner.post(`/consultations/${c.id}/close`,{summary:'自动化测试病历摘要。'});await owner.post(`/consultations/${c.id}/close`,{summary:'重复归档'},409)
+ workspace=await s1.get();assert.equal(workspace.consultations.find(x=>x.id===c.id).messages.length,3);assert.equal(workspace.records.filter(r=>r.sourceId===c.id).length,1)
+ mark('并发唯一接诊、消息归属、结束只读与事务归档')
+ await s1.post('/surveys/WJ001/submissions',{version:2,answers:{}},400)
+ const answers={q1:'6至8小时',q2:'每周1至2次',q3:['规律作息'],q4:'测试回答'}
+ await s1.post('/surveys/WJ001/submissions',{version:999,answers},400)
+ const submission=await s1.post('/surveys/WJ001/submissions',{version:2,answers});await s1.post('/surveys/WJ001/submissions',{version:2,answers},409)
+ const old=(await admin.get()).surveys.find(s=>s.id==='WJ001'),clone=JSON.parse(JSON.stringify(old));clone.id=null;clone.seriesCode='WJ001';clone.title='自动化测试V3';clone.reviewerId='D002';clone.questions[0].title='新版本题干'
+ const next=await admin.post('/surveys',clone);await admin.post(`/surveys/${next.id}/publish`)
+ await admin.post('/surveys',{...old,title:'试图覆盖已发布版本'},409)
+ await d2.post(`/submissions/${submission.id}/review`,{approve:true,comment:''},403)
+ await d1.post(`/submissions/${submission.id}/review`,{approve:false,comment:''},400)
+ await d1.post(`/submissions/${submission.id}/review`,{approve:true,comment:'已核对测试数据。'});await d1.post(`/submissions/${submission.id}/review`,{approve:true,comment:''},409)
+ workspace=await s1.get();const assessment=workspace.assessments.find(a=>a.submissionId===submission.id);assert.equal(assessment.score,50);assert.match(assessment.questionSnapshot[0].title,/睡眠/);assert.equal(assessment.ruleSnapshot.version,1)
+ mark('问卷必答和选项校验、重复提交、版本冻结与指定医生审核')
+ const originalRule=(await admin.get()).rules.find(r=>r.id==='R001')
+ await admin.put('/admin/rules/R001',{...originalRule,description:'更新规则说明，不覆盖旧评估。',enabled:true})
+ const preserved=(await s1.get()).assessments.find(a=>a.id===assessment.id);assert.equal(preserved.ruleSnapshot.version,1);assert.equal((await admin.get()).rules.filter(r=>r.type==='评级规则'&&r.enabled).length,1)
+ mark('规则新版本与历史评估输入、题目、规则快照保留')
+ const currentAppointment=initial.appointments.find(a=>a.id==='YY20261129003'),futureAppointment=initial.appointments.find(a=>a.id==='YY20261201001')
+ const values={version:currentAppointment.version,date:initial.serverDate,height:162.5,weight:52.5,systolic:110,diastolic:72,summary:'自动化测试体检数据。'}
+ await d2.post(`/appointments/${currentAppointment.id}/result`,values,403)
+ await d1.post(`/appointments/${futureAppointment.id}/result`,{...values,version:futureAppointment.version},400)
+ await d1.post(`/appointments/${currentAppointment.id}/result`,{...values,height:500},400)
+ await d1.post(`/appointments/${currentAppointment.id}/result`,values)
+ workspace=await s2.get();assert.equal(workspace.appointments.find(a=>a.id===currentAppointment.id).status,'已完成');assert.equal(workspace.records.filter(r=>r.sourceId===currentAppointment.id).length,1);assert.equal(Number(workspace.records.find(r=>r.sourceId===currentAppointment.id).values.height),162.5)
+ mark('本院医生权限、测量日期和数值校验、体检结果与档案原子保存')
+ const account=await admin.post('/admin/users',{name:'接口测试用户',number:'TESTUSER001',role:'学生',department:'接口测试班',phone:'未填写',enabled:true,initialPassword:'CampusTemp@2026'})
+ const temporary=await new Client().login('TESTUSER001','CampusTemp@2026');assert.equal(temporary.user.mustChangePassword,true)
+ await temporary.post('/consultations',{subject:'首次登录',content:'应先改密'},403)
+ await temporary.post('/auth/password',{currentPassword:'CampusTemp@2026',newPassword:'CampusNew@2026'})
+ await temporary.request('/workspace',{expect:401});await new Client().post('/auth/login',{username:'TESTUSER001',password:'CampusTemp@2026'},401)
+ const changed=await new Client().login('TESTUSER001','CampusNew@2026');assert.equal(changed.user.mustChangePassword,false)
+ let accountRow=(await admin.get()).users.find(u=>u.id===account.id);await admin.post(`/admin/users/${account.id}/status`,{enabled:false,version:accountRow.version});await changed.request('/workspace',{expect:401})
+ const self=(await admin.get()).users.find(u=>u.id==='A001');await admin.put('/admin/users/A001',{...self,enabled:false},400)
+ mark('创建真实账号、首次改密、旧会话失效、停用与管理员保护')
+ const hospital=await admin.post('/admin/hospitals',{name:'测试医院',address:'测试地址',phone:'未填写',hours:'工作日',enabled:true})
+ let h=(await admin.get()).hospitals.find(x=>x.id===hospital.id)
+ await admin.put(`/admin/hospitals/${hospital.id}`,{...h,name:'测试医院新名称'});await admin.put(`/admin/hospitals/${hospital.id}`,{...h,name:'过期修改'},409)
+ h=(await admin.get()).hospitals.find(x=>x.id===hospital.id);await admin.post(`/admin/hospitals/${hospital.id}/status`,{enabled:false,version:h.version})
+ await admin.post('/admin/schedules',{hospitalId:h.id,typeId:'E001',date:future,start:'13:00',end:'14:00',capacity:1,status:'开放'},400)
+ const exported=await admin.get('/admin/export'),encoded=JSON.stringify(exported);assert.ok(!encoded.includes('password_hash'));assert.ok(!encoded.includes('Campus@2026'));assert.ok(!encoded.includes('csrfToken'));await s1.request('/admin/export',{expect:403})
+ mark('基础资料CRUD版本检查、停用引用保护与脱敏数据导出')
+ const hashes=await databaseQuery(`SELECT COUNT(*) FROM ${testName}.sys_users WHERE password_hash LIKE '$2%'`);assert.equal(Number(hashes),(await admin.get()).users.length)
+ await stop();await start();const persisted=await new Client().login('DEMO-S001');workspace=await persisted.get();assert.equal(workspace.consultations.find(x=>x.id===c.id).status,'已结束');assert.equal(workspace.assessments.find(a=>a.id===assessment.id).score,50)
+ mark('密码BCrypt哈希保存及服务重启后的MySQL持久化')
+ await writeFile(join(outDir,'integration-report.json'),JSON.stringify({executedAt:new Date().toISOString(),database:'MySQL 8',isolatedSchema:true,checks,errors:[]},null,2));console.log(`Completed ${checks.length} backend integration checks.`)
+}catch(error){console.error(error);process.exitCode=1}
+finally{await stop();if(created){assert.match(testName,/^campus_health_test_[0-9a-f]+$/);await databaseQuery(`REVOKE ALL PRIVILEGES ON ${testName}.* FROM 'campus_health'@'127.0.0.1'; DROP DATABASE ${testName}`).catch(e=>console.error('测试库清理失败：'+e.message))}}

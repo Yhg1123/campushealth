@@ -1,0 +1,5 @@
+<script setup>
+defineProps({ value: String })
+const colors={待确认:'amber',已确认:'blue',已取消:'gray',已完成:'green',待接诊:'amber',进行中:'blue',已结束:'gray',已撤销:'gray',待审核:'amber',已退回:'red',已通过:'green',已发布:'green',草稿:'gray',已关闭:'gray',启用:'green',停用:'gray',开放:'green',关闭:'gray',资料待补充:'amber',已归档:'green'}
+</script>
+<template><span class="status-tag" :class="colors[value]||'blue'">{{value}}</span></template>

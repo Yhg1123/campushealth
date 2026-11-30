@@ -1,0 +1,18 @@
+{
+  "name": "campus-health-suite",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/launcher.mjs start",
+    "stop": "node scripts/launcher.mjs stop",
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/test-backend.mjs",
+    "test:unit": "npm --prefix frontend test",
+    "test:ui": "node scripts/test-ui.mjs",
+    "test:backup": "node scripts/test-backup.mjs",
+    "test:load": "node scripts/test-load.mjs",
+    "backup": "node scripts/launcher.mjs backup",
+    "sync": "node scripts/sync-gitee.mjs"
+  }
+}

@@ -1,0 +1,16 @@
+.runtime/
+frontend/node_modules/
+frontend/test-results/
+backend/target/
+.env*
+!.env.example
+backups/
+*.log
+*.sql.gz
+defense_ppt/generated_raw/
+defense_ppt/slide_pngs_final/
+defense_ppt/*.pptx
+defense_ppt/*.png
+defense_ppt/evidence/*.png
+.DS_Store
+frontend/docs/页面截图/

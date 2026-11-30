@@ -1,0 +1,44 @@
+{
+  "slides": 18,
+  "aspect_ratio": "16:9",
+  "slide_image_size": [
+    1920,
+    1080
+  ],
+  "full_slide_pictures": 18,
+  "editable_content_shapes": 0,
+  "speaker_notes": 18,
+  "unique_slide_images": 18,
+  "pptx_sha256": "77a4f70e8fb045aa9d93d1632a94b25b4c63ee7dc05ae2d2809a53e320f7eb3f",
+  "evidence_pages": [
+    4,
+    6,
+    7,
+    8,
+    9,
+    12,
+    13,
+    14
+  ],
+  "visual_review": "逐页生成图及8张证据合成页已检查；全页预览已检查。",
+  "image_hashes": [
+    "23c3d05666f76ef5daee9ac14657d523b421948f378be0701dce63dbf87c6426",
+    "87988c40c6ea983c0fd4a20f07e755e915abec860750360cbc027a125ef3a390",
+    "5a523557ea12b59f4a77c41055727c2aafef1386ae1679ca95b3bcba3327231e",
+    "9831b16e650feec5b0d89b66cef667f93f1b226ad90d7a9326bcca76e650300b",
+    "ca3ebc6bf9658de7fa9456476c472c5f1d57a26e9e6fed3436404b91a4904c53",
+    "0a04ccbf771eb44417c151f620973499ad92d24fd692f8451e2287f037ca682c",
+    "b81ea928c1652382e9078fa634c909367f47d2b965367796f8b9db3cfaebd2bb",
+    "1660ae9d07da64c429c846e4b2a6a3e37afbc4cebfe39bee6ded7e6301941d96",
+    "66ee6c13f01d8d3c262f37adaf9525e2d04c2c16985572b2d3293ae57d1bc369",
+    "ea3784d371b7f32d4017815da1707e1b4a07bb6e72d57322d477c7b99045dc39",
+    "b11f2931eb4abf8508c0bc20e0625a683c71e50d2c02c952aa56657ae7018be8",
+    "9a9c1054bfdade03d824713ecea241fce9d256b49a3fbefe60f7ab43e8f33cd1",
+    "85d78a34f07e5488ae681135c257551639c2d74a6d6de7c5243d00f9d6d60e8a",
+    "ac82ad6955fad9f978ce22cf94455d8dd528745051efcaf3a2498dc023997fd9",
+    "c2989fe24fde42f513491f3f4dadd9674eadf677e22cb4e06e889a44c928512c",
+    "74593f576d140a83aa9e78fad8cd2f3d04a67de44c5e0e54ec654e53ca9e1895",
+    "ec9d459665e8bb8f44b52f3d6101d0d824645e43e9b4038a1a40948fb05090fe",
+    "5ed304c2ac7880032057c5f00df6a715c3bd7a1218f634bd9f835c3c7e7d69d2"
+  ]
+}

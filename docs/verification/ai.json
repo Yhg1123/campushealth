@@ -1,0 +1,8 @@
+{
+  "provider": "DeepSeek",
+  "realRequest": true,
+  "httpStatus": 200,
+  "draftCharacters": 735,
+  "archivedWithoutApproval": false,
+  "executedAt": "2026-11-30T17:22:32.380Z"
+}
