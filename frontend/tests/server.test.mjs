@@ -28,3 +28,17 @@ test('静态服务、身份检查、错误路径与请求方法', async t => {
   const traversal=await new Promise((done,reject)=>http.get(base+'/..%5cpackage.json',res=>{res.resume();done(res.statusCode)}).on('error',reject))
   assert.equal(traversal,403)
 })
+
+test('API代理保留浏览器Host和Origin，以支持不同本地访问地址',async t=>{
+  const backend=http.createServer((req,res)=>{req.resume();res.setHeader('Content-Type','application/json');res.end(JSON.stringify({host:req.headers.host,origin:req.headers.origin}))})
+  backend.listen(0,'127.0.0.1');await once(backend,'listening')
+  const proxy=createPreviewServer({apiPort:backend.address().port})
+  proxy.listen(0,'127.0.0.1');await once(proxy,'listening')
+  t.after(async()=>{await new Promise(done=>proxy.close(done));await new Promise(done=>backend.close(done))})
+  const host=`campushealth.test:${proxy.address().port}`,origin=`http://${host}`
+  const result=await new Promise((done,reject)=>{
+    const request=http.request({hostname:'127.0.0.1',port:proxy.address().port,path:'/api/auth/login',method:'POST',headers:{Host:host,Origin:origin,'Content-Type':'application/json'}},response=>{let body='';response.setEncoding('utf8');response.on('data',chunk=>body+=chunk);response.on('end',()=>done(JSON.parse(body)))})
+    request.on('error',reject);request.end('{}')
+  })
+  assert.deepEqual(result,{host,origin})
+})

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import http from 'node:http'
 import { once } from 'node:events'
+import {createHash} from 'node:crypto'
 
 const source=fileURLToPath(new URL('../../',import.meta.url))
 function run(command,args,cwd){return new Promise((done,reject)=>{let output='';const child=spawn(command,args,{cwd,windowsHide:true,windowsVerbatimArguments:process.platform==='win32'&&command.toLowerCase().endsWith('cmd.exe')});child.stdout.on('data',data=>output+=data);child.stderr.on('data',data=>output+=data);child.on('error',reject);child.on('exit',code=>code===0?done(output):reject(Error(output)))})}
@@ -23,13 +24,15 @@ test('中文空格路径BAT、端口避让、并发重复启动与安全停止',
   })
   for(const path of ['scripts','frontend/scripts','frontend/src','frontend/dist'])await mkdir(join(root,path),{recursive:true})
   await copyFile(join(source,'scripts','preview-launcher.mjs'),launcher)
+  for(const file of ['database-health.mjs','database.mjs'])await copyFile(join(source,'scripts',file),join(root,'scripts',file))
   await copyFile(join(source,'frontend','scripts','serve.mjs'),join(root,'frontend','scripts','serve.mjs'))
   await copyFile(join(source,'一键启动.bat'),join(root,'一键启动.bat'))
   for(const file of ['package.json','vite.config.js','index.html'])await writeFile(join(root,'frontend',file),'fixture')
   await writeFile(join(root,'frontend/dist/index.html'),'<h1>Fixture</h1>')
-  // Occupy a candidate port with an unrelated app; the launcher must leave it alone.
+  // A test preview of this project must never become the user's running app.
+  const testProjectId=createHash('sha256').update(resolve(root).toLowerCase()).digest('hex').slice(0,20)
   for(let port=5173;port<=5182;port++){
-    const server=http.createServer((req,res)=>res.end('unrelated-app'))
+    const server=http.createServer((req,res)=>res.end(req.url==='/__campus_health/status'?JSON.stringify({service:'campus-health-preview',projectId:testProjectId,isolated:true,instanceId:'isolated-test',pid:process.pid}):'unrelated-app'))
     try{server.listen(port,'127.0.0.1');await once(server,'listening');occupied=server;break}catch{server.close()}
   }
   assert.ok(occupied,'A candidate port must be available for the collision test')

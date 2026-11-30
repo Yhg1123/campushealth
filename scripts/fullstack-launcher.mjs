@@ -11,7 +11,7 @@ const runtime=join(root,'.runtime'),action=process.argv[2]||'start'
 const preview=join(root,'scripts','preview-launcher.mjs'),delay=ms=>new Promise(done=>setTimeout(done,ms))
 async function withLock(fn){await mkdir(runtime,{recursive:true});const path=join(runtime,'app.lock');let acquired=false;for(let i=0;i<240;i++){try{const handle=await open(path,'wx');await handle.writeFile(String(process.pid));await handle.close();acquired=true;break}catch(error){if(error.code!=='EEXIST')throw error;try{const pid=Number(await readFile(path,'utf8'));if(pid>0){try{process.kill(pid,0)}catch{await unlink(path).catch(()=>{})}}}catch{}if(i===0)console.log('另一个启动操作正在进行，请稍候……');await delay(250)}}if(!acquired)throw Error('已有启动操作尚未完成，请查看启动窗口。');try{return await fn()}finally{await unlink(path).catch(()=>{})}}
 async function currentPreview(){try{return JSON.parse(await readFile(join(runtime,'service.json'),'utf8'))}catch{return null}}
-async function previewHealth(record){try{const r=await fetch(`http://127.0.0.1:${record.port}/__campus_health/status`,{signal:AbortSignal.timeout(1200)});const data=await r.json();return data.projectId===projectId?data:null}catch{return null}}
+async function previewHealth(record){try{const r=await fetch(`http://127.0.0.1:${record.port}/__campus_health/status`,{signal:AbortSignal.timeout(1200)});const data=await r.json();return data.projectId===projectId&&!data.isolated?data:null}catch{return null}}
 async function start(){
  await buildFrontend();const backend=await ensureBackend(),front=await currentPreview(),info=front&&await previewHealth(front)
  if(info&&(info.mode!=='full-stack'||info.apiPort!==backend.port||info.serverVersion!==serverVersion))await run(process.execPath,[preview,'stop'])

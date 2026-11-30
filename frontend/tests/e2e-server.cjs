@@ -5,8 +5,8 @@ const checks=[],errors=[],roles={student:'高校学生',doctor:'医生',admin:'�
 let browser,page
 const mark=name=>{checks.push(name);console.log('PASS '+name)}
 async function snapshot(p=page){const response=await p.request.get(base+'api/workspace');assert.equal(response.status(),200);return response.json()}
-async function login(p,role,username=accounts[role],password='Campus@2026'){
- await p.goto(base);await p.locator('.login-form').waitFor()
+async function login(p,role,username=accounts[role],password='Campus@2026',url=base){
+ await p.goto(url);await p.locator('.login-form').waitFor()
  await p.getByRole('button',{name:roles[role],exact:true}).click();await p.locator('[name="username"]').fill(username);await p.getByLabel('登录密码').fill(password);await p.getByRole('button',{name:'登录平台',exact:true}).click();await p.locator('.app-shell').waitFor()
 }
 async function nav(name){const toggle=page.getByRole('button',{name:'打开导航',exact:true});if(await toggle.isVisible()&&!await page.locator('.sidebar.expanded').count())await toggle.click();await page.getByRole('navigation').getByRole('button',{name:new RegExp('^'+name)}).click();await page.waitForFunction(label=>document.querySelector('.breadcrumb strong')?.textContent===label,name)}
@@ -22,6 +22,15 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  for(const role of Object.keys(roles))await login(pages[role],role)
  assert.equal((await snapshot(pages.student)).profile.name,'翁子衡');assert.equal(await pages.student.getByLabel('切换演示身份').count(),0)
  mark('真实账号登录、错误密码提示及移除身份伪切换')
+ const alias=new URL(base);alias.hostname='campushealth.localhost'
+ for(const role of Object.keys(roles)){
+  const context=await browser.newContext(),aliasPage=await context.newPage();page=aliasPage
+  await login(aliasPage,role,accounts[role],'Campus@2026',alias.href)
+  const result=await aliasPage.evaluate(async()=>{const response=await fetch('/api/workspace');return{status:response.status,body:await response.json()}})
+  assert.equal(result.status,200);assert.equal(result.body.profile.studentNo,accounts[role]);await aliasPage.reload();await aliasPage.locator('.app-shell').waitFor();await context.close()
+ }
+ page=pages.student
+ mark('非默认本地域名下三种角色登录、会话与刷新均正常')
  const menus={student:['健康首页','体检预约','健康问诊','健康档案','健康问卷','评级与风险提示','个人资料'],doctor:['医生工作台','问诊处理','问卷审核','体检结果录入','授权健康档案'],admin:['管理概览','人员与账号','医院信息','体检类型','体检排班','预约管理','问诊管理','健康档案','问卷管理','评估规则','评级与风险记录','首页轮播图','操作日志']}
  for(const role of Object.keys(menus)){page=pages[role];for(const name of menus[role]){await nav(name);assert.ok((await page.locator('.content').innerText()).length>25)}}
  mark('数据库驱动的三类角色25个工作页面均可访问')

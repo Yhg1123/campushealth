@@ -1,0 +1,28 @@
+{
+  "executedAt": "2026-11-30T18:08:29.500Z",
+  "databaseRecovery": {
+    "gracefulStopSimulatesUnavailableProcess": true,
+    "recoveredAutomatically": true,
+    "elapsedMs": 18702,
+    "newProcess": true,
+    "businessRowCountsUnchanged": true
+  },
+  "logins": [
+    {
+      "username": "DEMO-S001",
+      "role": "student",
+      "status": 200
+    },
+    {
+      "username": "DEMO-D001",
+      "role": "doctor",
+      "status": 200
+    },
+    {
+      "username": "DEMO-A001",
+      "role": "admin",
+      "status": 200
+    }
+  ],
+  "errors": []
+}

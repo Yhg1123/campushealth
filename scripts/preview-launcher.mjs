@@ -23,7 +23,7 @@ async function inspect(port) {
     const response = await fetch(`http://127.0.0.1:${port}/__campus_health/status`, { signal: AbortSignal.timeout(900), redirect: 'error' })
     if (!response.ok) return null
     const info = await response.json()
-    return info.service === serviceName && info.projectId === projectId ? info : null
+    return info.service === serviceName && info.projectId === projectId && !info.isolated ? info : null
   } catch { return null }
 }
 

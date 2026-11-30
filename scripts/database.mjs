@@ -44,11 +44,11 @@ export async function ensureDatabase(){
  }
  const out=openSync(join(runtime,'mysql.log'),'a'),err=openSync(join(runtime,'mysql-error.log'),'a')
  let child
- try{child=spawn(mysqld,['--no-defaults',`--basedir=${dirname(dirname(mysqld))}`,`--datadir=${dataDir}`,`--port=${c.port}`,'--bind-address=127.0.0.1','--mysqlx=OFF','--skip-log-bin','--character-set-server=utf8mb4','--collation-server=utf8mb4_unicode_ci','--console'],{cwd:runtime,detached:true,windowsHide:true,stdio:['ignore',out,err]})}finally{closeSync(out);closeSync(err)}
+ try{child=spawn(mysqld,['--no-defaults',`--basedir=${dirname(dirname(mysqld))}`,`--datadir=${dataDir}`,`--port=${c.port}`,'--bind-address=127.0.0.1','--mysqlx=OFF','--skip-log-bin','--character-set-server=utf8mb4','--collation-server=utf8mb4_unicode_ci',`--log-error=${join(dbRoot,'mysql-error.log')}`],{cwd:runtime,detached:true,windowsHide:true,stdio:['ignore',out,err]})}finally{closeSync(out);closeSync(err)}
  let spawnError;child.on('error',e=>spawnError=e);child.unref();c.pid=child.pid;await saveConfig(c)
  for(let attempt=0;attempt<120;attempt++){
   if(spawnError)throw spawnError
-  if(child.exitCode!==null)throw Error('MySQL 启动失败，请检查 .runtime/mysql-error.log。')
+  if(child.exitCode!==null)throw Error('MySQL 启动失败，请检查 '+join(dbRoot,'mysql-error.log')+' 和 .runtime/mysql-error.log。')
   try{
    if(!c.initialized){
     // Credentials are passed over stdin and stored only in ignored local config.
@@ -58,7 +58,7 @@ export async function ensureDatabase(){
    await databaseQuery('SELECT 1');console.log(`MySQL 已就绪：127.0.0.1:${c.port} / campus_health`);return c
   }catch{await delay(300)}
  }
- throw Error('数据库未在预期时间内就绪，请查看 .runtime/mysql-error.log。')
+ throw Error('数据库未在预期时间内就绪，请查看 '+join(dbRoot,'mysql-error.log')+'。')
 }
 export async function stopDatabase(){const c=await readDatabaseConfig();if(!c)return;try{const dir=await databaseQuery('SELECT @@datadir');if(resolve(dir).toLowerCase()!==resolve(dataDir).toLowerCase())throw Error('数据库实例身份不匹配。');await command(executable('mysqladmin'),[`--defaults-extra-file=${await clientFile(c)}`,'shutdown']);console.log('项目数据库已停止。')}catch(error){if(!await available(c.port))throw error}}
 export async function backupDatabase(){const c=await ensureDatabase();const folder=join(root,'backups');await mkdir(folder,{recursive:true});const file=join(folder,`campus_health_${new Date().toISOString().replace(/[:.]/g,'-')}.sql`);const sql=await command(executable('mysqldump'),[`--defaults-extra-file=${await clientFile(c)}`,'--single-transaction','--routines','--triggers','--set-gtid-purged=OFF',c.name]);await writeFile(file,sql+'\n',{mode:0o600});return file}

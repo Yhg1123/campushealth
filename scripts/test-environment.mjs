@@ -22,7 +22,7 @@ export async function isolatedEnvironment(){
   await mkdir(join(root,'frontend','test-results'),{recursive:true});const log=openSync(join(root,'frontend','test-results','backend.log'),'a')
   try{backend=spawn('java',['-Dfile.encoding=UTF-8','-Duser.timezone=Asia/Shanghai','-jar',jar],{cwd:root,windowsHide:true,stdio:['ignore',log,log],env:{...process.env,CAMPUS_API_PORT:String(apiPort),CAMPUS_DB_URL:`jdbc:mysql://127.0.0.1:${database.port}/${name}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true`,CAMPUS_DB_USER:database.user,CAMPUS_DB_PASSWORD:database.password,CAMPUS_INITIAL_PASSWORD:'Campus@2026',CAMPUS_PROJECT_ID:'ui-integration',CAMPUS_HEALTH_INSTANCE:name,DEEPSEEK_API_KEY:''}})}finally{closeSync(log)}
   let ready=false;for(let i=0;i<120;i++){if(backend.exitCode!==null)throw Error('UI测试后端启动失败。');try{if((await fetch(`http://127.0.0.1:${apiPort}/api/health`,{signal:AbortSignal.timeout(900)})).ok){ready=true;break}}catch{}await delay(300)}assert.ok(ready,'UI测试服务启动超时')
-  proxy=createPreviewServer({apiPort,instanceId:name});await new Promise((done,reject)=>{proxy.once('error',reject);proxy.listen({port:frontPort,host:'127.0.0.1',backlog:2048},done)})
+  proxy=createPreviewServer({apiPort,instanceId:name,isolated:true});await new Promise((done,reject)=>{proxy.once('error',reject);proxy.listen({port:frontPort,host:'127.0.0.1',backlog:2048},done)})
   return{url:`http://127.0.0.1:${frontPort}/`,apiPort,database:name,proxy,close}
  }catch(error){await close();throw error}
 }

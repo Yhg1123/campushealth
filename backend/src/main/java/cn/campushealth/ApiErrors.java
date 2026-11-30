@@ -5,6 +5,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -17,6 +19,8 @@ public class ApiErrors {
     ResponseEntity<?> business(ApiException e) { return error(e.status, e.getMessage()); }
     @ExceptionHandler({DataIntegrityViolationException.class, ConcurrencyFailureException.class})
     ResponseEntity<?> conflict(Exception e) { return error(409, "数据已变更、编号重复或关联约束不满足，请刷新后重试。"); }
+    @ExceptionHandler({DataAccessResourceFailureException.class,CannotCreateTransactionException.class})
+    ResponseEntity<?> unavailable(Exception e) { return error(503, "数据库连接暂时不可用，请稍后重试或使用一键启动重新连接。"); }
     @ExceptionHandler({HttpMessageNotReadableException.class, IllegalArgumentException.class})
     ResponseEntity<?> invalid(Exception e) { return error(400, "请求内容或日期格式不正确。"); }
     @ExceptionHandler(Exception.class)

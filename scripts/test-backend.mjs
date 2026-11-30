@@ -38,6 +38,8 @@ try{
  await s1.request('/health-records/S002',{expect:403});await s1.post('/admin/hospitals',{name:'unauthorized'},403)
  await s1.request('/consultations',{method:'POST',body:{subject:'test',content:'test'},headers:{'X-CSRF-Token':''},expect:403})
  await s1.request('/consultations',{method:'POST',body:{subject:'test',content:'test'},headers:{Origin:'https://untrusted.example'},expect:403})
+ await anonymous.request('/auth/login',{method:'POST',body:{username:'DEMO-A001',password:'Campus@2026'},headers:{Origin:'null'},expect:403})
+ await anonymous.request('/auth/login',{method:'POST',body:{username:'DEMO-A001',password:'Campus@2026'},headers:{Origin:`http://127.0.0.1:${port}`}})
  mark('学生数据隔离、角色越权、CSRF和请求来源防护')
  const date=new Date(initial.serverDate+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+3);const future=date.toISOString().slice(0,10)
  const schedule=await admin.post('/admin/schedules',{hospitalId:'H001',typeId:'E001',date:future,start:'08:30',end:'09:30',capacity:1,status:'开放'})
