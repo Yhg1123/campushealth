@@ -103,6 +103,16 @@ try{
  await admin.post('/admin/schedules',{hospitalId:h.id,typeId:'E001',date:future,start:'13:00',end:'14:00',capacity:1,status:'开放'},400)
  const exported=await admin.get('/admin/export'),encoded=JSON.stringify(exported);assert.ok(!encoded.includes('password_hash'));assert.ok(!encoded.includes('Campus@2026'));assert.ok(!encoded.includes('csrfToken'));await s1.request('/admin/export',{expect:403})
  mark('基础资料CRUD版本检查、停用引用保护与脱敏数据导出')
+ const registration={username:'REGISTER001',name:'注册接口测试学生',department:'注册测试班',password:'CampusReg@2026',confirmPassword:'CampusReg@2026'}
+ await anonymous.post('/auth/register',{...registration,role:'admin'},400);await anonymous.post('/auth/register',{...registration,role:'doctor'},400)
+ await anonymous.post('/auth/register',{...registration,confirmPassword:'Different@2026'},400);await anonymous.post('/auth/register',{...registration,password:'weak',confirmPassword:'weak'},400);await anonymous.post('/auth/register',{...registration,name:''},400)
+ const registrations=await Promise.all([1,2].map(async()=>{const response=await fetch(`http://127.0.0.1:${port}/api/auth/register`,{method:'POST',headers:{Origin:'null','Content-Type':'application/json'},body:JSON.stringify({...registration,hospitalId:'H001',mustChangePassword:true}),signal:AbortSignal.timeout(10000)});return{response,value:await response.json()}}));assert.deepEqual(registrations.map(x=>x.response.status).sort(),[200,409])
+ const success=registrations.find(x=>x.response.ok),newStudent=new Client();newStudent.cookie=success.response.headers.getSetCookie()[0].split(';')[0];newStudent.csrf=success.value.csrfToken;newStudent.user=success.value.user
+ assert.equal(newStudent.user.role,'student');assert.equal(newStudent.user.mustChangePassword,false);assert.equal(newStudent.user.hospitalId,'')
+ const selfOnly=await newStudent.get();assert.equal(selfOnly.profile.name,registration.name);assert.equal(selfOnly.records.length,0);assert.equal(selfOnly.users.filter(x=>x.role==='学生').length,1)
+ await newStudent.request('/health-records/S001',{expect:403});await newStudent.post('/admin/hospitals',{name:'forbidden'},403);await newStudent.request('/consultations',{method:'POST',body:{subject:'test',content:'test'},headers:{'X-CSRF-Token':''},expect:403})
+ assert.equal(Number(await databaseQuery(`SELECT COUNT(*) FROM ${testName}.sys_users u JOIN ${testName}.student_profiles p ON p.user_id=u.id WHERE u.username='REGISTER001'`)),1);await new Client().login('REGISTER001','CampusReg@2026')
+ mark('真实学生注册、密码及重名并发校验、禁止自授权限与自动会话隔离')
  const hashes=await databaseQuery(`SELECT COUNT(*) FROM ${testName}.sys_users WHERE password_hash LIKE '$2%'`);assert.equal(Number(hashes),(await admin.get()).users.length)
  await stop();await start();const persisted=await new Client().login('DEMO-S001');workspace=await persisted.get();assert.equal(workspace.consultations.find(x=>x.id===c.id).status,'已结束');assert.equal(workspace.assessments.find(a=>a.id===assessment.id).score,50)
  mark('密码BCrypt哈希保存及服务重启后的MySQL持久化')

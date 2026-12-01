@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | GET | /health | 数据库及服务就绪状态 |
 | POST | /auth/login | username、password、可选 role 登录 |
+| POST | /auth/register | name、department（班级）、username、password、confirmPassword 注册学生并建立会话 |
 | GET | /auth/me | 当前用户与 CSRF 令牌 |
 | POST | /auth/logout | 退出当前会话 |
 | POST | /auth/password | currentPassword、newPassword 改密并使旧会话失效 |
@@ -36,6 +37,8 @@
 | GET | /ai/status | 是否配置 DeepSeek 及模型名 |
 | POST | /ai/consultations/{id}/draft | 负责医生生成问诊摘要草稿 |
 | POST | /ai/assessments/{id}/explanation | 在本人或授权范围内解读教学评估 |
+
+注册接口允许未登录访问，成功返回 user 和 csrfToken 并设置会话 Cookie。角色固定为 student，拒绝自授医生或管理员权限；账号唯一约束覆盖并发注册，重复返回 409。创建用户、个人档案与会话在同一事务完成。每个来源地址 10 分钟最多尝试 20 次，超出返回 429；新学生工作空间只包含本人空白健康资料。
 
 kind 支持 users、hospitals、types、schedules、rules、banners。排班通过编辑接口设置开放/关闭；规则修改保存新版本。医院、类型、排班和账号的历史引用会保留。
 

@@ -4,6 +4,7 @@ const base=process.env.CAMPUS_HEALTH_URL||'http://127.0.0.1:5173/',output=path.j
 const checks=[],errors=[],roles={student:'高校学生',doctor:'医生',admin:'管理员'},accounts={student:'DEMO-S001',doctor:'DEMO-D001',admin:'DEMO-A001'}
 let browser,page
 const mark=name=>{checks.push(name);console.log('PASS '+name)}
+const autoplayProof={}
 async function snapshot(p=page){const response=await p.request.get(base+'api/workspace');assert.equal(response.status(),200);return response.json()}
 async function login(p,role,username=accounts[role],password='Campus@2026',url=base){
  await p.goto(url);await p.locator('.login-form').waitFor()
@@ -15,24 +16,47 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
 
 ;(async()=>{
  await fs.mkdir(output,{recursive:true});browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})})
+ const rotationContext=await browser.newContext({viewport:{width:1280,height:720},locale:'zh-CN',timezoneId:'Asia/Shanghai',reducedMotion:'no-preference'})
+ const rotationPage=await rotationContext.newPage();page=rotationPage;rotationPage.on('pageerror',e=>errors.push(e.message))
+ await rotationPage.clock.install();await rotationPage.goto(base);await rotationPage.locator('.login-form').waitFor()
+ await rotationPage.locator('[name="username"]').fill('DEMO-S003');await rotationPage.getByLabel('登录密码').fill('Carousel-input@2026')
+ const startedRotation=Date.now()
+ await rotationPage.waitForFunction(()=>document.querySelector('.login-layout')?.dataset.sceneIndex==='1',null,{timeout:8000})
+ await rotationPage.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.login-background.active')).opacity)>.99)
+ assert.match(await rotationPage.locator('.login-background.active').getAttribute('src'),/campus-care\.webp$/);assert.match(await rotationPage.locator('.login-story h1').innerText(),/体检有安排/)
+ assert.equal(await rotationPage.locator('[name="username"]').inputValue(),'DEMO-S003');assert.equal(await rotationPage.getByLabel('登录密码').inputValue(),'Carousel-input@2026');assert.equal(await rotationPage.getByLabel('登录密码').evaluate(input=>document.activeElement===input),true)
+ autoplayProof.realTimeLoginChangeMs=Date.now()-startedRotation;await rotationPage.screenshot({path:path.join(output,'server-login-care.png'),fullPage:true})
+ await rotationPage.clock.pauseAt(await rotationPage.evaluate(()=>Date.now())+100);await rotationPage.emulateMedia({reducedMotion:'reduce'})
+ await rotationPage.clock.fastForward(5000);assert.equal(await rotationPage.locator('.login-layout').getAttribute('data-scene-index'),'2');assert.match(await rotationPage.locator('.login-background.active').getAttribute('src'),/autumn-wellness\.webp$/);await rotationPage.screenshot({path:path.join(output,'server-login-autumn.png'),fullPage:true})
+ await rotationPage.clock.fastForward(5000);assert.equal(await rotationPage.locator('.login-layout').getAttribute('data-scene-index'),'0')
+ await rotationPage.getByRole('button',{name:'暂停登录页轮播',exact:true}).click();await rotationPage.clock.fastForward(15000);assert.equal(await rotationPage.locator('.login-layout').getAttribute('data-scene-index'),'0')
+ await rotationPage.getByRole('button',{name:'播放登录页轮播',exact:true}).click();await rotationPage.clock.fastForward(5000);assert.equal(await rotationPage.locator('.login-layout').getAttribute('data-scene-index'),'1')
+ await rotationPage.getByRole('button',{name:/全程守护/}).click();await rotationPage.clock.fastForward(4999);assert.equal(await rotationPage.locator('.login-layout').getAttribute('data-scene-index'),'2');await rotationPage.clock.fastForward(1);assert.equal(await rotationPage.locator('.login-layout').getAttribute('data-scene-index'),'0')
+ autoplayProof.login={intervalMs:5000,imagesAndCopyRotate:true,wrapAround:true,pauseResume:true,manualResetsTimer:true,typedValuesAndFocusPreserved:true}
+ mark('登录页实际等待自动换图文案、三图循环、暂停播放及输入与焦点保留')
+ await login(rotationPage,'student');assert.match(await rotationPage.locator('.welcome-hero .banner-photo').getAttribute('src'),/campus-care\.webp$/)
+ await rotationPage.clock.fastForward(5000);assert.match(await rotationPage.locator('.welcome-hero .banner-photo').getAttribute('src'),/autumn-wellness\.webp$/);assert.match(await rotationPage.locator('.welcome-hero h2').innerText(),/秋冬季/)
+ await rotationPage.getByRole('button',{name:'暂停首页轮播',exact:true}).click();await rotationPage.clock.fastForward(15000);assert.match(await rotationPage.locator('.welcome-hero .banner-photo').getAttribute('src'),/autumn-wellness\.webp$/)
+ await rotationPage.getByRole('button',{name:'播放首页轮播',exact:true}).click();await rotationPage.clock.fastForward(5000);assert.match(await rotationPage.locator('.welcome-hero .banner-photo').getAttribute('src'),/campus-care\.webp$/)
+ autoplayProof.student={intervalMs:5000,imagesAndCopyRotate:true,wrapAround:true,pauseResume:true};mark('学生首页5秒自动轮播、图文同步、循环与暂停播放');await rotationContext.close()
  const contexts={},pages={}
  for(const role of Object.keys(roles)){const context=await browser.newContext({viewport:{width:1440,height:1000},locale:'zh-CN',timezoneId:'Asia/Shanghai',reducedMotion:'reduce',acceptDownloads:true});contexts[role]=context;pages[role]=await context.newPage();pages[role].on('pageerror',e=>errors.push(e.message));pages[role].on('response',r=>{if(r.status()>=500)errors.push(`${r.status()} ${r.url()}`)})}
  await contexts.student.route('**/api/**',route=>['GET','HEAD','OPTIONS'].includes(route.request().method())?route.continue():route.continue({headers:{...route.request().headers(),origin:'null'}}))
  page=pages.student;await page.setViewportSize({width:1280,height:720});await page.goto(base);await page.locator('.login-form').waitFor()
- await page.locator('.login-background').evaluate(image=>image.decode());assert.ok(await page.locator('.login-background').evaluate(image=>image.naturalWidth>=1280))
+ await page.locator('.login-background.active').evaluate(image=>image.decode());assert.ok(await page.locator('.login-background.active').evaluate(image=>image.naturalWidth>=1280))
  assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight),true,'1280×720 登录页应完整展示')
  assert.equal(await page.locator('.login-school,.demo-credentials,.login-data-note').count(),0)
  assert.doesNotMatch(await page.locator('.login-layout').innerText(),/西安欧亚学院|信息工程学院|第七组|课程项目|课程测试账号|初始密码|初始资料|六位组员/)
  await page.screenshot({path:path.join(output,'server-login.png'),fullPage:true})
- await page.getByRole('button',{name:/便捷预约/}).click();assert.match(await page.locator('.login-story h1').innerText(),/体检有安排/)
- await page.getByRole('button',{name:'医生',exact:true}).click();assert.equal(await page.locator('[name="username"]').inputValue(),'DEMO-D001')
- await page.getByRole('button',{name:'高校学生',exact:true}).click();assert.equal(await page.locator('[name="username"]').inputValue(),'DEMO-S001')
+ await page.getByRole('button',{name:/便捷预约/}).click();assert.match(await page.locator('.login-story h1').innerText(),/体检有安排/);assert.match(await page.locator('.login-background.active').getAttribute('src'),/campus-care\.webp$/);await page.getByRole('button',{name:'暂停登录页轮播',exact:true}).click()
+ await page.getByRole('button',{name:'医生',exact:true}).click();assert.equal(await page.locator('[name="username"]').inputValue(),'')
+ await page.getByRole('button',{name:'高校学生',exact:true}).click();assert.equal(await page.locator('[name="username"]').inputValue(),'');assert.equal(await page.getByLabel('登录密码').inputValue(),'')
  await page.getByRole('button',{name:'显示密码',exact:true}).click();assert.equal(await page.getByLabel('登录密码').getAttribute('type'),'text')
  await page.getByRole('button',{name:'隐藏密码',exact:true}).click();assert.equal(await page.getByLabel('登录密码').getAttribute('type'),'password')
  await page.getByRole('button',{name:'忘记密码？',exact:true}).click();await page.getByText('请联系系统管理员重置密码。重置后首次登录需要修改初始密码。',{exact:true}).waitFor();await page.getByRole('button',{name:'忘记密码？',exact:true}).click()
  for(const width of [390,320]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'登录页横向溢出');assert.ok(await page.locator('.login-form').evaluate(form=>form.clientWidth>250));if(width===390)await page.screenshot({path:path.join(output,'server-login-mobile.png'),fullPage:true})}
- await page.setViewportSize({width:1440,height:1000});mark('校园照片登录页、身份默认账号、密码显隐、找回帮助与320像素响应布局')
- await page.getByLabel('登录密码').fill('wrong');await page.getByRole('button',{name:'登录平台',exact:true}).click();await page.getByRole('alert').waitFor();assert.match(await page.getByRole('alert').innerText(),/不正确/)
+ await page.setViewportSize({width:1440,height:1000});mark('校园照片登录页、空白登录凭据、密码显隐、找回帮助与320像素响应布局')
+ await page.locator('[name="username"]').fill('DEMO-S001');await page.getByLabel('登录密码').fill('wrong');await page.getByRole('button',{name:'登录平台',exact:true}).click();await page.getByRole('alert').waitFor();assert.match(await page.getByRole('alert').innerText(),/不正确/)
  for(const role of Object.keys(roles))await login(pages[role],role)
  assert.equal((await snapshot(pages.student)).profile.name,'翁子衡');assert.equal(await pages.student.getByLabel('切换演示身份').count(),0)
  mark('Origin:null浏览器登录和错误密码提示、移除身份伪切换及登录页附加说明')
@@ -56,7 +80,7 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  for(const card of [firstBanner,secondBanner]){await card.locator('.banner-photo').evaluate(image=>image.decode());assert.ok(await card.locator('.banner-photo').evaluate(image=>image.naturalWidth>=1280))}
  assert.match(await firstBanner.locator('.banner-photo').getAttribute('src'),/campus-care\.webp$/);assert.match(await secondBanner.locator('.banner-photo').getAttribute('src'),/autumn-wellness\.webp$/)
  await page.screenshot({path:path.join(output,'server-banners.png'),fullPage:true})
- page=pages.student;await nav('健康首页');await page.getByRole('button',{name:'查看第2条首页内容',exact:true}).click();await page.locator('.welcome-hero .banner-photo').evaluate(image=>image.decode());assert.match(await page.locator('.welcome-hero .banner-photo').getAttribute('src'),/autumn-wellness\.webp$/);await page.screenshot({path:path.join(output,'server-banner-autumn.png'),fullPage:true})
+ page=pages.student;await nav('健康首页');await page.getByRole('button',{name:'暂停首页轮播',exact:true}).click();await page.getByRole('button',{name:'查看第2条首页内容',exact:true}).click();await page.locator('.welcome-hero .banner-photo').evaluate(image=>image.decode());assert.match(await page.locator('.welcome-hero .banner-photo').getAttribute('src'),/autumn-wellness\.webp$/);await page.screenshot({path:path.join(output,'server-banner-autumn.png'),fullPage:true})
  await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:path.join(output,'server-banner-mobile.png'),fullPage:true});await page.setViewportSize({width:1440,height:1000})
  page=pages.admin;await firstBanner.getByRole('button',{name:'编辑',exact:true}).click();await page.getByRole('dialog').getByLabel('轮播配图',{exact:false}).selectOption('blue');await dialog('保存')
  await page.reload();await page.locator('.app-shell').waitFor();assert.equal((await snapshot()).banners.find(b=>b.id==='B001').theme,'blue');assert.match(await firstBanner.locator('.banner-photo').getAttribute('src'),/autumn-wellness\.webp$/)
@@ -69,6 +93,16 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  for(const name of ['翁子衡','徐锦康','冯靖宸','刘勇志','王子煜','陈键'])assert.ok((await page.locator('tbody').innerText()).includes(name))
  await page.screenshot({path:path.join(output,'server-members.png'),fullPage:true})
  mark('人员管理实际显示六位组员及统本软件2406班')
+ const registerContext=await browser.newContext({viewport:{width:1280,height:900},locale:'zh-CN',reducedMotion:'reduce'}),registerPage=await registerContext.newPage();page=registerPage
+ await page.goto(base);await page.getByRole('button',{name:'注册学生账号',exact:true}).click();await page.locator('.register-form').waitFor()
+ for(const[label,value]of [['姓名','注册浏览器测试学生'],['班级','注册测试班'],['注册账号','DEMO-S002'],['设置密码','CampusReg@2026'],['确认密码','CampusWrong@2026']])await page.getByLabel(label,{exact:true}).fill(value)
+ await page.getByRole('button',{name:'注册并登录',exact:true}).click();await page.getByRole('alert').waitFor();assert.match(await page.getByRole('alert').innerText(),/不一致/)
+ await page.getByLabel('确认密码',{exact:true}).fill('CampusReg@2026');await page.getByRole('button',{name:'注册并登录',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.register-form [role="alert"]')?.textContent.includes('已存在'))
+ await page.getByLabel('注册账号',{exact:true}).fill('REGUI001');assert.equal(await page.getByRole('alert').count(),0);await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.ok(await page.getByLabel('注册账号',{exact:true}).evaluate(input=>input.clientWidth>250));await page.screenshot({path:path.join(output,'server-register-mobile.png'),fullPage:true})
+ await page.setViewportSize({width:1280,height:900});await page.screenshot({path:path.join(output,'server-register.png'),fullPage:true});await page.getByRole('button',{name:'注册并登录',exact:true}).click();await page.locator('.app-shell').waitFor()
+ const registered=await snapshot();assert.equal(registered.currentUser.role,'student');assert.equal(registered.profile.name,'注册浏览器测试学生');assert.equal(registered.profile.className,'注册测试班');assert.equal(registered.records.length,0);assert.equal(registered.currentUser.mustChangePassword,false)
+ await page.reload();await page.locator('.app-shell').waitFor();await page.getByRole('button',{name:'退出登录',exact:true}).click();await page.locator('.login-form').waitFor();await login(page,'student','REGUI001','CampusReg@2026');assert.equal((await snapshot()).profile.studentNo,'REGUI001');await registerContext.close();page=pages.admin
+ mark('学生自助注册、密码确认和重名校验、自动登录及刷新重登持久化')
  page=pages.student;await nav('体检预约');const before=await snapshot(),schedule=before.schedules.find(s=>s.id==='SC001')
  await page.getByRole('row').filter({hasText:schedule.date}).filter({hasText:schedule.start}).getByRole('button',{name:'立即预约',exact:true}).click();await dialog('提交预约')
  let data=await snapshot(),booking=data.appointments.find(a=>a.scheduleId==='SC001'&&a.status==='待确认');assert.ok(booking)
@@ -106,5 +140,5 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  for(const[role,names]of Object.entries({student:['健康首页','体检预约'],doctor:['医生工作台','授权健康档案'],admin:['管理概览','体检排班']})){page=pages[role];await page.setViewportSize({width:390,height:844});for(const name of names){await nav(name);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${role}/${name} 横向溢出`)}await page.screenshot({path:path.join(output,`server-${role}-mobile.png`),fullPage:true})}
  mark('390像素移动端三个角色共六个关键页面')
  assert.deepEqual(errors,[]);mark('浏览器无未处理脚本错误或服务端失败响应')
- await fs.writeFile(path.join(output,'server-e2e-report.json'),JSON.stringify({executedAt:new Date().toISOString(),url:base,checks,errors},null,2));console.log(`Completed ${checks.length} full-stack UI checks.`)
+ await fs.writeFile(path.join(output,'server-e2e-report.json'),JSON.stringify({executedAt:new Date().toISOString(),url:base,checks,autoplayProof,errors},null,2));console.log(`Completed ${checks.length} full-stack UI checks.`)
 })().catch(async error=>{console.error(error);await page?.screenshot({path:path.join(output,'server-failure.png'),fullPage:true}).catch(()=>{});process.exitCode=1}).finally(async()=>{await browser?.close()})

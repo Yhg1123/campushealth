@@ -24,6 +24,7 @@ public class AuthService {
     final BCryptPasswordEncoder passwords=new BCryptPasswordEncoder(11);
     final SecureRandom random=new SecureRandom();
     final Map<String,Attempt> attempts=new ConcurrentHashMap<>();
+    final Map<String,Attempt> registrations=new ConcurrentHashMap<>();
     @Value("${campus.cookie-secure:false}") boolean secure;
     record Attempt(int count, long since){}
     public AuthService(Database db,UserMapper users){this.db=db;this.users=users;}
@@ -33,6 +34,25 @@ public class AuthService {
     public String cookie(HttpServletRequest request){if(request.getCookies()!=null)for(var cookie:request.getCookies())if(COOKIE.equals(cookie.getName()))return cookie.getValue();return "";}
     public Map<String,Object> session(HttpServletRequest request){String token=cookie(request);if(token.length()!=64)throw new ApiException(401,"请先登录。");var s=db.optional("SELECT u.*,s.csrf_token,s.token_hash FROM auth_sessions s JOIN sys_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND u.enabled=TRUE",hash(token));if(s==null)throw new ApiException(401,"登录已过期或账号已停用，请重新登录。");return s;}
     void setCookie(HttpServletResponse response,String token,Duration age){response.addHeader(HttpHeaders.SET_COOKIE,ResponseCookie.from(COOKIE,token).httpOnly(true).secure(secure).sameSite("Strict").path("/api").maxAge(age).build().toString());}
+    @Transactional
+    public Map<String,Object> register(Map<String,Object> values,HttpServletRequest request,HttpServletResponse response){
+        long now=System.currentTimeMillis();String address=request.getRemoteAddr();
+        if(registrations.size()>10000)registrations.entrySet().removeIf(e->now-e.getValue().since>600_000);
+        Attempt attempt=registrations.compute(address,(key,prior)->prior==null||now-prior.since>600_000?new Attempt(1,now):new Attempt(prior.count+1,prior.since));
+        if(attempt.count>20)throw new ApiException(429,"注册尝试过于频繁，请稍后再试。");
+        ApiException.require(str(values,"role").isEmpty()||str(values,"role").equals("student"),"仅支持学生自助注册。");
+        String name=text(values,"name",80),username=text(values,"username",64),department=text(values,"department",160),password=text(values,"password",72),confirmation=text(values,"confirmPassword",72);
+        ApiException.require(username.matches("[A-Za-z0-9][A-Za-z0-9_.@-]{3,63}"),"账号需为 4–64 位字母、数字或 . _ @ -，并以字母或数字开头。");
+        passwordPolicy(password);ApiException.require(password.equals(confirmation),"两次输入的密码不一致。");
+        if(users.findByUsername(username)!=null)throw new ApiException(409,"该账号已存在，请直接登录或更换账号。");
+        String id=id("S");
+        db.insert("sys_users",map("id",id,"username",username,"password_hash",hashPassword(password),"role","student","name",name,"department",department,"phone","未填写","enabled",true,"must_change_password",false));
+        db.insert("student_profiles",map("user_id",id));
+        var user=db.one("SELECT * FROM sys_users WHERE id=?",id);
+        audit(Actor.from(user),"注册学生账号",id);
+        attempts.remove(address+":"+username);
+        return createSession(user,request,response);
+    }
     @Transactional
     public Map<String,Object> login(Map<String,Object> values,HttpServletRequest request,HttpServletResponse response){
         String username=text(values,"username",64),password=text(values,"password",128),bucket=request.getRemoteAddr()+":"+username;
@@ -44,7 +64,10 @@ public class AuthService {
         boolean valid=passwords.matches(password,user==null?fallback:str(user,"password_hash"));
         if(!valid||user==null||!bool(user.get("enabled"))){attempts.compute(bucket,(k,a)->a==null||now-a.since>60_000?new Attempt(1,now):new Attempt(a.count+1,a.since));throw new ApiException(401,"账号、密码不正确或账号已停用。");}
         String expected=str(values,"role");if(!expected.isEmpty()&&!expected.equals(str(user,"role")))throw new ApiException(401,"账号与所选身份不匹配。");
-        attempts.remove(bucket);String token=token(),csrf=token();
+        attempts.remove(bucket);return createSession(user,request,response);
+    }
+    private Map<String,Object> createSession(Map<String,Object> user,HttpServletRequest request,HttpServletResponse response){
+        String token=token(),csrf=token();
         String previous=cookie(request);if(previous.length()==64)db.update("DELETE FROM auth_sessions WHERE token_hash=?",hash(previous));
         db.insert("auth_sessions",map("token_hash",hash(token),"user_id",user.get("id"),"csrf_token",csrf,"expires_at",java.sql.Timestamp.from(Instant.now().plus(Duration.ofHours(8))),"created_at",now()));
         setCookie(response,token,Duration.ofHours(8));Actor actor=Actor.from(user);audit(actor,"登录系统",actor.id());return map("user",actor.view(),"csrfToken",csrf);

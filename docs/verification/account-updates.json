@@ -1,0 +1,29 @@
+{
+  "executedAt": "2026-12-01T18:36:09.029Z",
+  "checks": [
+    {
+      "name": "徐锦康",
+      "role": "student",
+      "login": 200,
+      "workspace": 200
+    },
+    {
+      "name": "冯靖宸",
+      "role": "student",
+      "login": 200,
+      "workspace": 200
+    },
+    {
+      "name": "翁子衡",
+      "role": "doctor",
+      "login": 200,
+      "workspace": 200
+    },
+    {
+      "name": "管理员",
+      "role": "admin",
+      "login": 200,
+      "workspace": 200
+    }
+  ]
+}
