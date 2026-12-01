@@ -30,7 +30,6 @@ async function login() {
         <span class="brand-mark"><UiIcon name="pulse" :size="27" /></span>
         <span>校园健康<small>CAMPUS HEALTH</small></span>
       </a>
-      <span class="login-school">西安欧亚学院 · 信息工程学院</span>
     </header>
 
     <section class="login-story" aria-label="校园健康服务介绍">
@@ -59,12 +58,10 @@ async function login() {
         <p v-if="help" class="login-help" role="status">请联系系统管理员重置密码。重置后首次登录需要修改初始密码。</p>
         <p v-if="error" class="form-error" role="alert">{{ error }}</p>
         <button class="btn btn-primary login-submit" type="submit" :disabled="busy"><span>{{ busy ? '正在登录…' : '登录平台' }}</span><UiIcon v-if="!busy" name="arrow" :size="18" /></button>
-        <div class="demo-credentials"><UiIcon name="info" :size="16" /><div><strong>课程测试账号已填写</strong><p>{{ accounts[role] }} <span>初始密码：Campus@2026</span></p></div></div>
-        <p class="login-data-note">初始资料使用六位组员信息，健康记录均为课程测试数据。</p>
       </form>
       <p class="login-card-footer"><UiIcon name="heart" :size="14" />一份关心，贯穿校园生活。</p>
     </section>
 
-    <footer class="login-footer"><span>高校学生健康管理系统 · 第七组课程项目</span><span>体检预约 <i></i>健康问诊 <i></i>健康档案 <i></i>问卷评估</span></footer>
+    <footer class="login-footer"><span>体检预约 <i></i>健康问诊 <i></i>健康档案 <i></i>问卷评估</span></footer>
   </main>
 </template>

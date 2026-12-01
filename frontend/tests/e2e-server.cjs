@@ -17,9 +17,12 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  await fs.mkdir(output,{recursive:true});browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})})
  const contexts={},pages={}
  for(const role of Object.keys(roles)){const context=await browser.newContext({viewport:{width:1440,height:1000},locale:'zh-CN',timezoneId:'Asia/Shanghai',reducedMotion:'reduce',acceptDownloads:true});contexts[role]=context;pages[role]=await context.newPage();pages[role].on('pageerror',e=>errors.push(e.message));pages[role].on('response',r=>{if(r.status()>=500)errors.push(`${r.status()} ${r.url()}`)})}
+ await contexts.student.route('**/api/**',route=>['GET','HEAD','OPTIONS'].includes(route.request().method())?route.continue():route.continue({headers:{...route.request().headers(),origin:'null'}}))
  page=pages.student;await page.setViewportSize({width:1280,height:720});await page.goto(base);await page.locator('.login-form').waitFor()
  await page.locator('.login-background').evaluate(image=>image.decode());assert.ok(await page.locator('.login-background').evaluate(image=>image.naturalWidth>=1280))
  assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight),true,'1280×720 登录页应完整展示')
+ assert.equal(await page.locator('.login-school,.demo-credentials,.login-data-note').count(),0)
+ assert.doesNotMatch(await page.locator('.login-layout').innerText(),/西安欧亚学院|信息工程学院|第七组|课程项目|课程测试账号|初始密码|初始资料|六位组员/)
  await page.screenshot({path:path.join(output,'server-login.png'),fullPage:true})
  await page.getByRole('button',{name:/便捷预约/}).click();assert.match(await page.locator('.login-story h1').innerText(),/体检有安排/)
  await page.getByRole('button',{name:'医生',exact:true}).click();assert.equal(await page.locator('[name="username"]').inputValue(),'DEMO-D001')
@@ -32,7 +35,7 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  await page.getByLabel('登录密码').fill('wrong');await page.getByRole('button',{name:'登录平台',exact:true}).click();await page.getByRole('alert').waitFor();assert.match(await page.getByRole('alert').innerText(),/不正确/)
  for(const role of Object.keys(roles))await login(pages[role],role)
  assert.equal((await snapshot(pages.student)).profile.name,'翁子衡');assert.equal(await pages.student.getByLabel('切换演示身份').count(),0)
- mark('真实账号登录、错误密码提示及移除身份伪切换')
+ mark('Origin:null浏览器登录和错误密码提示、移除身份伪切换及登录页附加说明')
  const alias=new URL(base);alias.hostname='campushealth.localhost'
  for(const role of Object.keys(roles)){
   const context=await browser.newContext(),aliasPage=await context.newPage();page=aliasPage

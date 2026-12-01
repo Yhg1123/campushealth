@@ -18,7 +18,7 @@ async function stop(){if(child&&child.exitCode===null){child.kill();for(let i=0;
 class Client{
  constructor(){this.cookie='';this.csrf=''}
  async request(path,{method='GET',body,headers={},expect=200}={}){const r=await fetch(`http://127.0.0.1:${port}/api`+path,{method,headers:{...(this.cookie?{Cookie:this.cookie}:{}),...(this.csrf?{'X-CSRF-Token':this.csrf}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{}),...headers},...(body!==undefined?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(10000)});const value=await r.json();assert.equal(r.status,expect,`${method} ${path}: ${JSON.stringify(value)}`);return {value,response:r}}
- async login(username,password='Campus@2026'){const{value,response}=await this.request('/auth/login',{method:'POST',body:{username,password}});this.cookie=response.headers.getSetCookie()[0].split(';')[0];this.csrf=value.csrfToken;this.user=value.user;return this}
+ async login(username,password='Campus@2026',headers={}){const{value,response}=await this.request('/auth/login',{method:'POST',body:{username,password},headers});this.cookie=response.headers.getSetCookie()[0].split(';')[0];this.csrf=value.csrfToken;this.user=value.user;return this}
  async get(path='/workspace'){return(await this.request(path)).value}
  async post(path,body,expect=200){return(await this.request(path,{method:'POST',body,expect})).value}
  async put(path,body,expect=200){return(await this.request(path,{method:'PUT',body,expect})).value}
@@ -37,10 +37,13 @@ try{
  const own=await s1.get();assert.equal(own.users.filter(u=>u.role==='学生').length,1);assert.ok(own.appointments.every(a=>a.studentId==='S001'));assert.ok(own.records.every(a=>a.studentId==='S001'));assert.ok(!JSON.stringify(own).includes('徐锦康'))
  await s1.request('/health-records/S002',{expect:403});await s1.post('/admin/hospitals',{name:'unauthorized'},403)
  await s1.request('/consultations',{method:'POST',body:{subject:'test',content:'test'},headers:{'X-CSRF-Token':''},expect:403})
- await s1.request('/consultations',{method:'POST',body:{subject:'test',content:'test'},headers:{Origin:'https://untrusted.example'},expect:403})
- await anonymous.request('/auth/login',{method:'POST',body:{username:'DEMO-A001',password:'Campus@2026'},headers:{Origin:'null'},expect:403})
- await anonymous.request('/auth/login',{method:'POST',body:{username:'DEMO-A001',password:'Campus@2026'},headers:{Origin:`http://127.0.0.1:${port}`}})
- mark('学生数据隔离、角色越权、CSRF和请求来源防护')
+ for(const origin of ['null','https://browser-preview.example',`http://127.0.0.1:${port}`]){
+  const compatible=await new Client().login('DEMO-S001','Campus@2026',{Origin:origin});assert.equal((await compatible.get()).profile.id,'S001')
+  await compatible.request('/consultations',{method:'POST',body:{subject:'test',content:'test'},headers:{Origin:origin,'X-CSRF-Token':''},expect:403})
+  await compatible.request('/auth/logout',{method:'POST',headers:{Origin:origin}});await compatible.request('/workspace',{expect:401})
+ }
+ await anonymous.request('/auth/login',{method:'POST',body:{username:'DEMO-A001',password:'wrong'},headers:{Origin:'null'},expect:401})
+ mark('学生数据隔离、角色越权、CSRF及取消来源拦截后的登录与退出')
  const date=new Date(initial.serverDate+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+3);const future=date.toISOString().slice(0,10)
  const schedule=await admin.post('/admin/schedules',{hospitalId:'H001',typeId:'E001',date:future,start:'08:30',end:'09:30',capacity:1,status:'开放'})
  const booked=await Promise.all([s1,s2].map(async client=>{try{return{client,result:await client.post('/appointments',{scheduleId:schedule.id,studentId:'S006'})}}catch(e){assert.match(e.message,/409/);return null}}))
