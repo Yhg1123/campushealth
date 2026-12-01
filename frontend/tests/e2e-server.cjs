@@ -51,6 +51,20 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  const menus={student:['健康首页','体检预约','健康问诊','健康档案','健康问卷','评级与风险提示','个人资料'],doctor:['医生工作台','问诊处理','问卷审核','体检结果录入','授权健康档案'],admin:['管理概览','人员与账号','医院信息','体检类型','体检排班','预约管理','问诊管理','健康档案','问卷管理','评估规则','评级与风险记录','首页轮播图','操作日志']}
  for(const role of Object.keys(menus)){page=pages[role];for(const name of menus[role]){await nav(name);assert.ok((await page.locator('.content').innerText()).length>25);if(name===menus[role][0])await page.screenshot({path:path.join(output,`server-${role}-overview.png`),fullPage:true})}}
  mark('数据库驱动的三类角色25个工作页面均可访问')
+ page=pages.admin;await nav('首页轮播图')
+ const firstBanner=page.locator('[data-banner-id="B001"]'),secondBanner=page.locator('[data-banner-id="B002"]')
+ for(const card of [firstBanner,secondBanner]){await card.locator('.banner-photo').evaluate(image=>image.decode());assert.ok(await card.locator('.banner-photo').evaluate(image=>image.naturalWidth>=1280))}
+ assert.match(await firstBanner.locator('.banner-photo').getAttribute('src'),/campus-care\.webp$/);assert.match(await secondBanner.locator('.banner-photo').getAttribute('src'),/autumn-wellness\.webp$/)
+ await page.screenshot({path:path.join(output,'server-banners.png'),fullPage:true})
+ page=pages.student;await nav('健康首页');await page.getByRole('button',{name:'查看第2条首页内容',exact:true}).click();await page.locator('.welcome-hero .banner-photo').evaluate(image=>image.decode());assert.match(await page.locator('.welcome-hero .banner-photo').getAttribute('src'),/autumn-wellness\.webp$/);await page.screenshot({path:path.join(output,'server-banner-autumn.png'),fullPage:true})
+ await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:path.join(output,'server-banner-mobile.png'),fullPage:true});await page.setViewportSize({width:1440,height:1000})
+ page=pages.admin;await firstBanner.getByRole('button',{name:'编辑',exact:true}).click();await page.getByRole('dialog').getByLabel('轮播配图',{exact:false}).selectOption('blue');await dialog('保存')
+ await page.reload();await page.locator('.app-shell').waitFor();assert.equal((await snapshot()).banners.find(b=>b.id==='B001').theme,'blue');assert.match(await firstBanner.locator('.banner-photo').getAttribute('src'),/autumn-wellness\.webp$/)
+ page=pages.student;await page.reload();await page.locator('.app-shell').waitFor();assert.match(await page.locator('.welcome-hero .banner-photo').getAttribute('src'),/autumn-wellness\.webp$/)
+ page=pages.admin;await firstBanner.getByRole('button',{name:'编辑',exact:true}).click();await page.getByRole('dialog').getByLabel('轮播配图',{exact:false}).selectOption('teal');await dialog('保存');await secondBanner.getByRole('button',{name:'停用',exact:true}).click();await dialog('确认更改')
+ page=pages.student;await page.reload();await page.locator('.app-shell').waitFor();assert.equal(await page.getByRole('button',{name:'查看第2条首页内容',exact:true}).count(),0);assert.match(await page.locator('.welcome-hero .banner-photo').getAttribute('src'),/campus-care\.webp$/)
+ page=pages.admin;await secondBanner.getByRole('button',{name:'启用',exact:true}).click();await dialog('确认更改');page=pages.student;await page.reload();await page.locator('.app-shell').waitFor();await page.getByRole('button',{name:'查看第2条首页内容',exact:true}).waitFor()
+ mark('轮播摄影配图、后台更换与刷新持久化、学生切换及停用同步')
  page=pages.admin;await nav('人员与账号');await page.getByLabel('账号角色').selectOption('学生')
  for(const name of ['翁子衡','徐锦康','冯靖宸','刘勇志','王子煜','陈键'])assert.ok((await page.locator('tbody').innerText()).includes(name))
  await page.screenshot({path:path.join(output,'server-members.png'),fullPage:true})

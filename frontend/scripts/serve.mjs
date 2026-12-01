@@ -12,7 +12,7 @@ const serverHash=createHash('sha256')
 for(const path of [fileURLToPath(import.meta.url),join(projectRoot,'scripts','database-health.mjs'),join(projectRoot,'scripts','database.mjs')])serverHash.update(readFileSync(path))
 export const serverVersion=serverHash.digest('hex').slice(0,16)
 const defaultRoot = fileURLToPath(new URL('../dist/', import.meta.url))
-const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2' }
+const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2' }
 
 export function createPreviewServer({ root = defaultRoot, instanceId = process.env.CAMPUS_HEALTH_INSTANCE || '', apiPort = Number(process.env.CAMPUS_API_PORT || 0), isolated = false } = {}) {
   const startedAt = new Date().toISOString()
