@@ -17,7 +17,18 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  await fs.mkdir(output,{recursive:true});browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})})
  const contexts={},pages={}
  for(const role of Object.keys(roles)){const context=await browser.newContext({viewport:{width:1440,height:1000},locale:'zh-CN',timezoneId:'Asia/Shanghai',reducedMotion:'reduce',acceptDownloads:true});contexts[role]=context;pages[role]=await context.newPage();pages[role].on('pageerror',e=>errors.push(e.message));pages[role].on('response',r=>{if(r.status()>=500)errors.push(`${r.status()} ${r.url()}`)})}
- page=pages.student;await page.goto(base);await page.locator('.login-form').waitFor();await page.screenshot({path:path.join(output,'server-login.png'),fullPage:true})
+ page=pages.student;await page.setViewportSize({width:1280,height:720});await page.goto(base);await page.locator('.login-form').waitFor()
+ await page.locator('.login-background').evaluate(image=>image.decode());assert.ok(await page.locator('.login-background').evaluate(image=>image.naturalWidth>=1280))
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight),true,'1280×720 登录页应完整展示')
+ await page.screenshot({path:path.join(output,'server-login.png'),fullPage:true})
+ await page.getByRole('button',{name:/便捷预约/}).click();assert.match(await page.locator('.login-story h1').innerText(),/体检有安排/)
+ await page.getByRole('button',{name:'医生',exact:true}).click();assert.equal(await page.locator('[name="username"]').inputValue(),'DEMO-D001')
+ await page.getByRole('button',{name:'高校学生',exact:true}).click();assert.equal(await page.locator('[name="username"]').inputValue(),'DEMO-S001')
+ await page.getByRole('button',{name:'显示密码',exact:true}).click();assert.equal(await page.getByLabel('登录密码').getAttribute('type'),'text')
+ await page.getByRole('button',{name:'隐藏密码',exact:true}).click();assert.equal(await page.getByLabel('登录密码').getAttribute('type'),'password')
+ await page.getByRole('button',{name:'忘记密码？',exact:true}).click();await page.getByText('请联系系统管理员重置密码。重置后首次登录需要修改初始密码。',{exact:true}).waitFor();await page.getByRole('button',{name:'忘记密码？',exact:true}).click()
+ for(const width of [390,320]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'登录页横向溢出');assert.ok(await page.locator('.login-form').evaluate(form=>form.clientWidth>250));if(width===390)await page.screenshot({path:path.join(output,'server-login-mobile.png'),fullPage:true})}
+ await page.setViewportSize({width:1440,height:1000});mark('校园照片登录页、身份默认账号、密码显隐、找回帮助与320像素响应布局')
  await page.getByLabel('登录密码').fill('wrong');await page.getByRole('button',{name:'登录平台',exact:true}).click();await page.getByRole('alert').waitFor();assert.match(await page.getByRole('alert').innerText(),/不正确/)
  for(const role of Object.keys(roles))await login(pages[role],role)
  assert.equal((await snapshot(pages.student)).profile.name,'翁子衡');assert.equal(await pages.student.getByLabel('切换演示身份').count(),0)
@@ -31,8 +42,11 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  }
  page=pages.student
  mark('非默认本地域名下三种角色登录、会话与刷新均正常')
+ page=pages.admin;await page.getByRole('button',{name:'收起侧栏',exact:true}).click();assert.equal(await page.locator('.sidebar').evaluate(sidebar=>Math.round(sidebar.getBoundingClientRect().width)),80)
+ await nav('人员与账号');await page.getByRole('button',{name:'展开侧栏',exact:true}).click();assert.equal(await page.locator('.sidebar').evaluate(sidebar=>Math.round(sidebar.getBoundingClientRect().width)),238)
+ await page.getByRole('button',{name:'使用帮助',exact:true}).click();await page.getByRole('dialog').getByRole('heading',{name:'校园健康服务帮助',exact:true}).waitFor();await dialog('知道了');mark('工作台侧栏折叠后可继续导航、展开恢复与帮助对话框')
  const menus={student:['健康首页','体检预约','健康问诊','健康档案','健康问卷','评级与风险提示','个人资料'],doctor:['医生工作台','问诊处理','问卷审核','体检结果录入','授权健康档案'],admin:['管理概览','人员与账号','医院信息','体检类型','体检排班','预约管理','问诊管理','健康档案','问卷管理','评估规则','评级与风险记录','首页轮播图','操作日志']}
- for(const role of Object.keys(menus)){page=pages[role];for(const name of menus[role]){await nav(name);assert.ok((await page.locator('.content').innerText()).length>25)}}
+ for(const role of Object.keys(menus)){page=pages[role];for(const name of menus[role]){await nav(name);assert.ok((await page.locator('.content').innerText()).length>25);if(name===menus[role][0])await page.screenshot({path:path.join(output,`server-${role}-overview.png`),fullPage:true})}}
  mark('数据库驱动的三类角色25个工作页面均可访问')
  page=pages.admin;await nav('人员与账号');await page.getByLabel('账号角色').selectOption('学生')
  for(const name of ['翁子衡','徐锦康','冯靖宸','刘勇志','王子煜','陈键'])assert.ok((await page.locator('tbody').innerText()).includes(name))

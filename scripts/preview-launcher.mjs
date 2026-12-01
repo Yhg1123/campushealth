@@ -74,7 +74,7 @@ async function run(command, args, cwd) {
 
 async function ensureBuild() {
   const index = join(frontend, 'dist', 'index.html')
-  const inputs = ['src', 'index.html', 'package.json', 'vite.config.js'].map(path => join(frontend, path))
+  const inputs = ['src', 'index.html', 'package.json', 'vite.config.js', ...(existsSync(join(frontend, 'public')) ? ['public'] : [])].map(path => join(frontend, path))
   const latest = Math.max(...await Promise.all(inputs.map(latestMtime)))
   if (existsSync(index) && (await stat(index)).mtimeMs >= latest) return
   const vite = join(frontend, 'node_modules', 'vite', 'bin', 'vite.js')

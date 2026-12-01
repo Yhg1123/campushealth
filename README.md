@@ -2,6 +2,8 @@
 
 第七组课程项目，已接通 **Vue 3 + Spring Boot 3.5 + MySQL 8 + DeepSeek**。学生、医生、管理员共 25 个工作页面使用真实服务端接口，业务资料保存在 MySQL。项目仓库：[wengziheng/campushealth](https://gitee.com/wengziheng/campushealth)。
 
+当前界面参考用户指定的智慧体育登录页升级为校园照片与蓝白平台风格，包含响应式登录、分组折叠侧栏及三类角色工作台。[查看界面与验证记录](docs/界面升级.md)。
+
 ## 本机一键运行
 
 本机已安装所需的 Node.js、Java 和 MySQL，双击根目录 **`一键启动.bat`** 即可。脚本检查构建、启动项目专用数据库与 Spring Boot，然后打开浏览器。

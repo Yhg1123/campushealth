@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
 import App from './App.vue'
 import './styles.css'
+import './platform-theme.css'
 createApp(App).mount('#app')

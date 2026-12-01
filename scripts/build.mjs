@@ -39,7 +39,7 @@ export async function buildBackend({test=false,force=false}={}){
  const info=await stat(jar),sha256=createHash('sha256').update(await readFile(jar)).digest('hex');stamp={sourceMtime:latest,jarMtime:info.mtimeMs,size:info.size,sha256};await mkdir(join(root,'.runtime'),{recursive:true});await writeFile(stampFile,JSON.stringify(stamp,null,2));return stamp
 }
 export async function buildFrontend(){
- const folder=join(root,'frontend'),index=join(folder,'dist','index.html'),latest=Math.max(...await Promise.all(['src','package.json','vite.config.js','index.html'].map(path=>newest(join(folder,path)))))
+ const folder=join(root,'frontend'),index=join(folder,'dist','index.html'),latest=Math.max(...await Promise.all(['src','package.json','vite.config.js','index.html',...(existsSync(join(folder,'public'))?['public']:[])].map(path=>newest(join(folder,path)))))
  if(existsSync(index)&&(await stat(index)).mtimeMs>=latest)return
  const vite=join(folder,'node_modules','vite','bin','vite.js')
  if(!existsSync(vite)){console.log('正在安装前端依赖……');if(process.platform==='win32')await run(process.env.ComSpec||'cmd.exe',['/d','/s','/c','npm.cmd install --no-audit --no-fund'],{cwd:folder});else await run('npm',['install'],{cwd:folder})}
