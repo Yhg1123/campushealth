@@ -29,7 +29,7 @@ function dialogKeys(event){if(event.key==='Escape')closeModal();if(event.key==='
 <template>
   <div v-if="!authReady" class="boot-screen" role="status"><UiIcon name="pulse" :size="34"/><strong>校园健康</strong><span>正在连接健康服务…</span></div>
   <LoginPage v-else-if="!role"/>
-  <div v-else class="app-shell" :class="{'sidebar-collapsed':sidebarCollapsed}" @keydown.esc="mobileMenu=false">
+  <div v-else class="app-shell" :class="{'sidebar-collapsed':sidebarCollapsed}" :data-role="role" :data-page="currentPage" @keydown.esc="mobileMenu=false">
     <button v-if="mobileMenu" class="nav-scrim" aria-label="关闭导航遮罩" @click="mobileMenu=false"></button>
     <aside id="app-sidebar" class="sidebar" :class="{expanded:mobileMenu}" :inert="isMobile&&!mobileMenu">
       <div class="sidebar-brand-row"><a class="brand" href="#" @click.prevent="nav('overview')"><span class="brand-mark"><UiIcon name="pulse" :size="25"/></span><span class="brand-title">校园健康<small>CAMPUS HEALTH</small></span></a><button class="icon-button sidebar-fold" :aria-label="sidebarCollapsed?'展开侧栏':'收起侧栏'" :title="sidebarCollapsed?'展开侧栏':'收起侧栏'" @click="sidebarCollapsed=!sidebarCollapsed"><UiIcon name="chevron" :size="16"/></button></div>
