@@ -58,6 +58,7 @@ public class WorkspaceService {
         result.put("rules",admin||!student?rows("SELECT id,series_code AS seriesCode,name,type,version,enabled,description,scoring_method AS scoringMethod FROM assessment_rules ORDER BY version DESC,id"):List.of());
         result.put("banners",rows("SELECT id,title,subtitle,theme,sort_order AS sort,enabled FROM homepage_banners "+(admin?"":"WHERE enabled=TRUE ")+"ORDER BY sort_order,id"));
         result.put("logs",admin?rows("SELECT id,operator_name AS operator,action,target,result,occurred_at AS at FROM operation_logs ORDER BY id DESC LIMIT 1000"):List.of());
-        result.put("authorizedStudentIds",allowed);result.put("serverDate",today().toString());result.put("currentUser",actor.view());return result;
+        var serverNow=java.time.LocalDateTime.now(ZONE);
+        result.put("authorizedStudentIds",allowed);result.put("serverDate",serverNow.toLocalDate().toString());result.put("serverTime",serverNow.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));result.put("currentUser",actor.view());return result;
     }
 }

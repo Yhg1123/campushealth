@@ -3,4 +3,5 @@ import App from './App.vue'
 import './styles.css'
 import './platform-theme.css'
 import './workspace-theme.css'
+import './booking.css'
 createApp(App).mount('#app')
