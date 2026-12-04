@@ -34,6 +34,21 @@ try{
  const initial=await admin.get(),students=initial.users.filter(u=>u.role==='学生')
  assert.deepEqual(students.map(s=>s.name).sort(),['翁子衡','徐锦康','冯靖宸','刘勇志','王子煜','陈键'].sort());assert.equal(initial.serverDate,new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date()));assert.match(initial.serverTime,/^\d{2}:\d{2}:\d{2}$/)
  mark('真实MySQL迁移初始化、六位组员资料与密码登录')
+ const simulated=initial.submissions.filter(s=>s.id.startsWith('CHSIM_'));assert.equal(simulated.length,18);assert.ok(simulated.every(s=>s.status==='模拟已归档'));assert.equal(initial.assessments.filter(a=>a.id.startsWith('CHPG_')&&a.isSimulated&&a.dimensions.length===4).length,18)
+ const lifestyle=initial.surveys.find(s=>s.id==='CHLIFE_V3');assert.equal(lifestyle.questions.length,10);assert.equal(lifestyle.assessmentMethod,'campus-lifestyle-v1');assert.ok(lifestyle.questions.filter(q=>q.scoring).every(q=>q.required&&q.type==='单选'))
+ const lifestyleAnswers={sleep_duration:'7小时及以上',sleep_regular:'6至7天',activity_minutes:'不足30分钟',active_breaks:'很少',meals:'2至3天',vegetables:'6至7天',stress_frequency:'几乎没有',recovery:'经常',support:[],note:''}
+ const fakeMethod={...lifestyle,id:null,seriesCode:'',title:'四维配置校验',assessmentEnabled:false};await admin.post('/surveys',fakeMethod,400)
+ for(const mutate of [v=>v.questions.filter(q=>q.scoring?.dimension==='nutrition').forEach(q=>delete q.scoring),v=>v.questions[0].scoring.scores[0]=-1,v=>v.questions[0].scoring.scores.pop(),v=>v.questions[0].required=false]){const v=structuredClone({...fakeMethod,assessmentEnabled:true});mutate(v);await admin.post('/surveys',v,400)}
+
+ const lifestyleSubmission=await s2.post('/surveys/CHLIFE_V3/submissions',{version:3,answers:lifestyleAnswers,isSimulated:true,score:100,dimensions:[{id:'activity',score:100}]})
+ let lifecycle=(await s2.get()).submissions.find(s=>s.id===lifestyleSubmission.id);assert.equal(lifecycle.isSimulated,false);assert.equal(lifecycle.status,'待审核');assert.ok(!(await s2.get()).assessments.some(a=>a.submissionId===lifecycle.id))
+ await d2.post('/submissions/'+lifecycle.id+'/review',{approve:true},403);await d1.post('/submissions/'+lifecycle.id+'/review',{approve:true,comment:'隔离库四维评分验证。'})
+ const result=(await s2.get()).assessments.find(a=>a.submissionId===lifecycle.id);assert.equal(result.score,72);assert.equal(result.isSimulated,false);assert.deepEqual(result.dimensions.map(d=>d.score),[100,25,75,88]);assert.equal(result.dimensions.find(d=>d.id==='recovery').evidence[0].score,100);assert.equal(result.ruleSnapshot.weights.activity,25);assert.equal(result.surveySnapshot.seriesCode,'CHLIFE')
+ const cloned=structuredClone(lifestyle);cloned.id=null;cloned.seriesCode='';cloned.title='独立新版四维问卷';cloned.questions[0].scoring.scores=[5,10,15];const copy=await admin.post('/surveys',cloned);await admin.post('/surveys/'+copy.id+'/publish');assert.equal((await s2.get()).assessments.find(a=>a.id===result.id).dimensions[0].score,100)
+ const feedback=initial.surveys.find(s=>s.id==='CH_SERVICE'),feedbackAnswers=Object.fromEntries(feedback.questions.map(q=>[q.id,q.type==='多选'?[q.options[0]]:q.type==='文本'?'反馈验证':q.options[0]]));const feedbackSubmission=await s2.post('/surveys/'+feedback.id+'/submissions',{version:1,answers:feedbackAnswers});await d1.post('/submissions/'+feedbackSubmission.id+'/review',{approve:true});const afterFeedback=await s2.get();assert.ok(!afterFeedback.assessments.some(a=>a.submissionId===feedbackSubmission.id));assert.equal(afterFeedback.records.find(r=>r.sourceId===feedbackSubmission.id).type,'问卷反馈')
+ mark('模拟数据明确标识且不阻止真实填写、四维正反向评分、配置校验与审核权限')
+ mark('问卷评分快照保持、客户端不能伪造分数或模拟标记、服务反馈不生成健康风险')
+
  const own=await s1.get();assert.equal(own.users.filter(u=>u.role==='学生').length,1);assert.ok(own.appointments.every(a=>a.studentId==='S001'));assert.ok(own.records.every(a=>a.studentId==='S001'));assert.ok(!JSON.stringify(own).includes('徐锦康'))
  await s1.request('/health-records/S002',{expect:403});await s1.post('/admin/hospitals',{name:'unauthorized'},403)
  await s1.request('/consultations',{method:'POST',body:{subject:'test',content:'test'},headers:{'X-CSRF-Token':''},expect:403})
@@ -136,7 +151,7 @@ try{
  assert.equal(Number(await databaseQuery(`SELECT COUNT(*) FROM ${testName}.sys_users u JOIN ${testName}.student_profiles p ON p.user_id=u.id WHERE u.username='REGISTER001'`)),1);await new Client().login('REGISTER001','CampusReg@2026')
  mark('真实学生注册、密码及重名并发校验、禁止自授权限与自动会话隔离')
  const hashes=await databaseQuery(`SELECT COUNT(*) FROM ${testName}.sys_users WHERE password_hash LIKE '$2%'`);assert.equal(Number(hashes),(await admin.get()).users.length)
- await stop();await start();const persisted=await new Client().login('DEMO-S001');workspace=await persisted.get();assert.equal(workspace.consultations.find(x=>x.id===c.id).status,'已结束');assert.equal(workspace.assessments.find(a=>a.id===assessment.id).score,50)
+ await stop();await start();const persisted=await new Client().login('DEMO-S001');workspace=await persisted.get();assert.equal(workspace.consultations.find(x=>x.id===c.id).status,'已结束');assert.equal(workspace.assessments.find(a=>a.id===assessment.id).score,50);assert.equal((await admin.get()).submissions.filter(s=>s.id.startsWith('CHSIM_')).length,18)
  mark('密码BCrypt哈希保存及服务重启后的MySQL持久化')
  await writeFile(join(outDir,'integration-report.json'),JSON.stringify({executedAt:new Date().toISOString(),database:'MySQL 8',isolatedSchema:true,checks,errors:[]},null,2));console.log(`Completed ${checks.length} backend integration checks.`)
 }catch(error){console.error(error);process.exitCode=1}

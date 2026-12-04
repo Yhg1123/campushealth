@@ -73,3 +73,13 @@ final result: passed
 已打开复核[医生管理](docs/design/checkup-service/doctors.png)、[排班表单](docs/design/checkup-service/schedule-form.png)、[桌面指引](docs/design/checkup-service/guide.png)及[390px手机指引](docs/design/checkup-service/guide-mobile.png)。地点、负责医生、准备要求、流程和真实预约状态均可读。手机指引纵向排列，已有宽表格保持局部滚动。
 
 14项单元、13组接口与22组浏览器回归通过；26个工作页面检查桌面和390px布局，无整页横向溢出、脚本异常或服务端失败响应。完整配置—预约—确认—归档—档案跳转在隔离数据库完成。[业务说明](docs/体检服务关联升级.md)。本次未发现新增P0/P1/P2问题。
+
+## 2026-12-05 问卷与健康评估
+
+将学生评估空白页完善为综合分、四维卡片、建议、历史趋势、评分说明和来源记录。模拟资料在页首、状态和历史记录中明确标记；真实填写结果优先展示。管理员新增问卷模板、选项分值编辑与回答浏览。
+
+已打开复核[真实填写流程结果](docs/design/assessment/personal.png)、[模拟手机界面](docs/design/assessment/mobile.png)和[手机评分编排](docs/design/assessment/editor-mobile.png)，并复核回答浏览器截图。修复了评估进入问卷时表单被清空的状态冲突、回答筛选的可访问名称、跳转定位及手机评分输入宽度。
+
+14项JavaScript检查、4项Java计算检查、15组接口和24组全栈浏览器回归通过。26个工作页及本次关键子状态检查桌面和390px布局，无整页横向溢出或浏览器脚本错误。宽表格保留局部滚动。当前无新增P0/P1/P2问题。
+
+[业务与规则说明](docs/问卷与健康评估升级.md)。

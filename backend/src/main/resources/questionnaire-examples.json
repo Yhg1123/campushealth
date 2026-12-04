@@ -1,0 +1,350 @@
+{
+  "lifestyle": {
+    "title": "校园生活习惯四维自评",
+    "description": "回顾最近7天的睡眠、活动、饮食与压力恢复。约4分钟完成；使用自编生活习惯规则，不属于临床诊断量表。示例记录均为课程模拟，不代表组员真实健康情况。",
+    "assessmentEnabled": true,
+    "assessmentMethod": "campus-lifestyle-v1",
+    "questions": [
+      {
+        "id": "sleep_duration",
+        "title": "最近7天，你平均每晚实际睡眠多久？",
+        "type": "单选",
+        "required": true,
+        "options": [
+          "不足6小时",
+          "6至不足7小时",
+          "7小时及以上"
+        ],
+        "scoring": {
+          "dimension": "sleep",
+          "scores": [
+            25,
+            60,
+            100
+          ]
+        }
+      },
+      {
+        "id": "sleep_regular",
+        "title": "最近7天，你有几天能保持相对固定的起床和入睡时间？",
+        "type": "单选",
+        "required": true,
+        "options": [
+          "0至1天",
+          "2至3天",
+          "4至5天",
+          "6至7天"
+        ],
+        "scoring": {
+          "dimension": "sleep",
+          "scores": [
+            25,
+            50,
+            75,
+            100
+          ]
+        }
+      },
+      {
+        "id": "activity_minutes",
+        "title": "最近7天，你累计进行了多久中等强度活动（如能说话但不能轻松唱歌的快走）？",
+        "type": "单选",
+        "required": true,
+        "options": [
+          "不足30分钟",
+          "30至74分钟",
+          "75至149分钟",
+          "150分钟及以上"
+        ],
+        "scoring": {
+          "dimension": "activity",
+          "scores": [
+            25,
+            50,
+            75,
+            100
+          ]
+        }
+      },
+      {
+        "id": "active_breaks",
+        "title": "连续学习或使用电脑时，你会起身活动、打断久坐吗？",
+        "type": "单选",
+        "required": true,
+        "options": [
+          "很少",
+          "偶尔",
+          "经常",
+          "大多数学习时段都会"
+        ],
+        "scoring": {
+          "dimension": "activity",
+          "scores": [
+            25,
+            50,
+            75,
+            100
+          ]
+        }
+      },
+      {
+        "id": "meals",
+        "title": "最近7天，你有几天能相对规律地安排三餐？",
+        "type": "单选",
+        "required": true,
+        "options": [
+          "0至1天",
+          "2至3天",
+          "4至5天",
+          "6至7天"
+        ],
+        "scoring": {
+          "dimension": "nutrition",
+          "scores": [
+            25,
+            50,
+            75,
+            100
+          ]
+        }
+      },
+      {
+        "id": "vegetables",
+        "title": "最近7天，你有几天能在日常饮食中同时安排蔬菜和水果？",
+        "type": "单选",
+        "required": true,
+        "options": [
+          "很少",
+          "1至2天",
+          "3至5天",
+          "6至7天"
+        ],
+        "scoring": {
+          "dimension": "nutrition",
+          "scores": [
+            25,
+            50,
+            75,
+            100
+          ]
+        }
+      },
+      {
+        "id": "stress_frequency",
+        "title": "最近7天，你有几天觉得学习或生活压力影响到休息与日常安排？",
+        "type": "单选",
+        "required": true,
+        "options": [
+          "几乎没有",
+          "1至2天",
+          "3至4天",
+          "5至7天"
+        ],
+        "scoring": {
+          "dimension": "recovery",
+          "scores": [
+            100,
+            75,
+            50,
+            25
+          ]
+        }
+      },
+      {
+        "id": "recovery",
+        "title": "感到疲惫或有压力时，你能安排休息、交流或其他适合自己的恢复方式吗？",
+        "type": "单选",
+        "required": true,
+        "options": [
+          "几乎没有",
+          "偶尔",
+          "经常",
+          "大多数时候都有"
+        ],
+        "scoring": {
+          "dimension": "recovery",
+          "scores": [
+            25,
+            50,
+            75,
+            100
+          ]
+        }
+      },
+      {
+        "id": "support",
+        "title": "你希望校园健康服务提供哪些支持？（选填）",
+        "type": "多选",
+        "required": false,
+        "options": [
+          "作息调整",
+          "活动安排",
+          "饮食规律",
+          "学习压力",
+          "暂不需要"
+        ]
+      },
+      {
+        "id": "note",
+        "title": "还有哪些情况希望与医生交流？（选填，请勿填写证件号等敏感信息）",
+        "type": "文本",
+        "required": false,
+        "options": []
+      }
+    ]
+  },
+  "feedback": {
+    "title": "校园健康服务体验反馈",
+    "description": "了解预约、就诊指引与服务体验，约3分钟完成。本问卷不生成健康风险分数。",
+    "assessmentEnabled": false,
+    "assessmentMethod": "legacy",
+    "questions": [
+      {
+        "id": "used",
+        "title": "你最近使用过哪些校园健康服务？",
+        "type": "多选",
+        "required": true,
+        "options": [
+          "体检预约",
+          "健康问诊",
+          "健康问卷",
+          "健康档案",
+          "暂未使用"
+        ]
+      },
+      {
+        "id": "booking",
+        "title": "你觉得预约日期和时间段是否容易寻找？",
+        "type": "单选",
+        "required": true,
+        "options": [
+          "很容易",
+          "比较容易",
+          "一般",
+          "比较困难",
+          "未使用过"
+        ]
+      },
+      {
+        "id": "guidance",
+        "title": "预约后的地点、准备事项与流程说明是否清楚？",
+        "type": "单选",
+        "required": true,
+        "options": [
+          "很清楚",
+          "比较清楚",
+          "一般",
+          "不太清楚",
+          "未查看过"
+        ]
+      },
+      {
+        "id": "records",
+        "title": "你是否能方便地找到自己的检查或评估结果？",
+        "type": "单选",
+        "required": true,
+        "options": [
+          "能直接找到",
+          "需要查找一会儿",
+          "找不到",
+          "暂时没有结果"
+        ]
+      },
+      {
+        "id": "improve",
+        "title": "你最希望优先完善哪些方面？",
+        "type": "多选",
+        "required": true,
+        "options": [
+          "可预约时段",
+          "就诊地点指引",
+          "问诊回复",
+          "结果说明",
+          "手机使用体验"
+        ]
+      },
+      {
+        "id": "suggestion",
+        "title": "请留下具体建议（选填）",
+        "type": "文本",
+        "required": false,
+        "options": []
+      }
+    ]
+  },
+  "winter": {
+    "title": "冬季校园自我照护调查",
+    "description": "回顾近一周的自我照护与服务需求，帮助安排校园健康教育。本问卷用于需求调查，不进行疾病判断或健康评分。",
+    "assessmentEnabled": false,
+    "assessmentMethod": "legacy",
+    "questions": [
+      {
+        "id": "routine",
+        "title": "最近一周，你是否能规律安排学习与休息？",
+        "type": "单选",
+        "required": true,
+        "options": [
+          "大多数时候可以",
+          "有时可以",
+          "近期较难保持"
+        ]
+      },
+      {
+        "id": "outdoor",
+        "title": "天气变化时，你通常如何安排户外活动？",
+        "type": "单选",
+        "required": true,
+        "options": [
+          "按身体情况适当调整",
+          "通常减少活动",
+          "基本保持原安排",
+          "近期未安排"
+        ]
+      },
+      {
+        "id": "care",
+        "title": "你日常会留意哪些自我照护事项？",
+        "type": "多选",
+        "required": true,
+        "options": [
+          "规律作息",
+          "个人清洁",
+          "通风与环境",
+          "天气变化",
+          "适合自己的活动"
+        ]
+      },
+      {
+        "id": "help",
+        "title": "身体持续不适时，你是否知道如何联系校园健康服务？",
+        "type": "单选",
+        "required": true,
+        "options": [
+          "知道入口和地点",
+          "只知道其中一项",
+          "暂时不清楚"
+        ]
+      },
+      {
+        "id": "topics",
+        "title": "你希望了解哪些校园健康主题？",
+        "type": "多选",
+        "required": true,
+        "options": [
+          "作息与睡眠",
+          "冬季活动安排",
+          "饮食规律",
+          "压力应对",
+          "就诊流程"
+        ]
+      },
+      {
+        "id": "note",
+        "title": "还有其他希望获得的支持吗？（选填）",
+        "type": "文本",
+        "required": false,
+        "options": []
+      }
+    ]
+  }
+}

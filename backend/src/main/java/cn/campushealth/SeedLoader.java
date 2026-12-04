@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static cn.campushealth.Database.*;
 
 @Component
+@org.springframework.core.annotation.Order(0)
 public class SeedLoader implements ApplicationRunner {
     final Database db;final AuthService auth;
     @Value("${campus.initial-password}") String password;
@@ -50,10 +51,10 @@ public class SeedLoader implements ApplicationRunner {
             insertQuestions(str(s,"id"),db.objects(s.get("questions")));
         }
         for(var s:items(data,"submissions")){
-            var metadata=db.object(s.get("surveySnapshot"));
-            db.insert("questionnaire_submissions",map("id",s.get("id"),"questionnaire_id",s.get("surveyId"),"student_id",s.get("studentId"),"version",s.get("version"),"reviewer_id",metadata.get("reviewerId"),"status",s.get("status"),"question_snapshot",db.encode(s.get("questionSnapshot")),"survey_snapshot",db.encode(metadata),"comment",s.get("comment"),"submitted_at",time(s.get("createdAt"))));
+            var metadata=db.object(s.get("surveySnapshot"));metadata.put("isSimulated",true);
+            db.insert("questionnaire_submissions",map("id",s.get("id"),"questionnaire_id",s.get("surveyId"),"student_id",s.get("studentId"),"version",s.get("version"),"reviewer_id",metadata.get("reviewerId"),"is_simulated",true,"status",s.get("status"),"question_snapshot",db.encode(s.get("questionSnapshot")),"survey_snapshot",db.encode(metadata),"comment",s.get("comment"),"submitted_at",time(s.get("createdAt"))));
             for(var answer:db.object(s.get("answers")).entrySet())db.insert("questionnaire_answers",map("submission_id",s.get("id"),"question_code",answer.getKey(),"answer_json",db.encode(answer.getValue())));
-            if(!str(s,"status").equals("已退回"))db.insert("submission_slots",map("student_id",s.get("studentId"),"questionnaire_id",s.get("surveyId"),"version",s.get("version"),"submission_id",s.get("id")));
+            // Course examples do not occupy the real submission slot.
         }
         for(var r:items(data,"rules"))db.insert("assessment_rules",map("id",r.get("id"),"series_code",r.getOrDefault("seriesCode",r.get("id")),"name",r.get("name"),"type",r.get("type"),"version",r.get("version"),"enabled",r.get("enabled"),"description",r.get("description"),"scoring_method",r.get("scoringMethod")));
         for(var a:items(data,"assessments")){
@@ -67,5 +68,5 @@ public class SeedLoader implements ApplicationRunner {
         for(var b:items(data,"banners"))db.insert("homepage_banners",map("id",b.get("id"),"title",b.get("title"),"subtitle",b.get("subtitle"),"theme",b.get("theme"),"sort_order",b.get("sort"),"enabled",b.get("enabled")));
         auth.audit(null,"初始化六位组员测试资料","database");
     }
-    public void insertQuestions(String questionnaireId,List<Map<String,Object>> questions){int i=0;for(var q:questions){String questionId=questionnaireId+":"+str(q,"id");db.insert("questionnaire_questions",map("id",questionId,"questionnaire_id",questionnaireId,"question_code",q.get("id"),"title",q.get("title"),"kind",q.get("type"),"required",bool(q.get("required")),"sort_order",i++));int j=0;for(Object option:(List<?>)q.get("options"))db.insert("questionnaire_options",map("question_id",questionId,"value",option.toString(),"sort_order",j++));}}
+    public void insertQuestions(String questionnaireId,List<Map<String,Object>> questions){int i=0;for(var q:questions){String questionId=questionnaireId+":"+str(q,"id");db.insert("questionnaire_questions",map("id",questionId,"questionnaire_id",questionnaireId,"question_code",q.get("id"),"title",q.get("title"),"kind",q.get("type"),"required",bool(q.get("required")),"scoring_json",q.get("scoring")==null?null:db.encode(q.get("scoring")),"sort_order",i++));int j=0;for(Object option:(List<?>)q.get("options"))db.insert("questionnaire_options",map("question_id",questionId,"value",option.toString(),"sort_order",j++));}}
 }
