@@ -65,3 +65,11 @@ final result: passed
 - 后端仅补充与serverDate同一时刻的serverTime；日期与结束时间按服务端上海时区判断，真实名额与最终可提交状态继续由原事务保证。
 
 本次没有新增待处理P0/P1/P2项。
+
+## 2026-12-05 体检服务与医生分工
+
+新增医生管理及共享体检指引，沿用现有蓝白风格、完整导航、表格与表单规范。管理员可从医生/医院/类型进入关联排班，从排班定位预约；学生可在预约指引与本次健康档案之间往返。
+
+已打开复核[医生管理](docs/design/checkup-service/doctors.png)、[排班表单](docs/design/checkup-service/schedule-form.png)、[桌面指引](docs/design/checkup-service/guide.png)及[390px手机指引](docs/design/checkup-service/guide-mobile.png)。地点、负责医生、准备要求、流程和真实预约状态均可读。手机指引纵向排列，已有宽表格保持局部滚动。
+
+14项单元、13组接口与22组浏览器回归通过；26个工作页面检查桌面和390px布局，无整页横向溢出、脚本异常或服务端失败响应。完整配置—预约—确认—归档—档案跳转在隔离数据库完成。[业务说明](docs/体检服务关联升级.md)。本次未发现新增P0/P1/P2问题。

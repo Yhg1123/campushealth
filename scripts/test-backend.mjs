@@ -45,7 +45,7 @@ try{
  await anonymous.request('/auth/login',{method:'POST',body:{username:'DEMO-A001',password:'wrong'},headers:{Origin:'null'},expect:401})
  mark('学生数据隔离、角色越权、CSRF及取消来源拦截后的登录与退出')
  const date=new Date(initial.serverDate+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+3);const future=date.toISOString().slice(0,10)
- const schedule=await admin.post('/admin/schedules',{hospitalId:'H001',typeId:'E001',date:future,start:'08:30',end:'09:30',capacity:1,status:'开放'})
+ const schedule=await admin.post('/admin/schedules',{hospitalId:'H001',typeId:'E001',doctorId:'D001',date:future,start:'08:30',end:'09:30',capacity:1,status:'开放'})
  const booked=await Promise.all([s1,s2].map(async client=>{try{return{client,result:await client.post('/appointments',{scheduleId:schedule.id,studentId:'S006'})}}catch(e){assert.match(e.message,/409/);return null}}))
  const winners=booked.filter(Boolean);assert.equal(winners.length,1);const winner=winners[0].client,loser=winner===s1?s2:s1,booking=winners[0].result.id
  let workspace=await admin.get(),ap=workspace.appointments.find(a=>a.id===booking);assert.equal(workspace.schedules.find(s=>s.id===schedule.id).reserved,1);assert.equal(ap.studentId,winner.user.id)
@@ -55,6 +55,28 @@ try{
  await winner.post(`/appointments/${booking}/cancel`,{reason:'自动化测试取消',version:ap.version});await winner.post(`/appointments/${booking}/cancel`,{reason:'重复取消',version:ap.version},409)
  workspace=await admin.get();assert.equal(workspace.schedules.find(s=>s.id===schedule.id).reserved,0);assert.equal(workspace.appointments.find(a=>a.id===booking).status,'已取消')
  mark('并发抢最后名额、禁止超额、预约确认版本冲突与取消释放')
+ // Keep this entire responsibility/guide scenario inside the isolated test schema.
+ const serviceType=await admin.post('/admin/types',{name:'服务关联验证',description:'核验项目、准备与到场流程。',duration:35,preparation:'携带身份凭证。',serviceFlow:'等待预约确认\n到指定报到点核验身份\n按现场指引完成检查\n查看健康档案',enabled:true})
+ const servicePayload={hospitalId:'H001',typeId:serviceType.id,doctorId:'D001',checkinLocation:'隔离测试报到处',notes:'请先核验预约编号。',date:initial.serverDate,start:'00:00',end:'23:59',capacity:3,status:'开放'}
+ await admin.post('/admin/schedules',{...servicePayload,doctorId:''},400);await admin.post('/admin/schedules',{...servicePayload,doctorId:'S001'},400);await admin.post('/admin/schedules',{...servicePayload,doctorId:'D002'},400)
+ const serviceSlot=await admin.post('/admin/schedules',servicePayload)
+ const originalD2=(await admin.get()).users.find(u=>u.id==='D002');await admin.put('/admin/users/D002',{...originalD2,hospitalId:'H001'})
+ const serviceStudent=await new Client().login('DEMO-S006'),serviceBooking=await serviceStudent.post('/appointments',{scheduleId:serviceSlot.id})
+ let serviceWorkspace=await admin.get(),serviceAppointment=serviceWorkspace.appointments.find(a=>a.id===serviceBooking.id),savedSlot=serviceWorkspace.schedules.find(s=>s.id===serviceSlot.id)
+ assert.equal(serviceAppointment.guide.doctorId,'D001');assert.equal(serviceAppointment.guide.date,initial.serverDate);assert.equal(serviceAppointment.guide.checkinLocation,servicePayload.checkinLocation);assert.match(serviceAppointment.guide.serviceFlow,/指定报到点/)
+ await admin.put('/admin/schedules/'+serviceSlot.id,{...savedSlot,doctorId:'D002'},400);await admin.put('/admin/schedules/'+serviceSlot.id,{...savedSlot,checkinLocation:'擅自变更报到处'},400)
+ const assignedDoctor=serviceWorkspace.users.find(u=>u.id==='D001');await admin.post('/admin/users/D001/status',{enabled:false,version:assignedDoctor.version},409);await admin.put('/admin/users/D001',{...assignedDoctor,hospitalId:'H002'},409)
+ mark('排班医生同院有效性校验、已有预约的安排冻结及医生停用调院保护')
+ await admin.post('/appointments/'+serviceBooking.id+'/confirm',{version:serviceAppointment.version})
+ const originalType=serviceWorkspace.examTypes.find(t=>t.id===serviceType.id);await admin.put('/admin/types/'+serviceType.id,{...originalType,name:'新版服务名称',preparation:'新版检查准备。',serviceFlow:'新版流程说明'})
+ serviceAppointment=(await serviceStudent.get()).appointments.find(a=>a.id===serviceBooking.id);assert.equal(serviceAppointment.guide.typeName,'服务关联验证');assert.equal(serviceAppointment.guide.preparation,'携带身份凭证。')
+ assert.ok((await d1.get()).appointments.some(a=>a.id===serviceBooking.id));assert.ok(!(await d2.get()).appointments.some(a=>a.id===serviceBooking.id),'同院未分配医生不可获取该预约')
+ const serviceValues={version:serviceAppointment.version,date:initial.serverDate,height:170.5,weight:60.2,systolic:115,diastolic:75,summary:'隔离库服务关联验证。'}
+ await d2.post('/appointments/'+serviceBooking.id+'/result',serviceValues,403);await d1.post('/appointments/'+serviceBooking.id+'/result',serviceValues)
+ const completedService=await serviceStudent.get();assert.equal(completedService.appointments.find(a=>a.id===serviceBooking.id).status,'已完成');assert.equal(completedService.records.find(r=>r.sourceId===serviceBooking.id).title,'服务关联验证')
+ const currentD2=(await admin.get()).users.find(u=>u.id==='D002');await admin.put('/admin/users/D002',{...currentD2,hospitalId:originalD2.hospitalId})
+ mark('预约指引快照保留、同院医生分工权限、指定医生录入及原服务名称归档')
+
  const c=await s1.post('/consultations',{subject:'测试问诊流程',content:'仅用于验证问诊和归档。'})
  const accepts=await Promise.all([d1,d2].map(async client=>{try{await client.post(`/consultations/${c.id}/accept`);return client}catch(e){assert.match(e.message,/409/);return null}}));assert.equal(accepts.filter(Boolean).length,1)
  const owner=accepts.find(Boolean),other=owner===d1?d2:d1

@@ -4,4 +4,5 @@ import './styles.css'
 import './platform-theme.css'
 import './workspace-theme.css'
 import './booking.css'
+import './checkup.css'
 createApp(App).mount('#app')
