@@ -23,7 +23,7 @@ const pendingAppointment=computed(()=>myAppointments.value.find(x=>['待确认',
 const myConsultations=computed(()=>state.consultations.filter(x=>x.studentId===currentUser.value.id))
 const conversation=computed(()=>myConsultations.value.find(x=>x.id===conversationId.value)||myConsultations.value[0])
 const bookingToday=computed(()=>state.serverDate||DEMO_DAY)
-const availableSchedules=computed(()=>state.schedules.filter(s=>s.status==='开放'&&(!s.doctorId||state.users.some(u=>u.id===s.doctorId&&u.enabled&&u.hospitalId===s.hospitalId))&&state.hospitals.find(h=>h.id===s.hospitalId)?.enabled&&state.examTypes.find(t=>t.id===s.typeId)?.enabled&&s.date>=bookingToday.value).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)))
+const availableSchedules=computed(()=>state.schedules.filter(s=>s.status==='开放'&&(!s.doctorId||state.users.some(u=>u.id===s.doctorId&&u.enabled&&u.hospitalId===s.hospitalId))&&state.hospitals.find(h=>h.id===s.hospitalId)?.enabled&&state.hospitals.find(h=>h.id===s.hospitalId)?.kind!=='external'&&state.examTypes.find(t=>t.id===s.typeId)?.enabled&&s.date>=bookingToday.value).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)))
 const filteredAppointments=computed(()=>myAppointments.value.filter(a=>!appointmentStatus.value||a.status===appointmentStatus.value))
 const shownAppointments=computed(()=>filteredAppointments.value.slice((page.value-1)*6,page.value*6))
 const guidedAppointment=computed(()=>myAppointments.value.find(a=>a.id===routeQuery.value.appointment))
@@ -45,6 +45,7 @@ function surveySubmitted(s){return mySubmissions.value.some(x=>x.surveyId===s.id
 async function saveProfile(){try{await saveProfileApi(profile.value)}catch(e){notify(e.message)}}
 
 watch([currentPage,routeQuery],()=>{chosenSurvey.value=null;if(currentPage.value!=='surveys')return;if(routeQuery.value.submission)surveyTab.value='mine';const survey=activeSurveys.value.find(s=>s.id===routeQuery.value.survey);if(survey&&!surveySubmitted(survey))startSurvey(survey)},{immediate:true})
+watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.id===id))conversationId.value=id},{immediate:true})
 </script>
 <template>
  <div class="page-heading"><div><h1>{{titles[currentPage]}}</h1><p>{{subtitles[currentPage]}}</p></div><div class="heading-actions"><span v-if="currentPage==='overview'" class="date-pill"><UiIcon name="calendar" :size="16"/>今天 · {{demoDateLabel}}</span><button v-if="currentPage==='consultations'" class="btn btn-primary" @click="newConsultation"><UiIcon name="plus" :size="16"/>发起问诊</button><button v-if="chosenSurvey" class="btn" @click="chosenSurvey=null">返回问卷列表</button></div></div>

@@ -1,0 +1,22 @@
+{
+  "verifiedAt": "2026-12-04T20:48:35.234Z",
+  "url": "http://127.0.0.1:5173/",
+  "health": "UP",
+  "databaseMigration": 8,
+  "enabledCampusDepartments": 4,
+  "newSimulatedConsultations": 5,
+  "newSimulatedReferrals": 2,
+  "newServiceSchedules": 7,
+  "maintainedRoles": {
+    "S001": "doctor",
+    "A001": "admin"
+  },
+  "tests": {
+    "backendGroups": 18,
+    "uiGroups": 28,
+    "javascriptUnitChecks": 14,
+    "workPagesDesktopAndMobile": 26,
+    "isolatedDatabase": true
+  },
+  "errors": []
+}

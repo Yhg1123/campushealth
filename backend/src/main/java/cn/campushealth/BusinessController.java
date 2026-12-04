@@ -6,11 +6,12 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api")
 public class BusinessController {
-    final WorkspaceService views;final AppointmentService appointments;final ConsultationService consultations;final SurveyService surveys;final AdminService admin;
-    public BusinessController(WorkspaceService views,AppointmentService appointments,ConsultationService consultations,SurveyService surveys,AdminService admin){this.views=views;this.appointments=appointments;this.consultations=consultations;this.surveys=surveys;this.admin=admin;}
+    final WorkspaceService views;final AppointmentService appointments;final ConsultationService consultations;final SurveyService surveys;final AdminService admin;final ReferralService referrals;
+    public BusinessController(WorkspaceService views,AppointmentService appointments,ConsultationService consultations,SurveyService surveys,AdminService admin,ReferralService referrals){this.views=views;this.appointments=appointments;this.consultations=consultations;this.surveys=surveys;this.admin=admin;this.referrals=referrals;}
     static Object ok(){return Map.of("message","操作成功。");}
     @GetMapping("/workspace") public Object workspace(@RequestAttribute Actor actor){return views.workspace(actor);}
     @GetMapping("/admin/export") public Object export(@RequestAttribute Actor actor){actor.require("admin");return Map.of("format","campus-health-database-export","version",2,"exportedAt",java.time.Instant.now().toString(),"data",views.workspace(actor));}
+    @GetMapping("/admin/students/{studentId}/profile") public Object studentProfile(@RequestAttribute Actor actor,@PathVariable String studentId){actor.require("admin");views.requireStudentAccess(actor,studentId);return views.profile(studentId);}
     @GetMapping("/health-records/{studentId}") public Object records(@RequestAttribute Actor actor,@PathVariable String studentId){views.requireStudentAccess(actor,studentId);return views.rows("SELECT id,type,title,record_date AS date,source_id AS sourceId,operator_name AS operator,summary,values_json AS `values` FROM health_records WHERE student_id=? ORDER BY record_date DESC",studentId);}
     @PutMapping("/profile") public Object profile(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){admin.profile(actor,body);return ok();}
     @PostMapping("/appointments") public Object book(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return appointments.book(actor,body);}
@@ -27,6 +28,8 @@ public class BusinessController {
     @PostMapping("/surveys/{id}/close") public Object closeSurvey(@RequestAttribute Actor actor,@PathVariable String id){surveys.close(actor,id);return ok();}
     @PostMapping("/surveys/{id}/submissions") public Object submit(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){return surveys.submit(actor,id,body);}
     @PostMapping("/submissions/{id}/review") public Object review(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){surveys.review(actor,id,body);return ok();}
+    @PostMapping("/referrals") public Object referral(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return referrals.create(actor,body);}
+    @PostMapping("/admin/users/{id}/registration-review") public Object reviewRegistration(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){admin.reviewRegistration(actor,id,body);return ok();}
     @PostMapping("/admin/{kind}") public Object create(@RequestAttribute Actor actor,@PathVariable String kind,@RequestBody Map<String,Object> body){return admin.save(actor,kind,null,body);}
     @PutMapping("/admin/{kind}/{id}") public Object update(@RequestAttribute Actor actor,@PathVariable String kind,@PathVariable String id,@RequestBody Map<String,Object> body){return admin.save(actor,kind,id,body);}
     @PostMapping("/admin/{kind}/{id}/status") public Object toggle(@RequestAttribute Actor actor,@PathVariable String kind,@PathVariable String id,@RequestBody Map<String,Object> body){admin.toggle(actor,kind,id,body);return ok();}

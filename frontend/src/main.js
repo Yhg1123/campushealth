@@ -6,4 +6,5 @@ import './workspace-theme.css'
 import './booking.css'
 import './checkup.css'
 import './assessment.css'
+import './campus.css'
 createApp(App).mount('#app')

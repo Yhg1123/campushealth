@@ -1,0 +1,6 @@
+<script setup>
+import {userName} from '../store'
+import StatusTag from './StatusTag.vue'
+defineProps({assessment:{type:Object,required:true}})
+</script>
+<template><div class="assessment-record-detail"><div class="dossier-result"><strong>{{assessment.score??'—'}}<small>/100</small></strong><div><h3>{{assessment.level}}</h3><p>{{assessment.date}} · {{assessment.rule}}</p></div><StatusTag :value="assessment.isSimulated?'模拟已归档':assessment.status"/></div><div v-if="assessment.isSimulated" class="simulation-banner"><p>课程模拟资料，不代表学生真实健康情况。</p></div><div v-if="assessment.dimensions?.length" class="submission-dimensions"><div v-for="d in assessment.dimensions" :key="d.id"><span>{{d.label}}</span><strong>{{d.score??'—'}}<small>/100</small></strong><p>{{d.level}}</p></div></div><div class="dossier-note"><h3>评估依据</h3><p>{{assessment.explanation}}</p><h3>建议与说明</h3><p>{{assessment.risk}}</p><small>来源：{{assessment.isSimulated?'系统课程模拟':'审核医生 '+userName(assessment.reviewerId)}}</small></div></div></template>

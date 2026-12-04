@@ -63,7 +63,7 @@ watch(()=>props.today,()=>{rangeStart.value=props.today;selectedDate.value='';se
 <template>
   <div class="appointment-booking">
     <div class="booking-service-filters">
-      <label class="filter-field">体检医院<select v-model="hospital" aria-label="体检医院"><option value="">全部医院</option><option v-for="h in state.hospitals.filter(h=>h.enabled)" :key="h.id" :value="h.id">{{h.name}}</option></select></label>
+      <label class="filter-field">校内科室<select v-model="hospital" aria-label="校内科室"><option value="">全部科室</option><option v-for="h in state.hospitals.filter(h=>h.enabled&&h.kind==='campus')" :key="h.id" :value="h.id">{{h.name}}</option></select></label>
       <label class="filter-field">体检类型<select v-model="examType" aria-label="体检类型"><option value="">全部体检类型</option><option v-for="t in state.examTypes.filter(t=>t.enabled)" :key="t.id" :value="t.id">{{t.name}}</option></select></label>
       <button class="btn" type="button" @click="reset">重置选择</button>
       <p class="booking-filter-hint"><UiIcon name="shield" :size="16"/>仅展示已开放的体检安排</p>
@@ -80,7 +80,7 @@ watch(()=>props.today,()=>{rangeStart.value=props.today;selectedDate.value='';se
     <div class="booking-body">
       <section class="booking-slot-section" aria-labelledby="booking-time-title">
         <div class="booking-section-heading"><div class="booking-step-title"><span class="booking-step-number">2</span><div><h2 id="booking-time-title">选择时间段</h2><p v-if="selectedDate">{{dateLabel(selectedDate)}} · {{weekday(selectedDate)}}<span v-if="daySlots.length">，共 {{daySlots.length}} 个时段</span></p><p v-else>选择日期后，将展示当天的体检安排。</p></div></div></div>
-        <div v-if="!daySlots.length" class="booking-no-slots"><UiIcon name="calendar" :size="34"/><h3>{{filtered.length?'这一天暂无可预约时段':'暂无符合条件的体检安排'}}</h3><p>{{filtered.length?'试试上方带有时段标记的日期。':'可以更换医院或体检类型，或稍后再来查看。'}}</p><button v-if="firstDate" class="btn btn-soft" type="button" @click="nearest">查看最近可约日期</button><button v-else class="btn" type="button" @click="reset">重置筛选条件</button></div>
+        <div v-if="!daySlots.length" class="booking-no-slots"><UiIcon name="calendar" :size="34"/><h3>{{filtered.length?'这一天暂无可预约时段':'暂无符合条件的体检安排'}}</h3><p>{{filtered.length?'试试上方带有时段标记的日期。':'可以更换科室或体检类型，或稍后再来查看。'}}</p><button v-if="firstDate" class="btn btn-soft" type="button" @click="nearest">查看最近可约日期</button><button v-else class="btn" type="button" @click="reset">重置筛选条件</button></div>
         <div v-for="group in groups" :key="group.name" class="booking-time-group"><h3><UiIcon :name="group.icon" :size="16"/>{{group.name}}<span>{{group.slots.length}} 个时段</span></h3><div class="booking-slot-grid"><button v-for="slot in group.slots" :key="slot.id" type="button" class="booking-slot-card" :class="[availability(slot),{selected:selectedId===slot.id}]" :data-schedule-id="slot.id" :aria-label="`${slot.start}–${slot.end}，${hospitalName(slot.hospitalId)}，${typeName(slot.typeId)}，${statusText(slot)}`" :aria-pressed="selectedId===slot.id" :disabled="availability(slot)!=='available'" @click="choose(slot)"><div class="booking-slot-time"><strong>{{slot.start.slice(0,5)}}<span>–</span>{{slot.end.slice(0,5)}}</strong><UiIcon v-if="selectedId===slot.id" name="check" :size="19"/></div><span class="booking-slot-hospital">{{hospitalName(slot.hospitalId)}}</span><span class="booking-slot-type">{{typeName(slot.typeId)}}</span><span class="booking-slot-status">{{statusText(slot)}}</span></button></div></div>
       </section>
 

@@ -34,6 +34,18 @@ try{
  const initial=await admin.get(),students=initial.users.filter(u=>u.role==='学生')
  assert.deepEqual(students.map(s=>s.name).sort(),['翁子衡','徐锦康','冯靖宸','刘勇志','王子煜','陈键'].sort());assert.equal(initial.serverDate,new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date()));assert.match(initial.serverTime,/^\d{2}:\d{2}:\d{2}$/)
  mark('真实MySQL迁移初始化、六位组员资料与密码登录')
+ const registrationOptions=await anonymous.get('/auth/registration-options');assert.ok(registrationOptions.departments.some(d=>d.id==='H001'));assert.ok(!registrationOptions.departments.some(d=>d.id==='H002'))
+ const impersonation=await anonymous.post('/auth/login',{username:'DEMO-S001',password:'Campus@2026',role:'admin'});assert.equal(impersonation.user.role,'student')
+ const doctorApplication={role:'doctor',name:'注册医生申请示例',username:'APPLYDOC001',department:'注册科室',hospitalId:'H001',password:'CampusApply@2026',confirmPassword:'CampusApply@2026'}
+ const pendingDoctor=await anonymous.post('/auth/register',doctorApplication);assert.equal(pendingDoctor.pendingApproval,true);assert.equal(pendingDoctor.csrfToken,undefined);await anonymous.request('/workspace',{expect:401})
+ await anonymous.post('/auth/login',{username:doctorApplication.username,password:doctorApplication.password},403)
+ let pendingUser=(await admin.get()).users.find(u=>u.number===doctorApplication.username);assert.equal(pendingUser.enabled,false);assert.equal(pendingUser.registrationStatus,'pending');await d1.post('/admin/users/'+pendingUser.id+'/registration-review',{approve:true,version:pendingUser.version},403)
+ await admin.post('/admin/users/'+pendingUser.id+'/status',{enabled:true,version:pendingUser.version},400);await admin.post('/admin/users/'+pendingUser.id+'/registration-review',{approve:true,note:'已核对申请。',version:pendingUser.version});const acceptedDoctor=await new Client().login(doctorApplication.username,doctorApplication.password);assert.equal(acceptedDoctor.user.role,'doctor');assert.equal(acceptedDoctor.user.hospitalId,'H001')
+ const adminApplication=await anonymous.post('/auth/register',{...doctorApplication,role:'admin',username:'APPLYADMIN001'});assert.equal(adminApplication.pendingApproval,true);pendingUser=(await admin.get()).users.find(u=>u.number==='APPLYADMIN001');await admin.post('/admin/users/'+pendingUser.id+'/registration-review',{approve:false,note:'申请资料需进一步核对。',version:pendingUser.version});await anonymous.post('/auth/login',{username:'APPLYADMIN001',password:doctorApplication.password},403);pendingUser=(await admin.get()).users.find(u=>u.number==='APPLYADMIN001');await admin.post('/admin/users/'+pendingUser.id+'/status',{enabled:true,version:pendingUser.version},400);await admin.post('/admin/users/'+pendingUser.id+'/registration-review',{approve:true,note:'复核通过。',version:pendingUser.version});assert.equal((await new Client().login('APPLYADMIN001',doctorApplication.password)).user.role,'admin')
+ await s1.request('/admin/students/S002/profile',{expect:403});assert.equal((await admin.get('/admin/students/S002/profile')).id,'S002')
+ await s1.post('/appointments',{scheduleId:'SC003'},409).then(value=>assert.match(value.message,/院外/));await admin.post('/admin/schedules',{hospitalId:'H002',typeId:'E001',doctorId:'D002',date:initial.serverDate,start:'00:00',end:'23:59',capacity:2,status:'开放'},400)
+ mark('自动识别数据库身份、三类注册及高权限账号审核、科室公开选项和档案访问控制')
+
  const simulated=initial.submissions.filter(s=>s.id.startsWith('CHSIM_'));assert.equal(simulated.length,18);assert.ok(simulated.every(s=>s.status==='模拟已归档'));assert.equal(initial.assessments.filter(a=>a.id.startsWith('CHPG_')&&a.isSimulated&&a.dimensions.length===4).length,18)
  const lifestyle=initial.surveys.find(s=>s.id==='CHLIFE_V3');assert.equal(lifestyle.questions.length,10);assert.equal(lifestyle.assessmentMethod,'campus-lifestyle-v1');assert.ok(lifestyle.questions.filter(q=>q.scoring).every(q=>q.required&&q.type==='单选'))
  const lifestyleAnswers={sleep_duration:'7小时及以上',sleep_regular:'6至7天',activity_minutes:'不足30分钟',active_breaks:'很少',meals:'2至3天',vegetables:'6至7天',stress_frequency:'几乎没有',recovery:'经常',support:[],note:''}
@@ -100,6 +112,12 @@ try{
  await owner.post(`/consultations/${c.id}/close`,{summary:'自动化测试病历摘要。'});await owner.post(`/consultations/${c.id}/close`,{summary:'重复归档'},409)
  workspace=await s1.get();assert.equal(workspace.consultations.find(x=>x.id===c.id).messages.length,3);assert.equal(workspace.records.filter(r=>r.sourceId===c.id).length,1)
  mark('并发唯一接诊、消息归属、结束只读与事务归档')
+ await s1.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H002',reason:'越权',instructions:'越权'},403);await other.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H002',reason:'越权',instructions:'越权'},403)
+ await owner.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H001',reason:'机构类型校验',instructions:'不能把校内科室作为院外转诊'},404)
+ const referral=await owner.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H002',reason:'隔离测试：归档后进一步服务建议。',instructions:'隔离测试：向目标机构确认后续安排。',isSimulated:true});const referralView=(await s1.get()).referrals.find(r=>r.id===referral.id);assert.equal(referralView.isSimulated,false);assert.equal(referralView.sourceId,c.id);assert.equal(referralView.hospitalSnapshot.id,'H002');assert.ok(!(await s2.get()).referrals.some(r=>r.id===referral.id));assert.equal((await s1.get()).records.find(r=>r.sourceId===referral.id).type,'转诊建议')
+ await d1.post('/referrals',{sourceType:'exam',sourceId:'YY20261201001',hospitalId:'H002',reason:'未完成结果',instructions:'未完成结果'},404)
+ mark('院外转诊必须来自本人已归档诊疗、患者隔离和档案关联，客户端不能伪造来源标识')
+
  await s1.post('/surveys/WJ001/submissions',{version:2,answers:{}},400)
  const answers={q1:'6至8小时',q2:'每周1至2次',q3:['规律作息'],q4:'测试回答'}
  await s1.post('/surveys/WJ001/submissions',{version:999,answers},400)
@@ -141,7 +159,7 @@ try{
  const exported=await admin.get('/admin/export'),encoded=JSON.stringify(exported);assert.ok(!encoded.includes('password_hash'));assert.ok(!encoded.includes('Campus@2026'));assert.ok(!encoded.includes('csrfToken'));await s1.request('/admin/export',{expect:403})
  mark('基础资料CRUD版本检查、停用引用保护与脱敏数据导出')
  const registration={username:'REGISTER001',name:'注册接口测试学生',department:'注册测试班',password:'CampusReg@2026',confirmPassword:'CampusReg@2026'}
- await anonymous.post('/auth/register',{...registration,role:'admin'},400);await anonymous.post('/auth/register',{...registration,role:'doctor'},400)
+ await anonymous.post('/auth/register',{...registration,role:'superuser'},400);await anonymous.post('/auth/register',{...registration,role:'doctor',hospitalId:'H002'},400)
  await anonymous.post('/auth/register',{...registration,confirmPassword:'Different@2026'},400);await anonymous.post('/auth/register',{...registration,password:'weak',confirmPassword:'weak'},400);await anonymous.post('/auth/register',{...registration,name:''},400)
  const registrations=await Promise.all([1,2].map(async()=>{const response=await fetch(`http://127.0.0.1:${port}/api/auth/register`,{method:'POST',headers:{Origin:'null','Content-Type':'application/json'},body:JSON.stringify({...registration,hospitalId:'H001',mustChangePassword:true}),signal:AbortSignal.timeout(10000)});return{response,value:await response.json()}}));assert.deepEqual(registrations.map(x=>x.response.status).sort(),[200,409])
  const success=registrations.find(x=>x.response.ok),newStudent=new Client();newStudent.cookie=success.response.headers.getSetCookie()[0].split(';')[0];newStudent.csrf=success.value.csrfToken;newStudent.user=success.value.user
@@ -153,6 +171,10 @@ try{
  const hashes=await databaseQuery(`SELECT COUNT(*) FROM ${testName}.sys_users WHERE password_hash LIKE '$2%'`);assert.equal(Number(hashes),(await admin.get()).users.length)
  await stop();await start();const persisted=await new Client().login('DEMO-S001');workspace=await persisted.get();assert.equal(workspace.consultations.find(x=>x.id===c.id).status,'已结束');assert.equal(workspace.assessments.find(a=>a.id===assessment.id).score,50);assert.equal((await admin.get()).submissions.filter(s=>s.id.startsWith('CHSIM_')).length,18)
  mark('密码BCrypt哈希保存及服务重启后的MySQL持久化')
+ await databaseQuery(`UPDATE ${testName}.sys_users SET role='doctor' WHERE id='S006'`)
+ try{const history=await admin.get();assert.ok(history.authorizedStudentIds.includes('S006'));assert.ok(history.records.some(r=>r.studentId==='S006'));assert.equal((await admin.get('/admin/students/S006/profile')).id,'S006')}finally{await databaseQuery(`UPDATE ${testName}.sys_users SET role='student' WHERE id='S006'`)}
+ mark('身份维护后历史学生档案仍可由管理员追溯，当前学生统计不混入医生')
+
  await writeFile(join(outDir,'integration-report.json'),JSON.stringify({executedAt:new Date().toISOString(),database:'MySQL 8',isolatedSchema:true,checks,errors:[]},null,2));console.log(`Completed ${checks.length} backend integration checks.`)
 }catch(error){console.error(error);process.exitCode=1}
 finally{await stop();if(created){assert.match(testName,/^campus_health_test_[0-9a-f]+$/);await databaseQuery(`REVOKE ALL PRIVILEGES ON ${testName}.* FROM 'campus_health'@'127.0.0.1'; DROP DATABASE ${testName}`).catch(e=>console.error('测试库清理失败：'+e.message))}}

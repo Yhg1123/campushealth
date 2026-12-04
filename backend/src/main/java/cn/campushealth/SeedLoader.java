@@ -27,7 +27,7 @@ public class SeedLoader implements ApplicationRunner {
         if(db.count("SELECT COUNT(*) FROM sys_users")>0)return;
         var wrapper=db.json.readValue(new ClassPathResource("seed.json").getInputStream(),new TypeReference<Map<String,Object>>(){});
         var data=db.object(wrapper.get("data"));offset=ChronoUnit.DAYS.between(LocalDate.parse(str(wrapper,"referenceDate")),today());
-        for(var h:items(data,"hospitals"))db.insert("hospitals",map("id",h.get("id"),"name",h.get("name"),"address",h.get("address"),"phone",h.get("phone"),"hours",h.get("hours"),"enabled",h.get("enabled")));
+        for(var h:items(data,"hospitals"))db.insert("hospitals",map("id",h.get("id"),"name",h.get("name"),"address",h.get("address"),"phone",h.get("phone"),"hours",h.get("hours"),"enabled",h.get("enabled"),"service_kind",Set.of("H002","H003").contains(str(h,"id"))?"external":"campus"));
         String hash=auth.hashPassword(password);
         for(var u:items(data,"users")){
             String role=switch(str(u,"role")){case "学生"->"student";case "医生"->"doctor";default->"admin";};
