@@ -36,6 +36,12 @@ try{
  const initial=await admin.get(),students=initial.users.filter(u=>u.role==='学生')
  assert.deepEqual(students.map(s=>s.name).sort(),['翁子衡','徐锦康','冯靖宸','刘勇志','王子煜','陈键'].sort());assert.equal(initial.serverDate,new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date()));assert.match(initial.serverTime,/^\d{2}:\d{2}:\d{2}$/)
  mark('真实MySQL迁移初始化、六位组员资料与密码登录')
+ const profileBefore=await s1.get();assert.equal(profileBefore.profile.medicalHistory,'');assert.equal(profileBefore.profile.currentConcern,'');assert.deepEqual(profileBefore.healthFollowups,[])
+ const healthContext={name:profileBefore.profile.name,phone:profileBefore.profile.phone,gender:'未填写',birth:'',allergy:'无',emergency:'',medicalHistory:'隔离测试：既往情况，仅供接口验证。',currentConcern:'隔离测试：近几天持续观察的情况。'}
+ await s1.put('/profile',healthContext);let ownProfile=await s1.get();assert.equal(ownProfile.profile.medicalHistory,healthContext.medicalHistory);assert.equal(ownProfile.profile.currentConcern,healthContext.currentConcern);assert.equal((await admin.get('/admin/students/S001/profile')).medicalHistory,undefined)
+ await admin.post('/health-followups',{trend:'差不多',note:'越权测试'},403);await s1.post('/health-followups',{trend:'未知状态',note:'无效趋势'},400);await s1.post('/health-followups',{trend:'好转',note:''},400)
+ await s1.post('/health-followups',{trend:'好转',note:'隔离测试：今天的情况有所减轻。'});ownProfile=await s1.get();assert.equal(ownProfile.healthFollowups.length,1);assert.equal(ownProfile.healthFollowups[0].trend,'好转');assert.equal((await s2.get()).healthFollowups.length,0)
+ mark('个人既往情况与当前关注写入MySQL、自我记录保存及学生间数据隔离')
  const dialogueExamples=initial.consultations.filter(c=>c.id.startsWith('CDLG_'));assert.equal(dialogueExamples.length,12);assert.ok(dialogueExamples.every(c=>c.isSimulated&&c.status==='已结束'&&!c.aiEnabled&&c.messages.length===7));assert.ok(dialogueExamples.every(c=>c.messages.filter(m=>m.sender==='AI助手').length===2&&c.messages.filter(m=>m.sender==='AI助手').every(m=>m.model==='local-example'&&m.content.startsWith('课程模拟 · AI候诊示例'))));assert.ok(dialogueExamples.every(c=>c.aiBrief?.example&&c.aiBrief.text.includes('课程模拟交接示例')));assert.ok((await s1.get()).consultations.filter(c=>c.id.startsWith('CDLG_S001_')).length===2)
  mark('课程模拟多轮问诊、预置AI回复与交接摘要明确标识，全部只读且不调用模型')
  const registrationOptions=await anonymous.get('/auth/registration-options');assert.ok(registrationOptions.departments.some(d=>d.id==='H001'));assert.ok(!registrationOptions.departments.some(d=>d.id==='H002'))
