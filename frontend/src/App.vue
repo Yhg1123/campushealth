@@ -6,6 +6,7 @@ import StudentPages from './pages/StudentPages.vue'
 import DoctorPages from './pages/DoctorPages.vue'
 import AdminPages from './pages/AdminPages.vue'
 import AccountSecurity from './components/AccountSecurity.vue'
+import SidebarNavigation from './components/SidebarNavigation.vue'
 import DataManager from './components/DataManagerServer.vue'
 import {role,currentPage,menus,roleNames,roleDisplay,navigate,logout,toast,modal,closeModal,submitModal,openForm,dataRevision,storageStatus,retryPersistence,exportDemoBackup,currentUser,authReady,bootstrap,state} from './store'
 const passwordOpen=ref(false)
@@ -17,11 +18,6 @@ onUnmounted(()=>mobileQuery.removeEventListener('change',resize))
 watch(()=>modal.values.hospitalId,()=>{const field=modal.fields.find(f=>f.key==='doctorId');if(modal.open&&field&&typeof field.options==='function'&&modal.values.doctorId&&!field.options(modal.values).some(o=>o.value===modal.values.doctorId))modal.values.doctorId=''})
 watch(role,()=>{if(!role.value)passwordOpen.value=false;mobileMenu.value=false;sidebarCollapsed.value=false})
 const title=computed(()=>menus[role.value]?.find(x=>x[0]===currentPage.value)?.[1]||'健康首页')
-const navigationGroups=computed(()=>{
- const items=menus[role.value]||[]
- if(role.value==='admin')return[{title:'工作空间',items:items.slice(0,1)},{title:'健康服务管理',items:items.slice(1,9)},{title:'问卷与评估',items:items.slice(9,12)},{title:'平台设置',items:items.slice(12)}]
- return[{title:'工作空间',items:items.slice(0,1)},{title:role.value==='doctor'?'诊疗与审核':'健康服务',items:items.slice(1,role.value==='doctor'?items.length:5)},...(role.value==='student'?[{title:'我的信息',items:items.slice(5)}]:[])]
-})
 function passwordForm(){passwordOpen.value=true}
 function help(){openForm({title:'校园健康服务帮助',description:role.value==='student'?'在体检预约中选择医院和时段，提交后可在“我的预约”查看进度。健康问诊由医生接诊后继续沟通；体检、问诊及评估记录可在健康档案查看。':'通过左侧导航处理当前角色的健康服务。操作前请核对人员、时间及记录状态；档案与历史记录保留原始来源。账号问题可由管理员重置密码。',submitText:'知道了',onSubmit:()=>{}})}
 function nav(page){navigate(page);mobileMenu.value=false}
@@ -37,7 +33,7 @@ function dialogKeys(event){if(event.key==='Escape')closeModal();if(event.key==='
     <aside id="app-sidebar" class="sidebar" :class="{expanded:mobileMenu}" :inert="isMobile&&!mobileMenu">
       <div class="sidebar-brand-row"><a class="brand" href="#" @click.prevent="nav('overview')"><span class="brand-mark"><UiIcon name="pulse" :size="25"/></span><span class="brand-title">校园健康<small>CAMPUS HEALTH</small></span></a><button class="icon-button sidebar-fold" :aria-label="sidebarCollapsed?'展开侧栏':'收起侧栏'" :title="sidebarCollapsed?'展开侧栏':'收起侧栏'" @click="sidebarCollapsed=!sidebarCollapsed"><UiIcon name="chevron" :size="16"/></button></div>
       <div class="workspace-label"><span>{{roleNames[role]}}工作空间</span></div>
-      <nav aria-label="主导航"><section v-for="group in navigationGroups" :key="group.title" class="nav-group"><h2 class="nav-group-label">{{group.title}}</h2><button v-for="item in group.items" :key="item[0]" :class="{active:currentPage===item[0]}" :aria-label="item[1]" :aria-current="currentPage===item[0]?'page':undefined" :title="sidebarCollapsed?item[1]:undefined" @click="nav(item[0])"><UiIcon :name="item[2]" :size="19"/><span class="nav-title">{{item[1]}}</span><span v-if="item[0]==='review'&&state.submissions.some(x=>x.status==='待审核')" class="nav-count">{{state.submissions.filter(x=>x.status==='待审核').length}}</span></button></section></nav>
+      <SidebarNavigation :role="role" :page="currentPage" :items="menus[role]" :compact="sidebarCollapsed&&!isMobile" :review-count="state.submissions.filter(x=>x.status==='待审核').length" @select="nav"/>
       <div class="sidebar-bottom"><div class="side-help"><UiIcon name="heart" :size="21"/><div><strong>健康，一直在身边</strong><p>每一天，都值得好好关心。</p></div></div><button v-if="role==='admin'" class="reset-button" aria-label="数据与备份" @click="dataTools=true"><UiIcon name="folder" :size="17"/><span>数据与备份</span></button></div>
     </aside>
     <div class="main-shell">
