@@ -2,6 +2,11 @@ const assert=require('node:assert/strict'),path=require('node:path')
 
 module.exports=async({pages,setPage,nav,dialog,fill,snapshot,output,mark})=>{
  let page=pages.doctor;setPage(page)
+ await nav('问诊处理');await page.getByRole('button',{name:/^已结束/}).click();await page.locator('[data-consultation-id="CDLG_S001_0"]').click();await page.getByText('本条包含预置的多轮问答和交接摘要，不会调用 DeepSeek，也不代表个人健康情况。',{exact:true}).waitFor();assert.equal(await page.locator('.message.ai').count(),2)
+ await page.getByRole('button',{name:'查看AI交接摘要',exact:false}).click();await page.locator('.assistant-brief').waitFor();assert.match(await page.locator('.record-drawer').innerText(),/预置交接示例/);await page.getByRole('button',{name:'关闭详情',exact:true}).click()
+ page=pages.student;setPage(page);await nav('健康问诊');await page.locator('[data-consultation-id="CDLG_S001_0"]').click();await page.getByText('本条包含预置的多轮问答和交接摘要，不会调用 DeepSeek，也不代表个人健康情况。',{exact:true}).waitFor();assert.equal(await page.locator('.message.ai').count(),2)
+ mark('学生可查看只读课程模拟问诊，AI预置对话与医生交接摘要均提示非实时调用')
+ page=pages.doctor;setPage(page)
  await page.getByRole('button',{name:'切换为暂时离开',exact:true}).click()
  await page.getByRole('button',{name:'恢复在线接诊',exact:true}).waitFor()
  page=pages.student;setPage(page);await nav('健康问诊')
@@ -25,5 +30,10 @@ module.exports=async({pages,setPage,nav,dialog,fill,snapshot,output,mark})=>{
  page=pages.doctor;setPage(page);await page.getByRole('button',{name:'恢复在线接诊',exact:true}).click();await page.getByRole('button',{name:'AI摘要草稿',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'生成草稿',exact:true}).click();await page.getByRole('dialog').getByRole('heading',{name:'审核AI摘要草稿',exact:true}).waitFor();assert.match(await page.getByRole('dialog').getByLabel('病历摘要与处理意见').inputValue(),/隔离测试摘要/);await dialog('取消')
  await page.getByRole('button',{name:'结束问诊',exact:true}).click();await fill('病历摘要与处理意见','浏览器隔离测试：医生核对后归档。');await dialog('结束并归档')
  mark('医生离开后AI接续、在线接管暂停、私有交接摘要、手动草稿审核与学生关闭AI')
+ page=pages.student;setPage(page);await nav('健康问诊');await page.getByRole('button',{name:'发起问诊',exact:true}).click();await fill('问诊标题','AI调用失败显示验证');await fill('问题描述','AI_FIXTURE_FAIL');await page.getByRole('dialog').getByLabel('启用 AI 候诊助手').check();await dialog('提交问诊')
+ await page.locator('.assistant-error').waitFor({timeout:35000});assert.match(await page.locator('.assistant-error').innerText(),/AI 调用失败.*503.*学生原消息已保存/s);await page.getByRole('button',{name:'重试 AI 回复',exact:true}).waitFor();await page.screenshot({path:path.join(output,'server-ai-failed.png'),fullPage:true});await page.getByRole('button',{name:'关闭 AI',exact:true}).click();await page.getByRole('button',{name:'开启 AI 候诊',exact:true}).waitFor();assert.match(await page.locator('.assistant-error').innerText(),/AI 候诊已关闭/);assert.equal(await page.getByRole('button',{name:'重试 AI 回复',exact:true}).count(),0)
+ const failedCase=(await snapshot()).consultations.find(c=>c.subject==='AI调用失败显示验证');assert.equal(failedCase.messages[0].content,'AI_FIXTURE_FAIL')
+ page=pages.doctor;setPage(page);await nav('问诊处理');await page.reload();await page.locator('.app-shell').waitFor();await page.getByRole('button',{name:/^待接诊/}).click();await page.locator('.conversation-item').filter({hasText:'AI调用失败显示验证'}).click();await page.locator('.assistant-error').waitFor();assert.match(await page.locator('.assistant-error').innerText(),/AI 调用失败.*医生.*继续接诊/s)
+ mark('DeepSeek失败原因与原消息保留提示同时展示在学生端和医生端')
  setPage(pages.student)
 }

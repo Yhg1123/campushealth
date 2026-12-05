@@ -39,7 +39,7 @@ async function submit() {
   <div class="message-layout consultation-workspace">
     <aside class="conversation-list" aria-label="问诊列表">
       <div class="conversation-list-head"><strong>{{ listTitle }}</strong><span>{{ conversations.length }} 个问诊</span></div>
-      <button v-for="c in conversations" :key="c.id" class="conversation-item" :class="{active:conversation?.id===c.id}" :aria-pressed="conversation?.id===c.id" @click="emit('select',c.id)">
+      <button v-for="c in conversations" :key="c.id" :data-consultation-id="c.id" class="conversation-item" :class="{active:conversation?.id===c.id}" :aria-pressed="conversation?.id===c.id" @click="emit('select',c.id)">
         <div class="conversation-person"><span class="avatar" :class="isDoctor?'':'doctor'">{{ initial(otherName(c)) }}</span><strong>{{ otherName(c) }}</strong><time>{{ c.createdAt.slice(5,10) }}</time></div>
         <h3>{{ c.subject }}</h3>
         <div class="conversation-tail"><p class="conversation-preview">{{ c.messages?.at(-1)?.content || '暂无消息' }}</p><StatusTag :value="c.status" /></div>
@@ -48,7 +48,7 @@ async function submit() {
     </aside>
     <div v-if="conversation" class="chat-panel">
       <header class="chat-head">
-        <div class="chat-identity"><span class="avatar" :class="isDoctor?'':'doctor'">{{ initial(identity) }}</span><div><h2>{{ identity }}</h2><p>{{ conversation.id }}</p></div><StatusTag :value="conversation.status" /></div>
+        <div class="chat-identity"><span class="avatar" :class="isDoctor?'':'doctor'">{{ initial(identity) }}</span><div><h2>{{ identity }}</h2><p>{{ conversation.id }}</p></div><StatusTag :value="conversation.status" /><span v-if="conversation.isSimulated" class="simulation-pill">课程模拟</span></div>
         <div class="heading-actions chat-actions"><slot name="actions" /></div>
       </header>
       <div class="chat-subject"><span>问诊主题</span><h3>{{ conversation.subject }}</h3></div>
@@ -57,7 +57,7 @@ async function submit() {
         <div class="message-date"><span>{{ conversation.createdAt.slice(0,10) }}</span></div>
         <div v-for="(m,i) in conversation.messages" :key="m.id||i" class="message" :class="{self:self(m),ai:m.sender==='AI助手'}">
           <span class="avatar" :class="m.sender==='医生'?'doctor':''">{{ m.sender==='AI助手'?'AI':initial(self(m)?currentUser.name:identity) }}</span>
-          <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><time>{{ m.at }}</time></div><p class="bubble">{{ m.content }}</p><small v-if="m.sender==='AI助手'" class="ai-message-source">{{m.provider||'DeepSeek'}} · AI 自动回复，待医生核实</small></div>
+          <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><time>{{ m.at }}</time></div><p class="bubble">{{ m.content }}</p><small v-if="m.sender==='AI助手'" class="ai-message-source">{{m.model==='local-example'?'课程模拟 · 预置对话示例':(m.provider||'DeepSeek')+' · AI 自动回复，待医生核实'}}</small></div>
         </div>
         <div v-if="aiWaiting&&!isDoctor" class="assistant-typing" role="status"><UiIcon name="sparkles" :size="15"/>AI 正在整理你的问题，医生仍可随时接诊…</div>
         <div v-if="conversation.summary" class="consultation-summary"><strong>病历摘要</strong><p>{{ conversation.summary }}</p></div>

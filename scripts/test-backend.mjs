@@ -36,6 +36,8 @@ try{
  const initial=await admin.get(),students=initial.users.filter(u=>u.role==='学生')
  assert.deepEqual(students.map(s=>s.name).sort(),['翁子衡','徐锦康','冯靖宸','刘勇志','王子煜','陈键'].sort());assert.equal(initial.serverDate,new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date()));assert.match(initial.serverTime,/^\d{2}:\d{2}:\d{2}$/)
  mark('真实MySQL迁移初始化、六位组员资料与密码登录')
+ const dialogueExamples=initial.consultations.filter(c=>c.id.startsWith('CDLG_'));assert.equal(dialogueExamples.length,12);assert.ok(dialogueExamples.every(c=>c.isSimulated&&c.status==='已结束'&&!c.aiEnabled&&c.messages.length===7));assert.ok(dialogueExamples.every(c=>c.messages.filter(m=>m.sender==='AI助手').length===2&&c.messages.filter(m=>m.sender==='AI助手').every(m=>m.model==='local-example'&&m.content.startsWith('课程模拟 · AI候诊示例'))));assert.ok(dialogueExamples.every(c=>c.aiBrief?.example&&c.aiBrief.text.includes('课程模拟交接示例')));assert.ok((await s1.get()).consultations.filter(c=>c.id.startsWith('CDLG_S001_')).length===2)
+ mark('课程模拟多轮问诊、预置AI回复与交接摘要明确标识，全部只读且不调用模型')
  const registrationOptions=await anonymous.get('/auth/registration-options');assert.ok(registrationOptions.departments.some(d=>d.id==='H001'));assert.ok(!registrationOptions.departments.some(d=>d.id==='H002'))
  const impersonation=await anonymous.post('/auth/login',{username:'DEMO-S001',password:'Campus@2026',role:'admin'});assert.equal(impersonation.user.role,'student')
  const doctorApplication={role:'doctor',name:'注册医生申请示例',username:'APPLYDOC001',department:'注册科室',hospitalId:'H001',password:'CampusApply@2026',confirmPassword:'CampusApply@2026'}

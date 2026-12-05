@@ -5,3 +5,9 @@
 .assistant-brief-trigger{display:flex;align-items:center;gap:7px;width:calc(100% - 48px);margin:0 24px 12px;padding:10px 12px;border:1px solid #e6e0f5;border-radius:7px;background:#f8f6fe;color:#786aa8;font-size:11px;text-align:left}.assistant-brief-trigger>span{font-size:9px;border:1px solid #e1daf1;border-radius:3px;padding:0 4px}.assistant-brief-trigger>svg:last-child{margin-left:auto}.assistant-brief>h3{font-size:15px;color:#665b97}.record-drawer .assistant-brief{margin:0;padding:20px;background:white}.record-drawer .assistant-brief>p{font-size:14px;line-height:1.9}.assistant-brief-trigger:focus-visible{outline:2px solid #9683c6;outline-offset:2px}@media(max-width:760px){.assistant-brief-trigger{width:calc(100% - 32px);margin-left:16px;margin-right:16px}}
 
 @media(max-width:760px){.chat-panel:has(.consultation-assistant){height:820px;min-height:820px}}
+
+/* Make provider failures obvious and readable while retaining the original chat. */
+.assistant-error{gap:8px 12px;padding:11px 13px;border:1px solid #f3d4d1;background:#fff4f2;color:#9b4b43}
+.assistant-error strong{flex:none;color:#ad433c;font-size:11px}
+.assistant-error span{flex:1;min-width:0}
+.assistant-error button{color:#8b4842}

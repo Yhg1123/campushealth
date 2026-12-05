@@ -1,5 +1,5 @@
 {
-  "verifiedAt": "2026-12-05T15:21:08.067Z",
+  "verifiedAt": "2026-12-05T16:53:26.134Z",
   "url": "http://127.0.0.1:5173/",
   "health": "UP",
   "migration": 9,
@@ -9,10 +9,16 @@
     "A001": "admin"
   },
   "historicalAiEnabledCount": 0,
-  "mainAiTaskCountAtVerification": 0,
-  "backendChecks": 22,
-  "browserChecks": 31,
+  "mainAiTaskCountAtVerification": 10,
+  "backendChecks": 23,
+  "browserChecks": 33,
   "javascriptChecks": 14,
   "realDeepSeekSyntheticCallPassed": true,
-  "errors": []
+  "errors": [],
+  "backupBeforeDialogueInstall": true,
+  "simulatedDialoguePackageInstalled": true,
+  "simulatedDialogueCount": 10,
+  "presetAiMessageCount": 20,
+  "simulatedAiEnabledCount": 0,
+  "mainAiLiveTaskCountAtVerification": 0
 }

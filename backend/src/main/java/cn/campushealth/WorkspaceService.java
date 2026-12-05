@@ -41,7 +41,7 @@ public class WorkspaceService {
             var run=runs.stream().filter(r->Objects.equals(r.get("consultation_id"),c.get("id"))).findFirst().orElse(null);
             c.put("assistant",map("enabled",c.get("aiEnabled"),"doctorOnline",presence.online(str(c,"doctorId")),"status",run==null?"idle":run.get("status"),"error",run==null?"":run.get("error_message"),"updatedAt",run==null?"":run.get("updated_at"),"sourceMessageId",run==null?null:run.get("source_message_id"),"attempts",run==null?0:run.get("attempts")));
             var brief=runs.stream().filter(r->Objects.equals(r.get("consultation_id"),c.get("id"))&&!str(r,"doctor_brief").isBlank()).findFirst().orElse(null);
-            if(!actor.role().equals("student") && brief!=null)c.put("aiBrief",map("text",brief.get("doctor_brief"),"at",brief.get("updated_at"),"sourceMessageId",brief.get("source_message_id")));
+            if(!actor.role().equals("student") && brief!=null)c.put("aiBrief",map("text",brief.get("doctor_brief"),"at",brief.get("updated_at"),"sourceMessageId",brief.get("source_message_id"),"example",str(brief,"status").equals("example")));
         }return consultations;
     }
     @Transactional(readOnly=true)
