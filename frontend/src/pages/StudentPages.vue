@@ -1,6 +1,7 @@
 <script setup>
 import { ref,computed,watch } from 'vue'
 import UiIcon from '../components/UiIcon.vue'
+import TableAction from '../components/TableAction.vue'
 import StatusTag from '../components/StatusTag.vue'
 import DataPager from '../components/DataPager.vue'
 import ConsultationWorkspace from '../components/ConsultationWorkspace.vue'
@@ -62,7 +63,7 @@ watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.
     <div v-if="guidedAppointment" class="appointment-guide-tools"><button class="link-button" @click="navigate('appointments');tab='mine'">收起体检指引</button></div><CheckupGuide v-if="guidedAppointment" :appointment="guidedAppointment"/>
     <div v-else-if="routeQuery.appointment" class="notice">未找到可查看的预约，请在下方选择本人预约。</div>
     <div class="filters"><label class="filter-field">预约状态<select v-model="appointmentStatus"><option value="">全部状态</option><option v-for="status in ['待确认','已确认','已取消','已完成']" :key="status">{{status}}</option></select></label><span class="filter-spacer"></span><span class="table-count">取消预约后，名额会自动释放。</span></div>
-    <div class="table-wrap"><table><thead><tr><th>预约编号</th><th>医院 / 体检类型</th><th>体检安排</th><th>预约状态</th><th>操作</th></tr></thead><tbody><tr v-for="a in shownAppointments" :key="a.id"><td><strong>{{a.id}}</strong><small>提交于 {{a.createdAt}}</small></td><td>{{hospitalName(scheduleFor(a.scheduleId)?.hospitalId)}}<small>{{typeName(scheduleFor(a.scheduleId)?.typeId)}}</small></td><td>{{a.examDate||scheduleFor(a.scheduleId)?.date}}<small>{{scheduleFor(a.scheduleId)?.start}}–{{scheduleFor(a.scheduleId)?.end}}</small></td><td><StatusTag :value="a.status"/><small v-if="a.reason">{{a.reason}}</small></td><td><div class="table-actions"><button class="link-button" @click="navigate('appointments',{appointment:a.id})">体检指引</button><button v-if="['待确认','已确认'].includes(a.status)" class="link-button danger" @click="cancel(a)">取消预约</button><button v-else-if="a.status==='已完成'" class="link-button" @click="navigate('records',{source:a.id})">查看档案</button></div></td></tr></tbody></table></div>
+    <div class="table-wrap appointment-history"><table><thead><tr><th>预约编号</th><th>医院 / 体检类型</th><th>体检安排</th><th>预约状态</th><th>操作</th></tr></thead><tbody><tr v-for="a in shownAppointments" :key="a.id"><td><strong>{{a.id}}</strong><small>提交于 {{a.createdAt}}</small></td><td>{{hospitalName(scheduleFor(a.scheduleId)?.hospitalId)}}<small>{{typeName(scheduleFor(a.scheduleId)?.typeId)}}</small></td><td>{{a.examDate||scheduleFor(a.scheduleId)?.date}}<small>{{scheduleFor(a.scheduleId)?.start}}–{{scheduleFor(a.scheduleId)?.end}}</small></td><td><StatusTag :value="a.status"/><small v-if="a.reason">{{a.reason}}</small></td><td><div class="table-actions"><TableAction icon="log" @click="navigate('appointments',{appointment:a.id})">体检指引</TableAction><TableAction v-if="['待确认','已确认'].includes(a.status)" icon="close" tone="danger" @click="cancel(a)">取消预约</TableAction><TableAction v-else-if="a.status==='已完成'" icon="folder" @click="navigate('records',{source:a.id})">查看档案</TableAction></div></td></tr></tbody></table></div>
     <div v-if="!filteredAppointments.length" class="empty-state"><UiIcon name="calendar" :size="36"/><h3>暂无符合条件的预约</h3><p>可以调整状态，或到“预约体检”选择日期与时段。</p></div>
     <DataPager v-model:page="page" :total="filteredAppointments.length"/>
    </template>
@@ -83,3 +84,9 @@ watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.
 
  <template v-else-if="currentPage==='profile'"><div class="two-column"><section class="panel"><div class="profile-hero"><span class="avatar">{{state.profile.name.slice(0,1)}}</span><div><h2>{{state.profile.name}}</h2><p>{{state.profile.studentNo}}　·　{{state.profile.className}}</p></div><StatusTag value="启用" style="margin-left:auto"/></div><form class="panel-body" @submit.prevent="saveProfile"><div class="form-grid"><label class="field">姓名<input v-model="profile.name" required maxlength="30"/></label><label class="field">联系电话<input v-model="profile.phone" required maxlength="20"/></label><label class="field">学号<input :value="state.profile.studentNo" disabled/><small>学号与身份关联，如有错误请联系管理员。</small></label><label class="field">专业班级<input :value="state.profile.className" disabled/></label><label class="field wide">紧急联系人<input v-model="profile.emergency" maxlength="100"/></label><label class="field wide">已登记过敏信息<textarea v-model="profile.allergy" rows="3" maxlength="300"></textarea><small>演示页面仅保存示例资料，实际健康信息需要经授权核验。</small></label></div><div class="editor-actions"><button class="btn btn-primary" type="submit">保存资料</button><button class="btn" type="button" @click="profile={...state.profile};notify('已恢复已保存的资料。')">恢复修改</button></div></form></section><section class="panel" style="align-self:start"><div class="panel-head"><h2>资料维护说明</h2><UiIcon name="shield" :size="18" class="text-teal"/></div><div class="panel-body"><p class="front-note">保持联系电话有效，有助于接收体检与健康服务安排。健康档案中的体检结论、医生病历不在个人资料页修改。</p><p class="front-note" style="margin-top:18px">姓名、联系电话和紧急联系人可在此维护。学号与班级由管理员管理，如需变更身份信息，请联系管理员。</p></div></section></div></template>
 </template>
+
+<style scoped>
+.appointment-history table { min-width:900px; }
+.appointment-history td:nth-child(3) { white-space:nowrap; }
+.appointment-history .table-actions { flex-wrap:nowrap; gap:8px; }
+</style>
