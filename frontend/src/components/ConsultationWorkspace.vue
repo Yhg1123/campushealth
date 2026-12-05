@@ -2,7 +2,8 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'
-import { currentUser, userName } from '../store'
+import ConsultationAssistantPanel from './ConsultationAssistantPanel.vue'
+import { aiStatus,currentUser, userName } from '../store'
 
 const props = defineProps({
   conversations: { type: Array, default: () => [] },
@@ -18,9 +19,10 @@ const sending = ref(false), messageArea = ref(null)
 const isDoctor = computed(() => props.mode === 'doctor')
 const otherName = c => isDoctor.value ? userName(c.studentId) : (c.doctorId ? userName(c.doctorId) : '等待医生接诊')
 const identity = computed(() => props.conversation ? otherName(props.conversation) : '')
-const canReply = computed(() => props.conversation?.status === '进行中')
+const canReply = computed(() => props.conversation?.status === '进行中' || (!isDoctor.value && props.conversation?.status === '待接诊'))
 const self = message => message.sender === (isDoctor.value ? '医生' : '学生')
-const senderName = message => self(message) ? '我' : identity.value
+const senderName = message => message.sender==='AI助手'?'AI候诊助手':self(message) ? '我' : identity.value
+const aiWaiting=computed(()=>!(props.conversation?.assistant?.status==='handed_off'&&props.conversation.assistant.attempts>=3&&props.conversation.assistant.sourceMessageId===props.conversation.messages?.at(-1)?.id)&&aiStatus.configured&&canReply.value&&props.conversation?.assistant?.enabled&&!props.conversation.assistant.doctorOnline&&props.conversation.messages?.at(-1)?.sender==='学生'&&!(props.conversation.assistant.status==='failed'&&props.conversation.assistant.sourceMessageId===props.conversation.messages.at(-1)?.id))
 const initial = name => name?.slice(0, 1) || '医'
 watch(() => [props.conversation?.id, props.conversation?.messages?.length], async () => {
   await nextTick()
@@ -50,12 +52,14 @@ async function submit() {
         <div class="heading-actions chat-actions"><slot name="actions" /></div>
       </header>
       <div class="chat-subject"><span>问诊主题</span><h3>{{ conversation.subject }}</h3></div>
+      <ConsultationAssistantPanel :conversation="conversation" :doctor="isDoctor"/>
       <div ref="messageArea" class="messages" aria-label="沟通记录">
         <div class="message-date"><span>{{ conversation.createdAt.slice(0,10) }}</span></div>
-        <div v-for="(m,i) in conversation.messages" :key="i" class="message" :class="{self:self(m)}">
-          <span class="avatar" :class="m.sender==='医生'?'doctor':''">{{ initial(self(m)?currentUser.name:identity) }}</span>
-          <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><time>{{ m.at }}</time></div><p class="bubble">{{ m.content }}</p></div>
+        <div v-for="(m,i) in conversation.messages" :key="m.id||i" class="message" :class="{self:self(m),ai:m.sender==='AI助手'}">
+          <span class="avatar" :class="m.sender==='医生'?'doctor':''">{{ m.sender==='AI助手'?'AI':initial(self(m)?currentUser.name:identity) }}</span>
+          <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><time>{{ m.at }}</time></div><p class="bubble">{{ m.content }}</p><small v-if="m.sender==='AI助手'" class="ai-message-source">{{m.provider||'DeepSeek'}} · AI 自动回复，待医生核实</small></div>
         </div>
+        <div v-if="aiWaiting&&!isDoctor" class="assistant-typing" role="status"><UiIcon name="sparkles" :size="15"/>AI 正在整理你的问题，医生仍可随时接诊…</div>
         <div v-if="conversation.summary" class="consultation-summary"><strong>病历摘要</strong><p>{{ conversation.summary }}</p></div>
       </div>
       <form v-if="canReply" class="chat-compose" @submit.prevent="submit">

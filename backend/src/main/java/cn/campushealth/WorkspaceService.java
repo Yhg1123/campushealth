@@ -8,9 +8,9 @@ import static cn.campushealth.Database.*;
 
 @Service
 public class WorkspaceService {
-    final Database db;
-    public WorkspaceService(Database db){this.db=db;}
-    public List<Map<String,Object>> rows(String sql,Object...args){var rows=db.list(sql,args);for(var row:rows){for(var key:new ArrayList<>(row.keySet())){Object value=row.get(key);if(value instanceof Timestamp)row.put(key,format(value));else if(value instanceof java.sql.Date)row.put(key,value.toString());if(Set.of("enabled","assessmentEnabled","required","mustChangePassword","isSimulated").contains(key))row.put(key,bool(value));}for(String field:List.of("values","questionSnapshot","surveySnapshot","ruleSnapshot","inputSnapshot","guide","scoring","dimensions","hospitalSnapshot")){if(row.get(field)!=null)row.put(field,db.decode(row.get(field)));}}return rows;}
+    final Database db;final DoctorPresence presence;
+    public WorkspaceService(Database db,DoctorPresence presence){this.db=db;this.presence=presence;}
+    public List<Map<String,Object>> rows(String sql,Object...args){var rows=db.list(sql,args);for(var row:rows){for(var key:new ArrayList<>(row.keySet())){Object value=row.get(key);if(value instanceof Timestamp)row.put(key,format(value));else if(value instanceof java.sql.Date)row.put(key,value.toString());if(Set.of("enabled","assessmentEnabled","required","mustChangePassword","isSimulated","aiEnabled").contains(key))row.put(key,bool(value));}for(String field:List.of("values","questionSnapshot","surveySnapshot","ruleSnapshot","inputSnapshot","guide","scoring","dimensions","hospitalSnapshot")){if(row.get(field)!=null)row.put(field,db.decode(row.get(field)));}}return rows;}
     public static String roleLabel(String role){return switch(role){case "student"->"学生";case "doctor"->"医生";default->"管理员";};}
     public List<Map<String,Object>> users(String where,Object...args){var result=rows("SELECT id,name,username AS number,role,department,phone,hospital_id AS hospitalId,enabled,version,must_change_password AS mustChangePassword,registration_status AS registrationStatus,registration_note AS registrationNote,registration_requested_at AS registrationRequestedAt FROM sys_users "+where,args);for(var user:result)user.put("role",roleLabel(str(user,"role")));return result;}
     public Map<String,Object> profile(String id){var user=db.one("SELECT * FROM sys_users WHERE id=?",id);var profile=db.optional("SELECT * FROM student_profiles WHERE user_id=?",id);return map("id",id,"name",user.get("name"),"studentNo",user.get("username"),"className",user.get("department"),"phone",user.get("phone"),"gender",profile==null?"未填写":profile.get("gender"),"birth",profile==null?"":profile.get("birth"),"allergy",profile==null?"未填写":profile.get("allergy"),"emergency",profile==null?"未填写":profile.get("emergency"));}
@@ -32,10 +32,17 @@ public class WorkspaceService {
         var answers=db.list("SELECT submission_id,question_code,answer_json FROM questionnaire_answers");
         for(var s:submissions){var values=new LinkedHashMap<String,Object>();for(var answer:answers)if(Objects.equals(answer.get("submission_id"),s.get("id")))values.put(str(answer,"question_code"),db.decode(answer.get("answer_json")));s.put("answers",values);}return submissions;
     }
-    public List<Map<String,Object>> consultations(String where,Object...args){
-        var consultations=rows("SELECT c.id,c.student_id AS studentId,c.doctor_id AS doctorId,c.subject,c.description,c.status,c.created_at AS createdAt,c.version,c.is_simulated AS isSimulated,n.summary FROM consultations c LEFT JOIN clinical_notes n ON n.consultation_id=c.id "+where+" ORDER BY c.created_at DESC,c.id DESC",args);
-        var messages=rows("SELECT consultation_id,sender_id,sender_role,content,sent_at FROM consultation_messages ORDER BY id");
-        for(var c:consultations){c.put("messages",messages.stream().filter(m->Objects.equals(m.get("consultation_id"),c.get("id"))).map(m->map("sender",str(m,"sender_role").equals("doctor")?"医生":"学生","senderId",m.get("sender_id"),"content",m.get("content"),"at",m.get("sent_at"))).toList());}return consultations;
+    public List<Map<String,Object>> consultations(Actor actor,String where,Object...args){
+        var consultations=rows("SELECT c.id,c.student_id AS studentId,c.doctor_id AS doctorId,c.subject,c.description,c.status,c.created_at AS createdAt,c.version,c.is_simulated AS isSimulated,c.ai_enabled AS aiEnabled,n.summary FROM consultations c LEFT JOIN clinical_notes n ON n.consultation_id=c.id "+where+" ORDER BY c.created_at DESC,c.id DESC",args);
+        var messages=rows("SELECT id,consultation_id,sender_id,sender_role,content,sent_at,ai_provider,ai_model FROM consultation_messages ORDER BY id");
+        var runs=rows("SELECT consultation_id,source_message_id,status,doctor_brief,error_message,updated_at,attempts FROM consultation_ai_runs ORDER BY source_message_id DESC");
+        for(var c:consultations){
+            c.put("messages",messages.stream().filter(m->Objects.equals(m.get("consultation_id"),c.get("id"))).map(m->map("id",m.get("id"),"sender",switch(str(m,"sender_role")){case "doctor"->"医生";case "ai"->"AI助手";default->"学生";},"senderId",m.get("sender_id"),"content",m.get("content"),"at",m.get("sent_at"),"provider",m.get("ai_provider"),"model",m.get("ai_model"))).toList());
+            var run=runs.stream().filter(r->Objects.equals(r.get("consultation_id"),c.get("id"))).findFirst().orElse(null);
+            c.put("assistant",map("enabled",c.get("aiEnabled"),"doctorOnline",presence.online(str(c,"doctorId")),"status",run==null?"idle":run.get("status"),"error",run==null?"":run.get("error_message"),"updatedAt",run==null?"":run.get("updated_at"),"sourceMessageId",run==null?null:run.get("source_message_id"),"attempts",run==null?0:run.get("attempts")));
+            var brief=runs.stream().filter(r->Objects.equals(r.get("consultation_id"),c.get("id"))&&!str(r,"doctor_brief").isBlank()).findFirst().orElse(null);
+            if(!actor.role().equals("student") && brief!=null)c.put("aiBrief",map("text",brief.get("doctor_brief"),"at",brief.get("updated_at"),"sourceMessageId",brief.get("source_message_id")));
+        }return consultations;
     }
     @Transactional(readOnly=true)
     public Map<String,Object> workspace(Actor actor){
@@ -44,12 +51,13 @@ public class WorkspaceService {
         result.put("profile",profile(actor.id()));
         var visibleUsers=admin?users("ORDER BY role,id"):student?users("WHERE id=? OR (role='doctor' AND enabled=TRUE)",actor.id()):users("WHERE id=? OR (role='doctor' AND enabled=TRUE) OR id IN (SELECT student_id FROM consultations WHERE doctor_id=? OR (status='待接诊' AND doctor_id IS NULL)) OR id IN (SELECT student_id FROM questionnaire_submissions WHERE reviewer_id=?) OR id IN (SELECT a.student_id FROM appointments a JOIN exam_schedules s ON s.id=a.schedule_id WHERE s.hospital_id=? AND (s.doctor_id=? OR s.doctor_id IS NULL))",actor.id(),actor.id(),actor.id(),actor.hospitalId(),actor.id());
         result.put("users",visibleUsers);
+        result.put("doctorPresence",actor.role().equals("doctor")?presence.view(actor.id()):null);
         result.put("hospitals",rows("SELECT id,name,address,phone,hours,enabled,version,service_kind AS kind,description FROM hospitals ORDER BY id"));
         result.put("examTypes",rows("SELECT id,name,description,duration,preparation,service_flow AS serviceFlow,enabled,version FROM exam_types ORDER BY id"));
         result.put("schedules",rows("SELECT id,hospital_id AS hospitalId,type_id AS typeId,exam_date AS date,start_time AS start,end_time AS end,capacity,reserved,status,doctor_id AS doctorId,checkin_location AS checkinLocation,notes,version FROM exam_schedules ORDER BY exam_date,start_time,id"));
         String appointmentScope=admin?"":student?" WHERE student_id=?":" WHERE schedule_id IN (SELECT id FROM exam_schedules WHERE hospital_id=? AND (doctor_id=? OR doctor_id IS NULL))";
         result.put("appointments",rows("SELECT id,student_id AS studentId,schedule_id AS scheduleId,status,reason,created_at AS createdAt,exam_date AS examDate,guide_snapshot AS guide,is_simulated AS isSimulated,(SELECT er.doctor_id FROM exam_results er WHERE er.appointment_id=appointments.id) AS resultDoctorId,version FROM appointments"+appointmentScope+" ORDER BY created_at DESC,id DESC",admin?new Object[]{}:student?new Object[]{actor.id()}:new Object[]{actor.hospitalId(),actor.id()}));
-        result.put("consultations",admin?consultations(""):student?consultations("WHERE c.student_id=?",actor.id()):consultations("WHERE c.doctor_id=? OR (c.status='待接诊' AND c.doctor_id IS NULL)",actor.id()));
+        result.put("consultations",admin?consultations(actor,""):student?consultations(actor,"WHERE c.student_id=?",actor.id()):consultations(actor,"WHERE c.doctor_id=? OR (c.status='待接诊' AND c.doctor_id IS NULL)",actor.id()));
         String placeholders=allowed.isEmpty()?"'__none__'":String.join(",",Collections.nCopies(allowed.size(),"?"));
         result.put("records",rows("SELECT id,student_id AS studentId,type,title,record_date AS date,source_id AS sourceId,operator_name AS operator,summary,values_json AS `values` FROM health_records WHERE student_id IN ("+placeholders+") ORDER BY record_date DESC,id DESC",allowed.toArray()));
         result.put("surveys",admin?surveys(""):student?surveys("WHERE status='已发布' OR id IN (SELECT questionnaire_id FROM questionnaire_submissions WHERE student_id=?)",actor.id()):surveys("WHERE reviewer_id=? OR id IN (SELECT questionnaire_id FROM questionnaire_submissions WHERE reviewer_id=?)",actor.id(),actor.id()));

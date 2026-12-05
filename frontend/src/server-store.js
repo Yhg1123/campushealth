@@ -1,11 +1,11 @@
-import {reactive,ref,computed} from 'vue'
+import {reactive,ref,computed,watch} from 'vue'
 import {api,setCsrfToken} from './api.mjs'
 
 const dayText=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 export const DEMO_DAY=dayText()
 export const dateAfter=n=>{const d=new Date(DEMO_DAY+'T12:00:00');d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 export const demoDateLabel=new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'}).format(new Date())
-const empty=()=>({profile:{id:'',name:'',studentNo:'',className:'',phone:'',gender:'未填写',birth:'',allergy:'',emergency:''},users:[],hospitals:[],examTypes:[],schedules:[],appointments:[],consultations:[],records:[],surveys:[],submissions:[],assessments:[],rules:[],banners:[],logs:[],authorizedStudentIds:[],referrals:[]})
+const empty=()=>({profile:{id:'',name:'',studentNo:'',className:'',phone:'',gender:'未填写',birth:'',allergy:'',emergency:''},users:[],hospitals:[],examTypes:[],schedules:[],appointments:[],consultations:[],records:[],surveys:[],submissions:[],assessments:[],rules:[],banners:[],logs:[],authorizedStudentIds:[],referrals:[],doctorPresence:null})
 export const state=reactive(empty()),currentUser=ref(null),role=ref(''),authReady=ref(false),currentPage=ref('login'),routeQuery=ref({}),dataRevision=ref(0),aiStatus=reactive({configured:false,model:'',provider:'DeepSeek'})
 export const storageStatus=reactive({error:'',lastSaved:'',blocked:false}),pendingRequests=ref(0)
 export const roleNames={student:'高校学生',doctor:'医生',admin:'管理员'}
@@ -71,3 +71,18 @@ export async function resetUserPassword(user,password){await mutation(`/admin/us
 export async function exportDemoBackup(){try{const response=await api('/admin/export');const url=URL.createObjectURL(new Blob([JSON.stringify(response,null,2)],{type:'application/json;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=`校园健康_业务数据_${dayText()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('业务数据已导出。')}catch(error){notify(error.message)}}
 window.addEventListener('focus',()=>{if(role.value&&!modal.open&&!pendingRequests.value)refreshWorkspace().catch(()=>{})})
 setInterval(()=>{if(role.value&&document.visibilityState==='visible'&&!modal.open&&!pendingRequests.value)refreshWorkspace().catch(()=>{})},8000)
+
+let presenceRequest
+export async function heartbeatDoctor(available){
+ if(role.value!=='doctor'||currentUser.value?.mustChangePassword)return
+ if(presenceRequest){if(available===undefined)return presenceRequest;await presenceRequest.catch(()=>{});if(role.value!=='doctor')return}
+ const userId=currentUser.value.id
+ const request=(async()=>{const result=await api('/ai/doctor-presence',{method:'PUT',body:available===undefined?{}:{available}});if(role.value==='doctor'&&currentUser.value?.id===userId)state.doctorPresence=result;return result})()
+ presenceRequest=request
+ try{return await request}finally{if(presenceRequest===request)presenceRequest=undefined}
+}
+export async function configureAssistant(c,enabled){return mutation('/ai/consultations/'+c.id+'/assistant',{enabled},'PUT')}
+export async function retryAssistant(c){return mutation('/ai/consultations/'+c.id+'/assistant/retry',{})}
+watch(role,value=>{if(value==='doctor')heartbeatDoctor().catch(()=>{})})
+setInterval(()=>{if(document.visibilityState==='visible')heartbeatDoctor().catch(()=>{})},25000)
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')heartbeatDoctor().catch(()=>{})})

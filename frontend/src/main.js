@@ -7,4 +7,5 @@ import './booking.css'
 import './checkup.css'
 import './assessment.css'
 import './campus.css'
+import './assistant.css'
 createApp(App).mount('#app')

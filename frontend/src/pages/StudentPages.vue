@@ -12,7 +12,7 @@ import SurveySubmissionDetail from '../components/SurveySubmissionDetail.vue'
 import HealthRecords from '../components/HealthRecords.vue'
 import BannerBackdrop from '../components/BannerBackdrop.vue'
 import { useCarousel } from '../use-carousel'
-import { userName,currentUser,submitSurveyApi,withdrawConsultation,saveProfileApi,state,currentPage,routeQuery,navigate,DEMO_DAY,demoDateLabel,notify,openForm,confirmAction,hospitalName,typeName,scheduleFor,bookSchedule,cancelAppointment,createConsultation,sendMessage,log,uniqueId,nowText } from '../store'
+import { aiStatus,userName,currentUser,submitSurveyApi,withdrawConsultation,saveProfileApi,state,currentPage,routeQuery,navigate,DEMO_DAY,demoDateLabel,notify,openForm,confirmAction,hospitalName,typeName,scheduleFor,bookSchedule,cancelAppointment,createConsultation,sendMessage,log,uniqueId,nowText } from '../store'
 const tab=ref('available'),page=ref(1),conversationId=ref('QZ20261128001'),reply=ref(''),chatError=ref(''),chosenSurvey=ref(null),answers=ref({}),surveyError=ref(''),surveyTab=ref('available'),appointmentStatus=ref(''),profile=ref({...state.profile})
 const banners=computed(()=>state.banners.filter(x=>x.enabled).sort((a,b)=>a.sort-b.sort))
 const {index:bannerIndex,paused:bannerPaused,select:selectBanner,toggle:toggleBannerPlayback}=useCarousel(()=>banners.value.length,{enabled:()=>currentPage.value==='overview'})
@@ -37,7 +37,7 @@ watch([appointmentStatus,tab],()=>page.value=1)
 watch(currentPage,()=>{surveyError.value='';chatError.value=''})
 function book(s){openForm({title:'确认体检预约',description:`${hospitalName(s.hospitalId)} · ${typeName(s.typeId)}\n${s.date} ${s.start}–${s.end}。请核对时间，提交后等待管理员确认。`,submitText:'提交预约',onSubmit:async()=>{const a=await bookSchedule(s.id);tab.value='mine';navigate('appointments',{appointment:a.id})}})}
 function cancel(a){openForm({title:'取消体检预约',description:'取消后释放本次预约名额，历史记录会保留。',fields:[{key:'reason',label:'取消原因',type:'textarea',required:true,wide:true}],submitText:'确认取消',onSubmit:v=>cancelAppointment(a,v.reason)})}
-function newConsultation(prefill){const values=prefill?.subject?prefill:{};openForm({values,title:'发起健康问诊',description:'描述问题及持续时间，有助于医生了解情况。',fields:[{key:'subject',label:'问诊标题',required:true,wide:true,placeholder:'请简要描述你想咨询的问题'},{key:'content',label:'问题描述',type:'textarea',required:true,wide:true,rows:5,placeholder:'请描述相关情况、持续时间及希望获得的帮助'}],submitText:'提交问诊',onSubmit:async v=>{const c=await createConsultation(v);conversationId.value=c.id}})}
+function newConsultation(prefill){const values={aiEnabled:false,...(prefill?.subject?prefill:{})};openForm({values,title:'发起健康问诊',description:'描述问题及持续时间，有助于医生了解情况。',fields:[{key:'subject',label:'问诊标题',required:true,wide:true,placeholder:'请简要描述你想咨询的问题'},{key:'content',label:'问题描述',type:'textarea',required:true,wide:true,rows:5,placeholder:'请描述相关情况、持续时间及希望获得的帮助'},...(aiStatus.configured?[{key:'aiEnabled',label:'启用 AI 候诊助手',type:'checkbox',wide:true,hint:'医生未接诊或暂时离开时，将脱敏后的本次问诊文字发送至 DeepSeek，自动回复并整理医生交接摘要；可随时关闭。'}]:[])],submitText:'提交问诊',onSubmit:async v=>{const c=await createConsultation(v);conversationId.value=c.id}})}
 async function send(){chatError.value='';try{await sendMessage(conversation.value,reply.value);reply.value='';notify('消息已发送。')}catch(e){chatError.value=e.message}}
 function withdraw(c){confirmAction('撤销问诊','仅待接诊的问诊可以撤销，问诊历史会保留。',()=>withdrawConsultation(c),'确认撤销')}
 function startSurvey(s){chosenSurvey.value=s;answers.value={};surveyError.value='';for(const q of s.questions)answers.value[q.id]=q.type==='多选'?[]:''}

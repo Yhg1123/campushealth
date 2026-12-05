@@ -1,0 +1,18 @@
+{
+  "verifiedAt": "2026-12-05T15:21:08.067Z",
+  "url": "http://127.0.0.1:5173/",
+  "health": "UP",
+  "migration": 9,
+  "backupBeforeMigration": true,
+  "maintainedRoles": {
+    "S001": "doctor",
+    "A001": "admin"
+  },
+  "historicalAiEnabledCount": 0,
+  "mainAiTaskCountAtVerification": 0,
+  "backendChecks": 22,
+  "browserChecks": 31,
+  "javascriptChecks": 14,
+  "realDeepSeekSyntheticCallPassed": true,
+  "errors": []
+}

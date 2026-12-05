@@ -1,3 +1,4 @@
+const testAssistantUi=require('./assistant-flow.cjs')
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path')
 const base=process.env.CAMPUS_HEALTH_URL||'http://127.0.0.1:5173/',output=path.join(__dirname,'../test-results')
@@ -155,6 +156,7 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  page=pages.student;await page.reload();await page.locator('.app-shell').waitFor();await page.getByRole('button',{name:/^我的预约/}).click();await page.locator('.appointment-history').screenshot({path:path.join(output,'server-booking-actions.png')});await page.setViewportSize({width:390,height:844});await page.locator('.appointment-history').evaluate(el=>el.scrollLeft=el.scrollWidth);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.locator('.appointment-history').screenshot({path:path.join(output,'server-booking-actions-mobile.png')});await page.setViewportSize({width:1440,height:1024});await page.getByRole('row').filter({hasText:booking.id}).getByRole('button',{name:'体检指引',exact:true}).click();await page.getByLabel('体检服务指引',{exact:true}).waitFor();await page.getByRole('row').filter({hasText:booking.id}).getByRole('button',{name:'取消预约',exact:true}).click();await fill('取消原因','浏览器回归：调整时间');await dialog('确认取消')
  data=await snapshot();assert.equal(data.appointments.find(a=>a.id===booking.id).status,'已取消');assert.equal(data.schedules.find(s=>s.id==='SC001').reserved,schedule.reserved)
  mark('预约列表图标按钮、查看指引、管理员确认、取消与数据库名额同步')
+ await testAssistantUi({pages,setPage:p=>{page=p},nav,dialog,fill,snapshot,output,mark})
  await nav('健康问诊');await page.getByRole('button',{name:'发起问诊',exact:true}).click();await fill('问诊标题','浏览器回归问诊');await fill('问题描述','仅用于验证沟通和病历归档流程。');await dialog('提交问诊')
  data=await snapshot();const consultation=data.consultations.find(c=>c.subject==='浏览器回归问诊');assert.ok(consultation)
  page=pages.doctor;await nav('问诊处理');await page.reload();await page.locator('.app-shell').waitFor();await page.getByRole('button',{name:/^待接诊/}).click();await page.locator('.conversation-item').filter({hasText:'浏览器回归问诊'}).click();await page.getByRole('button',{name:'接诊此问诊',exact:true}).click();await dialog('确认接诊')
