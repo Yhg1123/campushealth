@@ -46,7 +46,7 @@ try{
  mark('课程模拟多轮问诊、预置AI回复与交接摘要明确标识，全部只读且不调用模型')
  const registrationOptions=await anonymous.get('/auth/registration-options');assert.ok(registrationOptions.departments.some(d=>d.id==='H001'));assert.ok(!registrationOptions.departments.some(d=>d.id==='H002'))
  const impersonation=await anonymous.post('/auth/login',{username:'DEMO-S001',password:'Campus@2026',role:'admin'});assert.equal(impersonation.user.role,'student')
- const doctorApplication={role:'doctor',name:'注册医生申请示例',username:'APPLYDOC001',department:'注册科室',hospitalId:'H001',password:'CampusApply@2026',confirmPassword:'CampusApply@2026'}
+ const doctorApplication={role:'doctor',name:'注册医生申请示例',phone:'18812345678',username:'APPLYDOC001',department:'注册科室',hospitalId:'H001',password:'CampusApply@2026',confirmPassword:'CampusApply@2026'}
  const pendingDoctor=await anonymous.post('/auth/register',doctorApplication);assert.equal(pendingDoctor.pendingApproval,true);assert.equal(pendingDoctor.csrfToken,undefined);await anonymous.request('/workspace',{expect:401})
  await anonymous.post('/auth/login',{username:doctorApplication.username,password:doctorApplication.password},403)
  let pendingUser=(await admin.get()).users.find(u=>u.number===doctorApplication.username);assert.equal(pendingUser.enabled,false);assert.equal(pendingUser.registrationStatus,'pending');await d1.post('/admin/users/'+pendingUser.id+'/registration-review',{approve:true,version:pendingUser.version},403)
@@ -168,13 +168,14 @@ try{
  await admin.post('/admin/schedules',{hospitalId:h.id,typeId:'E001',date:future,start:'13:00',end:'14:00',capacity:1,status:'开放'},400)
  const exported=await admin.get('/admin/export'),encoded=JSON.stringify(exported);assert.ok(!encoded.includes('password_hash'));assert.ok(!encoded.includes('Campus@2026'));assert.ok(!encoded.includes('csrfToken'));await s1.request('/admin/export',{expect:403})
  mark('基础资料CRUD版本检查、停用引用保护与脱敏数据导出')
- const registration={username:'REGISTER001',name:'注册接口测试学生',department:'注册测试班',password:'CampusReg@2026',confirmPassword:'CampusReg@2026'}
+ const registration={username:'REGISTER001',name:'注册接口测试学生',phone:'18812345678',department:'注册测试班',password:'CampusReg@2026',confirmPassword:'CampusReg@2026'}
  await anonymous.post('/auth/register',{...registration,role:'superuser'},400);await anonymous.post('/auth/register',{...registration,role:'doctor',hospitalId:'H002'},400)
  await anonymous.post('/auth/register',{...registration,confirmPassword:'Different@2026'},400);await anonymous.post('/auth/register',{...registration,password:'weak',confirmPassword:'weak'},400);await anonymous.post('/auth/register',{...registration,name:''},400)
+ await anonymous.post('/auth/register',{...registration,phone:'手机号错误'},400);await anonymous.post('/auth/register',{...registration,phone:''},400)
  const registrations=await Promise.all([1,2].map(async()=>{const response=await fetch(`http://127.0.0.1:${port}/api/auth/register`,{method:'POST',headers:{Origin:'null','Content-Type':'application/json'},body:JSON.stringify({...registration,hospitalId:'H001',mustChangePassword:true}),signal:AbortSignal.timeout(10000)});return{response,value:await response.json()}}));assert.deepEqual(registrations.map(x=>x.response.status).sort(),[200,409])
  const success=registrations.find(x=>x.response.ok),newStudent=new Client();newStudent.cookie=success.response.headers.getSetCookie()[0].split(';')[0];newStudent.csrf=success.value.csrfToken;newStudent.user=success.value.user
  assert.equal(newStudent.user.role,'student');assert.equal(newStudent.user.mustChangePassword,false);assert.equal(newStudent.user.hospitalId,'')
- const selfOnly=await newStudent.get();assert.equal(selfOnly.profile.name,registration.name);assert.equal(selfOnly.records.length,0);assert.equal(selfOnly.users.filter(x=>x.role==='学生').length,1)
+ const selfOnly=await newStudent.get();assert.equal(selfOnly.profile.name,registration.name);assert.equal(selfOnly.profile.phone,registration.phone);assert.equal(selfOnly.records.length,0);assert.equal(selfOnly.users.filter(x=>x.role==='学生').length,1)
  await newStudent.request('/health-records/S001',{expect:403});await newStudent.post('/admin/hospitals',{name:'forbidden'},403);await newStudent.request('/consultations',{method:'POST',body:{subject:'test',content:'test'},headers:{'X-CSRF-Token':''},expect:403})
  assert.equal(Number(await databaseQuery(`SELECT COUNT(*) FROM ${testName}.sys_users u JOIN ${testName}.student_profiles p ON p.user_id=u.id WHERE u.username='REGISTER001'`)),1);await new Client().login('REGISTER001','CampusReg@2026')
  mark('真实学生注册、密码及重名并发校验、禁止自授权限与自动会话隔离')

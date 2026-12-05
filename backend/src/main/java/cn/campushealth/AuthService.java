@@ -41,13 +41,14 @@ public class AuthService {
         Attempt attempt=registrations.compute(address,(key,prior)->prior==null||now-prior.since>600_000?new Attempt(1,now):new Attempt(prior.count+1,prior.since));
         if(attempt.count>20)throw new ApiException(429,"注册尝试过于频繁，请稍后再试。");
         String role=str(values,"role");if(role.isEmpty())role="student";ApiException.require(Set.of("student","doctor","admin").contains(role),"注册身份无效。");
-        String name=text(values,"name",80),username=text(values,"username",64),department=text(values,"department",160),password=text(values,"password",72),confirmation=text(values,"confirmPassword",72);
+        String name=text(values,"name",80),phone=text(values,"phone",40),username=text(values,"username",64),department=text(values,"department",160),password=text(values,"password",72),confirmation=text(values,"confirmPassword",72);
+        ApiException.require(phone.matches("[0-9+*\\-\\s]{7,20}")&&phone.chars().filter(Character::isDigit).count()>=7,"请输入有效联系电话（至少7位数字）。");
         ApiException.require(username.matches("[A-Za-z0-9][A-Za-z0-9_.@-]{3,63}"),"账号需为 4–64 位字母、数字或 . _ @ -，并以字母或数字开头。");
         passwordPolicy(password);ApiException.require(password.equals(confirmation),"两次输入的密码不一致。");
         if(users.findByUsername(username)!=null)throw new ApiException(409,"该账号已存在，请直接登录或更换账号。");
         boolean automatic=role.equals("student");String hospital=null;if(role.equals("doctor")){hospital=text(values,"hospitalId",48);ApiException.require(db.count("SELECT COUNT(*) FROM hospitals WHERE id=? AND enabled=TRUE AND service_kind='campus'",hospital)==1,"请选择校医院的有效科室。");department=str(db.one("SELECT name FROM hospitals WHERE id=?",hospital),"name");}
         String id=id(automatic?"S":"RG");
-        db.insert("sys_users",map("id",id,"username",username,"password_hash",hashPassword(password),"role",role,"name",name,"department",department,"phone","未填写","hospital_id",hospital,"enabled",automatic,"must_change_password",false,"registration_status",automatic?"approved":"pending","registration_requested_at",now()));
+        db.insert("sys_users",map("id",id,"username",username,"password_hash",hashPassword(password),"role",role,"name",name,"department",department,"phone",phone,"hospital_id",hospital,"enabled",automatic,"must_change_password",false,"registration_status",automatic?"approved":"pending","registration_requested_at",now()));
         if(automatic)db.insert("student_profiles",map("user_id",id));
         var user=db.one("SELECT * FROM sys_users WHERE id=?",id);
         audit(Actor.from(user),automatic?"注册学生账号":"提交账号注册申请",id);if(!automatic)return map("pendingApproval",true,"message","申请已提交，管理员审核通过后可登录。","username",username,"role",role);

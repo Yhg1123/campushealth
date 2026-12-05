@@ -1,9 +1,9 @@
 <script setup>
-import {computed,ref} from 'vue'
+import {computed,defineAsyncComponent,ref} from 'vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'
-import HealthProfile3D from './HealthProfile3D.vue'
 import {state,currentUser,routeQuery,navigate,userName,aiStatus,explainAssessment,openForm,confirmAction} from '../store'
+const HealthProfile3D=defineAsyncComponent(()=>import('./HealthProfile3D.vue'))
 const emit=defineEmits(['consult'])
 const historyKind=ref('all'),selectedId=ref(''),activeDimensionId=ref('')
 const entries=computed(()=>state.assessments.filter(a=>a.studentId===currentUser.value.id).sort((a,b)=>Number(!!a.isSimulated)-Number(!!b.isSimulated)||b.date.localeCompare(a.date)||(b.reviewedAt||'').localeCompare(a.reviewedAt||'')||b.id.localeCompare(a.id)))
