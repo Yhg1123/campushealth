@@ -22,8 +22,8 @@ const identity = computed(() => props.conversation ? otherName(props.conversatio
 const canReply = computed(() => props.conversation?.status === '进行中' || (!isDoctor.value && props.conversation?.status === '待接诊'))
 const self = message => message.sender === (isDoctor.value ? '医生' : '学生')
 const senderName = message => message.sender==='AI助手'?'AI候诊助手':self(message) ? '我' : identity.value
-const cleanPresetText = value => String(value||'').replace(/^课程模拟情景：\s*/,'').replace(/^课程模拟 · AI候诊示例（预置内容）\s*/,'').replace(/^课程模拟交接示例（预置内容，非实时AI生成）\s*/,'').replace(/^课程模拟记录，非真实诊疗。/,'预置问诊记录，不代表真实诊疗。').replace(/沟通主题：课程模拟 · /g,'沟通主题：')
-const displaySubject = item => item?.isSimulated ? String(item.subject||'').replace(/^课程模拟\s*·\s*/,'预置沟通 · ') : item?.subject
+const cleanPresetText = value => String(value||'').replace(/^课程模拟回答：\s*/,'').replace(/；不代表组员实际情况。$/,'').replace(/^课程模拟情景：\s*/,'').replace(/^课程模拟 · AI候诊示例（预置内容）\s*/,'').replace(/^课程模拟交接示例（预置内容，非实时AI生成）\s*/,'').replace(/^课程模拟记录，非真实诊疗。/,'系统整理的案例记录，不作为本人健康档案。').replace(/沟通主题：课程模拟 · /g,'沟通主题：')
+const displaySubject = item => item?.isSimulated ? String(item.subject||'').replace(/^课程模拟\s*·\s*/,'案例沟通 · ') : item?.subject
 const displaySummary = value => cleanPresetText(value)
 const displayMessage = message => cleanPresetText(message?.content)
 const aiWaiting=computed(()=>!(props.conversation?.assistant?.status==='handed_off'&&props.conversation.assistant.attempts>=3&&props.conversation.assistant.sourceMessageId===props.conversation.messages?.at(-1)?.id)&&aiStatus.configured&&canReply.value&&props.conversation?.assistant?.enabled&&!props.conversation.assistant.doctorOnline&&props.conversation.messages?.at(-1)?.sender==='学生'&&!(props.conversation.assistant.status==='failed'&&props.conversation.assistant.sourceMessageId===props.conversation.messages.at(-1)?.id))
@@ -52,7 +52,7 @@ async function submit() {
     </aside>
     <div v-if="conversation" class="chat-panel">
       <header class="chat-head">
-        <div class="chat-identity"><span class="avatar" :class="isDoctor?'':'doctor'">{{ initial(identity) }}</span><div><h2>{{ identity }}</h2><p>{{ conversation.id }}</p></div><StatusTag :value="conversation.status" /><span v-if="conversation.isSimulated" class="simulation-pill">预置对话</span></div>
+        <div class="chat-identity"><span class="avatar" :class="isDoctor?'':'doctor'">{{ initial(identity) }}</span><div><h2>{{ identity }}</h2><p>{{ conversation.id }}</p></div><StatusTag :value="conversation.status" /><span v-if="conversation.isSimulated" class="simulation-pill">案例资料</span></div>
         <div class="heading-actions chat-actions"><slot name="actions" /></div>
       </header>
       <div class="chat-subject"><span>问诊主题</span><h3>{{ displaySubject(conversation) }}</h3></div>
@@ -61,7 +61,7 @@ async function submit() {
         <div class="message-date"><span>{{ conversation.createdAt.slice(0,10) }}</span></div>
         <div v-for="(m,i) in conversation.messages" :key="m.id||i" class="message" :class="{self:self(m),ai:m.sender==='AI助手'}">
           <span class="avatar" :class="m.sender==='医生'?'doctor':''">{{ m.sender==='AI助手'?'AI':initial(self(m)?currentUser.name:identity) }}</span>
-          <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><time>{{ m.at }}</time></div><p class="bubble">{{ displayMessage(m) }}</p><small v-if="m.sender==='AI助手'" class="ai-message-source">{{m.model==='local-example'?'预置回复 · 非实时 AI 生成':(m.provider||'DeepSeek')+' · AI 自动回复，待医生核实'}}</small></div>
+          <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><time>{{ m.at }}</time></div><p class="bubble">{{ displayMessage(m) }}</p><small v-if="m.sender==='AI助手'" class="ai-message-source">{{m.model==='local-example'?'案例参考回复 · 需医生核实':(m.provider||'DeepSeek')+' · AI 自动回复，待医生核实'}}</small></div>
         </div>
         <div v-if="aiWaiting&&!isDoctor" class="assistant-typing" role="status"><UiIcon name="sparkles" :size="15"/>AI 正在整理你的问题，医生仍可随时接诊…</div>
         <div v-if="conversation.summary" class="consultation-summary"><strong>病历摘要</strong><p>{{ displaySummary(conversation.summary) }}</p></div>
