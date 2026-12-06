@@ -12,19 +12,10 @@ const props=defineProps({
 })
 const emit=defineEmits(['focusDimension'])
 
-const modes=[
-  {id:'auto',label:'跟随记录'},
-  {id:'rest',label:'舒展'},
-  {id:'tired',label:'疲惫'},
-  {id:'head',label:'头部不适'},
-  {id:'abdomen',label:'腹部不适'},
-  {id:'knee',label:'膝腿不适'},
-  {id:'stress',label:'压力紧绷'}
-]
-const viewport=ref(null),manualMode=ref('auto'),autoRotate=ref(true),rendererReady=ref(false),rendererError=ref(false),dragging=ref(false),yawValue=ref(0)
+const viewport=ref(null),autoRotate=ref(true),rendererReady=ref(false),rendererError=ref(false),dragging=ref(false),yawValue=ref(0)
 const latestFollowup=computed(()=>props.followups?.[0]||null)
 const selfReportText=computed(()=>[props.concern,latestFollowup.value?.note].filter(Boolean).join(' '))
-const inferredPose=computed(()=>{
+const pose=computed(()=>{
   if(/头痛|头疼|头晕|偏头痛|脑袋|头部/.test(selfReportText.value))return 'head'
   if(/腹|胃|肚子|恶心|反胃/.test(selfReportText.value))return 'abdomen'
   if(/膝|腿|脚踝|关节|脚痛|扭伤/.test(selfReportText.value))return 'knee'
@@ -34,16 +25,14 @@ const inferredPose=computed(()=>{
   if(latestFollowup.value?.trend==='好转')return 'recover'
   return 'rest'
 })
-const pose=computed(()=>manualMode.value==='auto'?inferredPose.value:manualMode.value)
 const poseLabels={rest:'舒展状态',recover:'恢复状态',tired:'疲惫状态',head:'头部不适',abdomen:'腹部不适',knee:'膝腿不适',stress:'压力紧绷'}
 const poseLabel=computed(()=>poseLabels[pose.value]||poseLabels.rest)
-const statusSource=computed(()=>manualMode.value==='auto'?(props.concern?.trim()||latestFollowup.value?'根据本人填写的健康自述':'选择状态查看人物动作'):'动作预览 · 不会写入档案')
-const profileBadge=computed(()=>manualMode.value==='auto'?(latestFollowup.value?`最近跟进 · ${latestFollowup.value.trend}`:props.concern?.trim()?'已读取当前关注':'等待个人记录'):'手动预览')
+const statusSource=computed(()=>props.concern?.trim()||latestFollowup.value?'根据本人填写的健康自述':'随健康记录自动更新')
+const profileBadge=computed(()=>latestFollowup.value?`最近跟进 · ${latestFollowup.value.trend}`:props.concern?.trim()?'已读取当前关注':'等待个人记录')
 
 let scene,camera,renderer,turntable,model,rig,clock,frameId,resizeObserver,focusAura,focusCore,focusRing,baseFloor,haloRing
-let bones={},dragStart=null,mediaMotion,posePreviewUntil=0
+let bones={},dragStart=null,mediaMotion,reducedMotionPreference,posePreviewUntil=0
 
-function chooseMode(id){manualMode.value=id;posePreviewUntil=(clock?.elapsedTime||0)+4}
 function syncYaw(){if(turntable)yawValue.value=Math.round(THREE.MathUtils.radToDeg(turntable.rotation.y)*10)/10}
 function rotateBy(degrees){if(!turntable)return;posePreviewUntil=0;turntable.rotation.y+=THREE.MathUtils.degToRad(degrees);syncYaw();if(!autoRotate.value)renderer?.render(scene,camera)}
 function beginDrag(event){
@@ -89,6 +78,7 @@ function placeFocusAura(time){
 function renderFrame(){
   frameId=requestAnimationFrame(renderFrame)
   if(!renderer||!scene||!camera)return
+  if(mediaMotion&&mediaMotion.matches!==reducedMotionPreference)onMotionChange(mediaMotion)
   const delta=Math.min(clock.getDelta(),.05),time=clock.elapsedTime
   rig?.update(pose.value,delta,time,!mediaMotion?.matches)
   if(turntable&&!dragging.value){
@@ -123,7 +113,7 @@ function initialize(){
   try{
     if(!viewport.value)return
     mediaMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
-    if(mediaMotion.matches)autoRotate.value=false
+    onMotionChange(mediaMotion)
     mediaMotion.addEventListener('change',onMotionChange)
     scene=new THREE.Scene()
     camera=new THREE.PerspectiveCamera(31,1,.1,30);camera.position.set(0,1.05,4.55);camera.lookAt(0,1.02,0)
@@ -144,9 +134,9 @@ function initialize(){
     loadModel();renderFrame()
   }catch{rendererError.value=true}
 }
-watch(pose,()=>{if(renderer&&scene&&camera&&!autoRotate.value)renderer.render(scene,camera)})
+watch(pose,()=>{posePreviewUntil=(clock?.elapsedTime||0)+4})
 onMounted(initialize)
-function onMotionChange(event){autoRotate.value=!event.matches}
+function onMotionChange(event){reducedMotionPreference=event.matches;autoRotate.value=!event.matches}
 onBeforeUnmount(()=>{
   if(frameId)cancelAnimationFrame(frameId)
   resizeObserver?.disconnect();renderer?.dispose()
@@ -167,34 +157,25 @@ onBeforeUnmount(()=>{
       <div class="h3d-stage-light"></div>
       <canvas ref="viewport" class="h3d-canvas" tabindex="0" role="application" aria-label="真实三维人物模型，可拖动环绕旋转；方向键调整视角，空格键暂停或继续自动旋转" @keydown="handleKey"></canvas>
       <div v-if="!rendererReady&&!rendererError" class="h3d-loading"><i></i><span>正在载入三维人物</span></div>
-      <div v-if="rendererError" class="h3d-loading h3d-load-error"><span>当前浏览器未能开启三维画面，仍可查看并切换状态说明。</span></div>
+      <div v-if="rendererError" class="h3d-loading h3d-load-error"><span>当前浏览器未能开启三维画面，仍可查看健康状态与维度分数。</span></div>
       <div class="h3d-region-chip" :class="pose" v-if="['head','abdomen','knee','stress'].includes(pose)"><i></i>{{{head:'头部状态',abdomen:'腹部状态',knee:'膝腿状态',stress:'紧张状态'}[pose]}}</div>
-      <div class="h3d-rotate-controls" @pointerdown.stop>
-        <button type="button" aria-label="向左旋转人物" title="向左旋转" @click="rotateBy(-32)">↶</button>
-        <button type="button" :aria-label="autoRotate?'暂停自动旋转':'继续自动旋转'" :title="autoRotate?'暂停自动旋转':'继续自动旋转'" @click="autoRotate=!autoRotate">{{autoRotate?'Ⅱ':'▶'}}</button>
-        <button type="button" aria-label="向右旋转人物" title="向右旋转" @click="rotateBy(32)">↷</button>
-      </div>
       <span class="h3d-drag-cue"><i>↔</i>拖动人物查看不同角度</span>
-    </div>
-    <div class="h3d-state-head"><span>状态表现</span><button v-if="manualMode!=='auto'" type="button" @click="chooseMode('auto')">恢复跟随记录</button></div>
-    <div class="h3d-modes" role="group" aria-label="选择人物状态">
-      <button v-for="item in modes" :key="item.id" type="button" :class="{active:manualMode===item.id}" :aria-pressed="manualMode===item.id" @click="chooseMode(item.id)">{{item.label}}</button>
     </div>
     <div class="h3d-dimensions" role="group" aria-label="健康维度分数">
       <button v-for="d in dimensions" :key="d.id" type="button" :class="{active:activeDimension===d.id}" :aria-label="`${d.label} ${d.score??'—'}分，定位到评分依据`" @click="emit('focusDimension',d.id)"><i :class="d.id"></i><span>{{d.label}}</span><strong>{{d.score??'—'}}</strong></button>
     </div>
-    <p class="h3d-note">动作依据个人自述或手动选择，仅作状态表达，不作医学判断。</p>
+    <p class="h3d-note">动作依据个人自述自动更新，仅作状态表达，不作医学判断。</p>
     <p class="h3d-credit">人物模型：Quaternius · CC0 1.0</p>
   </aside>
 </template>
 
 <style scoped>
-.health-profile-3d{min-height:505px;padding:17px 15px 13px!important;color:#ecf4ff!important;background:linear-gradient(160deg,#0b1d31 0%,#12314d 55%,#0b263b 100%)!important;border-color:#284764!important;box-shadow:inset 0 1px rgba(255,255,255,.05),0 12px 32px rgba(10,36,61,.16)}
+.health-profile-3d{min-height:410px;padding:17px 15px 13px!important;color:#ecf4ff!important;background:linear-gradient(160deg,#0b1d31 0%,#12314d 55%,#0b263b 100%)!important;border-color:#284764!important;box-shadow:inset 0 1px rgba(255,255,255,.05),0 12px 32px rgba(10,36,61,.16)}
 .h3d-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative;z-index:3}.h3d-heading>div>span{font-size:9px;letter-spacing:2.2px;color:#7caedb}.h3d-heading h3{font-size:16px;margin:4px 0 0;color:#f3f8ff}.h3d-status{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid rgba(121,170,218,.2);border-radius:99px;background:rgba(115,160,211,.11);color:#a6ceff;font-size:10px;white-space:nowrap}.h3d-status i{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px rgba(112,169,236,.15)}.h3d-status.head,.h3d-status.abdomen,.h3d-status.knee,.h3d-status.stress,.h3d-status.tired{color:#ffb39b;background:rgba(219,112,84,.12);border-color:rgba(234,136,105,.22)}.h3d-status.recover{color:#7de0c7;background:rgba(67,188,153,.11);border-color:rgba(67,188,153,.2)}.h3d-subline{display:flex;justify-content:space-between;gap:8px;margin:7px 0 0;color:#8faaca;font-size:10px}.h3d-subline span:last-child{color:#78b3d1;white-space:nowrap}
-.h3d-stage{height:252px;position:relative;overflow:hidden;isolation:isolate;border:1px solid rgba(120,169,213,.16);border-radius:15px;margin:8px 0 11px;background:radial-gradient(ellipse at 50% 47%,rgba(35,86,126,.58),rgba(12,36,59,.34) 46%,rgba(9,28,46,.15) 75%,transparent 100%);cursor:grab;touch-action:pan-y}.h3d-stage.dragging{cursor:grabbing}.h3d-stage-light{position:absolute;left:50%;top:22%;width:145px;height:165px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse,rgba(84,185,235,.16),rgba(70,134,191,.06) 55%,transparent 78%);filter:blur(4px);pointer-events:none}.h3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}.h3d-canvas:focus-visible{box-shadow:inset 0 0 0 2px #6bb7ff;border-radius:14px}.h3d-loading{position:absolute;inset:0;display:flex;flex-direction:column;gap:9px;align-items:center;justify-content:center;color:#9bb6d3;font-size:10px;pointer-events:none}.h3d-loading i{width:23px;height:23px;border:2px solid rgba(117,177,224,.18);border-top-color:#64c9df;border-radius:50%;animation:h3d-spinner .8s linear infinite}.h3d-load-error{padding:20px;text-align:center;line-height:1.7;color:#ffd0c2}.h3d-region-chip{position:absolute;top:11px;left:11px;display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid rgba(255,177,143,.23);border-radius:999px;background:rgba(27,45,62,.76);backdrop-filter:blur(7px);color:#ffc3a9;font-size:9px}.h3d-region-chip i{width:6px;height:6px;border-radius:50%;background:#ff926d;box-shadow:0 0 10px #ff916b}.h3d-rotate-controls{position:absolute;right:9px;bottom:28px;z-index:2;display:flex;gap:5px}.h3d-rotate-controls button{width:28px;height:28px;border:1px solid rgba(158,193,224,.25);border-radius:9px;background:rgba(17,42,66,.74);backdrop-filter:blur(7px);color:#c0def4;font-size:14px;cursor:pointer}.h3d-rotate-controls button:hover{border-color:#72b9ee;background:rgba(42,91,128,.84);color:white}.h3d-drag-cue{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:5px;color:#92abc5;font-size:9px;white-space:nowrap;pointer-events:none}.h3d-drag-cue i{font-style:normal;color:#72c7e4;font-size:13px}
-.h3d-state-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 7px;color:#a8bfd6;font-size:10px}.h3d-state-head button{border:0;background:transparent;color:#79b7fa;font-size:10px;cursor:pointer}.h3d-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.h3d-modes button{min-width:0;padding:6px 2px;border:1px solid rgba(144,179,211,.16);border-radius:7px;background:rgba(197,222,245,.045);color:#9eb6ce;font-size:9px;white-space:nowrap;cursor:pointer;transition:all .18s ease}.h3d-modes button:first-child{grid-column:span 2}.h3d-modes button.active{border-color:rgba(102,174,255,.65);background:rgba(68,132,212,.22);color:#d8ebff;box-shadow:inset 0 0 12px rgba(102,174,255,.07)}.h3d-modes button:hover{border-color:rgba(118,188,239,.5);color:#f5f9ff}.h3d-dimensions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px}.h3d-dimensions button{min-width:0;height:25px;display:flex;align-items:center;gap:6px;padding:3px 7px;border:1px solid rgba(151,184,215,.15);border-radius:7px;background:rgba(209,229,245,.045);color:#9cb4cc;font-size:9px;text-align:left;cursor:pointer;transition:all .16s}.h3d-dimensions button:hover,.h3d-dimensions button.active{border-color:rgba(115,174,245,.6);background:rgba(63,118,188,.2);color:#e4f1ff}.h3d-dimensions i{width:6px;height:6px;border-radius:50%;background:#75a8fb;flex:none}.h3d-dimensions i.activity{background:#46c5d0}.h3d-dimensions i.nutrition{background:#43c6a2}.h3d-dimensions i.recovery{background:#a78bee}.h3d-dimensions strong{margin-left:auto;color:#f3f8ff;font-size:10px}.h3d-note{text-align:center;color:#92a9c0;font-size:9px;line-height:1.5;margin:8px 0 0}.h3d-credit{text-align:right;color:#6f8aa5;font-size:8px;margin:3px 0 0}
+.h3d-stage{height:252px;position:relative;overflow:hidden;isolation:isolate;border:1px solid rgba(120,169,213,.16);border-radius:15px;margin:8px 0 11px;background:radial-gradient(ellipse at 50% 47%,rgba(35,86,126,.58),rgba(12,36,59,.34) 46%,rgba(9,28,46,.15) 75%,transparent 100%);cursor:grab;touch-action:pan-y}.h3d-stage.dragging{cursor:grabbing}.h3d-stage-light{position:absolute;left:50%;top:22%;width:145px;height:165px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse,rgba(84,185,235,.16),rgba(70,134,191,.06) 55%,transparent 78%);filter:blur(4px);pointer-events:none}.h3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}.h3d-canvas:focus-visible{box-shadow:inset 0 0 0 2px #6bb7ff;border-radius:14px}.h3d-loading{position:absolute;inset:0;display:flex;flex-direction:column;gap:9px;align-items:center;justify-content:center;color:#9bb6d3;font-size:10px;pointer-events:none}.h3d-loading i{width:23px;height:23px;border:2px solid rgba(117,177,224,.18);border-top-color:#64c9df;border-radius:50%;animation:h3d-spinner .8s linear infinite}.h3d-load-error{padding:20px;text-align:center;line-height:1.7;color:#ffd0c2}.h3d-region-chip{position:absolute;top:11px;left:11px;display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid rgba(255,177,143,.23);border-radius:999px;background:rgba(27,45,62,.76);backdrop-filter:blur(7px);color:#ffc3a9;font-size:9px}.h3d-region-chip i{width:6px;height:6px;border-radius:50%;background:#ff926d;box-shadow:0 0 10px #ff916b}.h3d-drag-cue{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:5px;color:#92abc5;font-size:9px;white-space:nowrap;pointer-events:none}.h3d-drag-cue i{font-style:normal;color:#72c7e4;font-size:13px}
+.h3d-dimensions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px}.h3d-dimensions button{min-width:0;height:25px;display:flex;align-items:center;gap:6px;padding:3px 7px;border:1px solid rgba(151,184,215,.15);border-radius:7px;background:rgba(209,229,245,.045);color:#9cb4cc;font-size:9px;text-align:left;cursor:pointer;transition:all .16s}.h3d-dimensions button:hover,.h3d-dimensions button.active{border-color:rgba(115,174,245,.6);background:rgba(63,118,188,.2);color:#e4f1ff}.h3d-dimensions i{width:6px;height:6px;border-radius:50%;background:#75a8fb;flex:none}.h3d-dimensions i.activity{background:#46c5d0}.h3d-dimensions i.nutrition{background:#43c6a2}.h3d-dimensions i.recovery{background:#a78bee}.h3d-dimensions strong{margin-left:auto;color:#f3f8ff;font-size:10px}.h3d-note{text-align:center;color:#92a9c0;font-size:9px;line-height:1.5;margin:8px 0 0}.h3d-credit{text-align:right;color:#6f8aa5;font-size:8px;margin:3px 0 0}
 @keyframes h3d-spinner{to{transform:rotate(360deg)}}
-@media(max-width:1050px){.health-profile-3d{min-height:470px}.h3d-stage{height:225px}}
-@media(max-width:600px){.health-profile-3d{min-height:0;padding:15px!important}.h3d-stage{height:265px}.h3d-modes button{font-size:10px;padding:7px 3px}}
-@media(prefers-reduced-motion:reduce){.h3d-loading i{animation:none!important}.h3d-modes button,.h3d-dimensions button{transition:none!important}}
+@media(max-width:1050px){.health-profile-3d{min-height:380px}.h3d-stage{height:225px}}
+@media(max-width:600px){.health-profile-3d{min-height:0;padding:15px!important}.h3d-stage{height:265px}}
+@media(prefers-reduced-motion:reduce){.h3d-loading i{animation:none!important}.h3d-dimensions button{transition:none!important}}
 </style>

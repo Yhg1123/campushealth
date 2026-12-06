@@ -89,7 +89,6 @@
 .welcome-hero.photo-banner h2 { margin-top: 10px; font-size: 28px; line-height: 1.4; }
 .welcome-hero.photo-banner p { margin-top: 8px; line-height: 1.6; }
 .welcome-hero.photo-banner .hero-cta { min-height: 36px; margin-top: 14px; padding: 7px 14px; }
-.welcome-hero.photo-banner .banner-controls { margin-top: 10px; }
 .quick-grid { gap: 12px; }
 .quick-item { border-radius: 9px; font-size: 13px; padding: 20px 8px; background: #f7f9fd; border-color: #edf1f7; }
 .quick-item:hover { background: #edf4ff; border-color: #d9e7fc; }
