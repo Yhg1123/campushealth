@@ -2,6 +2,7 @@
 import {computed,defineAsyncComponent,ref} from 'vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'
+import HealthyRecipes from './HealthyRecipes.vue'
 import {state,currentUser,routeQuery,navigate,userName,aiStatus,explainAssessment,openForm,confirmAction} from '../store'
 const HealthProfile3D=defineAsyncComponent(()=>import('./HealthProfile3D.vue'))
 const emit=defineEmits(['consult'])
@@ -24,6 +25,7 @@ function choose(a){selectedId.value=a.id;navigate('assessments',{assessment:a.id
 function fillSurvey(){navigate('surveys',available.value?{survey:available.value.id}:{})}
 function consult(){emit('consult',{subject:'生活习惯评估与后续服务咨询',content:'希望了解生活习惯评估的含义，并咨询适合自己的作息、活动与后续服务安排。'})}
 function focusDimension(id){activeDimensionId.value=id;document.querySelector(`[data-dimension="${id}"]`)?.scrollIntoView({behavior:'smooth',block:'center'})}
+function showRecipes(){const section=document.getElementById('daily-recipes');section?.scrollIntoView({behavior:'smooth',block:'start'});section?.focus({preventScroll:true})}
 function aiExplain(){const a=selected.value;if(!a)return;confirmAction('AI辅助解读',`${a.isSimulated?'当前记录为系统预置内容，不代表你的真实健康情况。':''}将本次保存的问卷和评估发给DeepSeek生成参考解释，系统会移除姓名与账号等身份信息。`,async()=>{const result=await explainAssessment(a);openForm({title:'AI评估解读 · 参考内容',description:result.text,submitText:'知道了',onSubmit:()=>{}});return false},'生成解读')}
 </script>
 <template>
@@ -59,10 +61,11 @@ function aiExplain(){const a=selected.value;if(!a)return;confirmAction('AI辅助
    <div class="diet-visual"><div class="diet-plate" role="img" aria-label="蔬菜和水果摄入量图示"><span></span><span></span><span></span><span></span></div><div class="diet-stat"><strong>400<small>g+</small></strong><span>蔬菜水果 / 日</span></div></div>
    <div class="diet-salt"><span>食盐参考上限</span><strong>&lt; 5g <small>/ 日</small></strong></div>
    <p>鼓励多样化饮食；具体需要因个人情况而异。</p>
+   <button class="recipe-reference-button" type="button" @click="showRecipes">看看三餐怎么搭<UiIcon name="arrow" :size="14"/></button>
   </article>
  </div>
  <p class="reference-visual-note">以上为CDC与WHO公开的一般健康建议，仅作生活方式参考，不参与本项目评分。</p>
-</section><small class="assessment-provenance">来源提交：{{selected.submissionId}}<span v-if="source?.reviewedAt"> · {{selected.isSimulated?'系统预置':'医生审核'}}：{{source.reviewedAt}}</span></small></div></section>
+</section><HealthyRecipes/><small class="assessment-provenance">来源提交：{{selected.submissionId}}<span v-if="source?.reviewedAt"> · {{selected.isSimulated?'系统预置':'医生审核'}}：{{source.reviewedAt}}</span></small></div></section>
   </template>
   <section v-else class="panel assessment-empty"><span class="soft-icon blue"><UiIcon name="chart" :size="28"/></span><h2>{{routeQuery.assessment?'未找到可查看的评估':'先了解自己，再安排下一步'}}</h2><p>{{routeQuery.assessment?'这条记录不存在或不在你的授权范围内。':pending.length?'你的问卷已提交，请等待指定医生审核。':'完成健康问卷，经医生核对后，在这里查看各维度结果、依据和建议。'}}</p><button class="btn btn-primary" @click="fillSurvey">{{pending.length?'查看健康问卷':'填写健康问卷'}}</button></section>
   <section class="panel assessment-history"><div class="panel-head"><div><h2>历史评估记录</h2><p>可选择任意一条记录查看当时的答案与规则</p></div><label class="filter-field">记录来源<select v-model="historyKind" aria-label="评估记录来源"><option value="all">全部记录</option><option value="real">本人真实填写</option><option value="simulated">预置记录</option></select></label></div><div class="table-wrap"><table><thead><tr><th>评估日期</th><th>问卷 / 版本</th><th>分值</th><th>关注程度</th><th>记录来源</th><th>操作</th></tr></thead><tbody><tr v-for="a in history" :key="a.id" :data-assessment-id="a.id" :class="{selected:selected?.id===a.id}"><td>{{a.date}}</td><td>{{a.surveySnapshot?.title||'历史问卷'}}<small>V{{a.surveySnapshot?.version||'—'}}</small></td><td><strong>{{a.score??'—'}}</strong></td><td><StatusTag :value="a.level"/></td><td><span v-if="a.isSimulated" class="simulation-pill">预置记录</span><span v-else>本人填写 · 已审核</span></td><td><button class="link-button" @click="choose(a)">查看详情</button></td></tr></tbody></table></div><div v-if="!history.length" class="empty-state"><p>暂无此类评估记录。</p></div></section>

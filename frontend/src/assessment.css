@@ -48,6 +48,7 @@
 .diet-salt{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;background:#f6f8f2;color:#738265;font-size:10px}
 .diet-salt strong{color:#547238;font-size:12px}
 .diet-salt small{color:#829071;font-size:10px;font-weight:400}
+.recipe-reference-button{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #e0e9d5;border-radius:7px;background:#f3f7ec;color:#6c8d46;font-size:11px;margin-top:9px;cursor:pointer}.recipe-reference-button:hover{background:#eaf2df;border-color:#c5d8b4}.healthy-recipes+.assessment-provenance{margin-top:18px}
 .reference-visual-note{margin:14px 1px 0!important;padding-top:12px;border-top:1px solid #e7edf6;color:#8190a4!important;font-size:11px!important;line-height:1.65!important}
 @media(max-width:1250px){.reference-visual-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nutrition-reference{grid-column:1/-1}}
 @media(max-width:760px){.assessment-reference-visual{padding:16px}.reference-visual-grid{grid-template-columns:1fr}.nutrition-reference{grid-column:auto}.reference-card{padding:15px}.reference-visual-heading{align-items:flex-start}.reference-source-chip{font-size:10px}}
