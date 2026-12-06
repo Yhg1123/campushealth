@@ -2,6 +2,7 @@
 import {computed,onBeforeUnmount,onMounted,ref,watch} from 'vue'
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {createHealthAvatarRig} from '../health-avatar-rig.mjs'
 
 const props=defineProps({
   dimensions:{type:Array,default:()=>[]},
@@ -39,31 +40,21 @@ const poseLabel=computed(()=>poseLabels[pose.value]||poseLabels.rest)
 const statusSource=computed(()=>manualMode.value==='auto'?(props.concern?.trim()||latestFollowup.value?'根据本人填写的健康自述':'选择状态查看人物动作'):'动作预览 · 不会写入档案')
 const profileBadge=computed(()=>manualMode.value==='auto'?(latestFollowup.value?`最近跟进 · ${latestFollowup.value.trend}`:props.concern?.trim()?'已读取当前关注':'等待个人记录'):'手动预览')
 
-let scene,camera,renderer,turntable,model,mixer,clock,frameId,resizeObserver,focusAura,focusCore,focusRing,baseFloor,haloRing
-let bones={},poseValues=new Map(),poseOffsets=new Map(),dragStart=null,mediaMotion
-const poseTargets={
-  rest:{},
-  recover:{Spine2:{x:-.025},Head:{x:-.02}},
-  tired:{Hips:{x:.025},Spine:{x:.08},Spine1:{x:.1},Spine2:{x:.075},Neck:{x:.06},Head:{x:.09,z:-.06},LeftArm:{x:-.06,z:-.08},RightArm:{x:-.06,z:.08},LeftUpLeg:{z:-.035},RightUpLeg:{z:.035}},
-  head:{Spine2:{x:.075},Neck:{x:.035},Head:{z:-.16},RightArm:{x:-.18,z:-.32},RightForeArm:{x:.1,z:-.8}},
-  abdomen:{Spine:{x:.08},Spine1:{x:.15},Spine2:{x:.16},Neck:{x:.08},Head:{x:.045},LeftArm:{x:-.12,z:.42},LeftForeArm:{x:-.12,z:-.42},RightArm:{x:-.12,z:-.42},RightForeArm:{x:-.12,z:.42}},
-  knee:{Spine1:{x:-.055},Spine2:{x:-.07},Head:{x:.03},RightArm:{x:.02,z:.22},LeftUpLeg:{x:.05,z:-.035},LeftLeg:{x:-.12},RightUpLeg:{x:.07,z:.045},RightLeg:{x:-.42}},
-  stress:{Spine2:{x:.045},Neck:{z:.035},Head:{z:.08},LeftArm:{x:-.34,z:.42},LeftForeArm:{x:.08,z:-.7},RightArm:{x:-.34,z:-.42},RightForeArm:{x:.08,z:.7}}
-}
-const zeroRotation={x:0,y:0,z:0}
+let scene,camera,renderer,turntable,model,rig,clock,frameId,resizeObserver,focusAura,focusCore,focusRing,baseFloor,haloRing
+let bones={},dragStart=null,mediaMotion,posePreviewUntil=0
 
-function chooseMode(id){manualMode.value=id}
+function chooseMode(id){manualMode.value=id;posePreviewUntil=(clock?.elapsedTime||0)+4}
 function syncYaw(){if(turntable)yawValue.value=Math.round(THREE.MathUtils.radToDeg(turntable.rotation.y)*10)/10}
-function rotateBy(degrees){if(!turntable)return;turntable.rotation.y+=THREE.MathUtils.degToRad(degrees);syncYaw();if(!autoRotate.value)renderer?.render(scene,camera)}
+function rotateBy(degrees){if(!turntable)return;posePreviewUntil=0;turntable.rotation.y+=THREE.MathUtils.degToRad(degrees);syncYaw();if(!autoRotate.value)renderer?.render(scene,camera)}
 function beginDrag(event){
   if(event.button!==undefined&&event.button!==0)return
   if(!turntable)return
-  dragging.value=true;autoRotate.value=false
-  dragStart={x:event.clientX,yaw:turntable.rotation.y}
+  dragStart={x:event.clientX,yaw:turntable.rotation.y,autoRotate:autoRotate.value}
+  dragging.value=true;autoRotate.value=false;posePreviewUntil=0
   event.currentTarget.setPointerCapture?.(event.pointerId)
 }
 function moveDrag(event){if(dragging.value&&dragStart&&turntable){turntable.rotation.y=dragStart.yaw+(event.clientX-dragStart.x)*.008;syncYaw()}}
-function endDrag(){dragging.value=false;dragStart=null;if(!mediaMotion?.matches)autoRotate.value=true}
+function endDrag(){const resume=dragStart?.autoRotate;dragging.value=false;dragStart=null;if(!mediaMotion?.matches&&resume!==undefined)autoRotate.value=resume}
 function handleKey(event){
   if(event.key==='ArrowLeft'){event.preventDefault();rotateBy(-24)}
   if(event.key==='ArrowRight'){event.preventDefault();rotateBy(24)}
@@ -80,44 +71,30 @@ function resizeRenderer(){
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.8));renderer.setSize(width,height,false)
   camera.aspect=width/height;camera.updateProjectionMatrix()
 }
-function setAvatarPose(delta){
-  const wanted=poseTargets[pose.value]||{}
-  for(const [name,bone] of Object.entries(bones)){
-    const previous=poseOffsets.get(name)
-    if(previous)bone.quaternion.multiply(previous.clone().invert())
-    const target=wanted[name]||zeroRotation
-    let current=poseValues.get(name)
-    if(!current){current={x:0,y:0,z:0};poseValues.set(name,current)}
-    current.x=THREE.MathUtils.damp(current.x,target.x||0,5.5,delta)
-    current.y=THREE.MathUtils.damp(current.y,target.y||0,5.5,delta)
-    current.z=THREE.MathUtils.damp(current.z,target.z||0,5.5,delta)
-    const offset=new THREE.Quaternion().setFromEuler(new THREE.Euler(current.x,current.y,current.z,'XYZ'))
-    poseOffsets.set(name,offset)
-    bone.quaternion.multiply(offset)
-  }
-}
 function placeFocusAura(time){
   if(!focusAura||!model)return
-  const targetName={head:'head',stress:'head',abdomen:'abdomen',knee:'knee',tired:'abdomen'}[pose.value]
+  const targetName={head:'head',stress:'head',abdomen:'abdomen',knee:'knee'}[pose.value]
   const targetBone=targetName==='head'?bones.Head:targetName==='knee'?(bones.RightLeg||bones.LeftLeg):targetName==='abdomen'?(bones.Spine1||bones.Spine):null
   const visible=!!targetBone
   focusAura.visible=visible;focusRing.visible=visible;focusCore.visible=visible
   if(!visible)return
   model.updateMatrixWorld(true)
-  const offset=targetName==='head'?new THREE.Vector3(.04,.01,.12):targetName==='knee'?new THREE.Vector3(0,-.025,.1):new THREE.Vector3(0,.04,.14)
-  focusAura.position.copy(targetBone.localToWorld(offset.clone()))
+  const offset=targetName==='head'?new THREE.Vector3(-.16,.15,.1):targetName==='knee'?new THREE.Vector3(0,.05,.13):new THREE.Vector3(0,-.06,.18)
+  focusAura.position.copy(turntable.localToWorld(turntable.worldToLocal(targetBone.getWorldPosition(new THREE.Vector3())).add(offset)))
   focusRing.position.copy(focusAura.position);focusCore.position.copy(focusAura.position)
   const pulse=.92+Math.sin(time*3.2)*.08
   focusAura.scale.setScalar(pulse);focusRing.scale.setScalar(1+Math.sin(time*2.7)*.04)
-  focusAura.material.opacity=.17+Math.sin(time*3.2)*.04;focusRing.material.opacity=.68+Math.sin(time*2.7)*.14
+  focusAura.material.opacity=.055+Math.sin(time*3.2)*.015;focusRing.material.opacity=.45+Math.sin(time*2.7)*.1
 }
 function renderFrame(){
   frameId=requestAnimationFrame(renderFrame)
   if(!renderer||!scene||!camera)return
   const delta=Math.min(clock.getDelta(),.05),time=clock.elapsedTime
-  mixer?.update(delta)
-  setAvatarPose(delta)
-  if(turntable&&autoRotate.value&&!dragging.value){turntable.rotation.y+=delta*.34;syncYaw()}
+  rig?.update(pose.value,delta,time,!mediaMotion?.matches)
+  if(turntable&&!dragging.value){
+    if(time<posePreviewUntil){turntable.rotation.y=THREE.MathUtils.damp(turntable.rotation.y,Math.round(turntable.rotation.y/(2*Math.PI))*2*Math.PI,6,delta);syncYaw()}
+    else if(autoRotate.value){turntable.rotation.y+=delta*.34;syncYaw()}
+  }
   if(haloRing)haloRing.rotation.z+=delta*.09
   placeFocusAura(time)
   renderer.render(scene,camera)
@@ -128,18 +105,16 @@ function loadModel(){
     if(!scene)return
     model=gltf.scene
     model.traverse(node=>{
-      if(node.isBone)bones[node.name]=node
       if(node.isMesh){node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true}
     })
     const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3())
     const scale=1.88/(size.y||1)
     model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale)
     turntable.add(model)
-    const idle=gltf.animations.find(clip=>clip.name.toLowerCase()==='idle')
-    if(idle){mixer=new THREE.AnimationMixer(model);const action=mixer.clipAction(idle);action.setLoop(THREE.LoopRepeat,Infinity);action.play()}
+    rig=createHealthAvatarRig(model,turntable);bones=rig.bones
     const markerMaterial=new THREE.MeshBasicMaterial({color:0xff976f,transparent:true,opacity:.19,wireframe:true,depthWrite:false})
     focusAura=new THREE.Mesh(new THREE.SphereGeometry(.15,22,16),markerMaterial);focusAura.visible=false;scene.add(focusAura)
-    focusCore=new THREE.Mesh(new THREE.SphereGeometry(.038,16,12),new THREE.MeshBasicMaterial({color:0xffbd96,transparent:true,opacity:.88,depthWrite:false}));focusCore.visible=false;scene.add(focusCore)
+    focusCore=new THREE.Mesh(new THREE.SphereGeometry(.012,16,12),new THREE.MeshBasicMaterial({color:0xffbd96,transparent:true,opacity:.8,depthWrite:false}));focusCore.visible=false;scene.add(focusCore)
     focusRing=new THREE.Mesh(new THREE.TorusGeometry(.145,.006,8,56),new THREE.MeshBasicMaterial({color:0xffaa84,transparent:true,opacity:.75,depthWrite:false}));focusRing.visible=false;scene.add(focusRing)
     rendererReady.value=true
   },undefined,()=>{rendererError.value=true})
@@ -174,7 +149,7 @@ onMounted(initialize)
 function onMotionChange(event){autoRotate.value=!event.matches}
 onBeforeUnmount(()=>{
   if(frameId)cancelAnimationFrame(frameId)
-  resizeObserver?.disconnect();mixer?.stopAllAction();renderer?.dispose()
+  resizeObserver?.disconnect();renderer?.dispose()
   mediaMotion?.removeEventListener('change',onMotionChange)
   scene?.traverse(object=>{if(object.geometry)object.geometry.dispose();if(Array.isArray(object.material))object.material.forEach(m=>m.dispose());else object.material?.dispose()})
   scene=null;renderer=null

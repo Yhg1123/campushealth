@@ -1,0 +1,32 @@
+const assert=require('node:assert/strict'),path=require('node:path')
+
+module.exports=async function testAvatar(page,output){
+ const avatar=page.locator('.health-profile-3d'),canvas=avatar.locator('canvas')
+ await page.waitForFunction(()=>document.querySelector('.health-profile-3d')?.dataset.renderReady==='true')
+ assert.equal(await canvas.evaluate(el=>el.width>0&&el.height>0),true)
+ await page.emulateMedia({reducedMotion:'no-preference'})
+ const initialYaw=await avatar.getAttribute('data-yaw')
+ await page.waitForFunction(initial=>Math.abs(Number(document.querySelector('.health-profile-3d').dataset.yaw)-Number(initial))>2,initialYaw)
+ await page.getByRole('button',{name:'暂停自动旋转'}).click()
+ const yawBefore=await avatar.getAttribute('data-yaw')
+ await page.getByRole('button',{name:'向右旋转人物'}).click()
+ assert.ok(Number(await avatar.getAttribute('data-yaw'))-Number(yawBefore)>30)
+ const box=await canvas.boundingBox()
+ await page.mouse.move(box.x+box.width*.4,box.y+box.height*.5);await page.mouse.down()
+ const beforeDrag=Number(await avatar.getAttribute('data-yaw'))
+ await page.mouse.move(box.x+box.width*.7,box.y+box.height*.5,{steps:8});await page.mouse.up()
+ assert.ok(Number(await avatar.getAttribute('data-yaw'))>beforeDrag+20)
+ assert.equal(await avatar.getAttribute('data-auto-rotate'),'false','dragging must preserve a manually paused rotation')
+ await page.emulateMedia({reducedMotion:'reduce'})
+ const controls=page.getByRole('group',{name:'选择人物状态'})
+ for(const [id,label] of Object.entries({rest:'舒展',tired:'疲惫',head:'头部不适',abdomen:'腹部不适',knee:'膝腿不适',stress:'压力紧绷'})){
+  await controls.getByRole('button',{name:label,exact:true}).click()
+  assert.equal(await avatar.getAttribute('data-pose'),id)
+  await page.waitForTimeout(1200)
+  await avatar.screenshot({path:path.join(output,`server-avatar-${id}.png`)})
+ }
+ await controls.getByRole('button',{name:'跟随记录',exact:true}).click()
+ assert.equal(await avatar.getAttribute('data-auto-rotate'),'false')
+ await page.emulateMedia({reducedMotion:'no-preference'})
+ await page.waitForFunction(()=>document.querySelector('.health-profile-3d')?.dataset.autoRotate==='true')
+}

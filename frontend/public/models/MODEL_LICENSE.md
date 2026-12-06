@@ -21,4 +21,4 @@ Converted from the original `.blend` to glTF Binary (`.glb`) with Blender 5.0:
 
 CC0 requires no attribution, but if you reuse this model please consider
 crediting Quaternius — and check out their other packs. The campus health
-profile plays the Idle clip and adds local, self-report-driven skeletal poses.
+profile uses the bind skeleton for local, self-report-driven skeletal poses.
