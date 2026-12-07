@@ -12,8 +12,8 @@ import static cn.campushealth.ApiException.*;
 @Service
 public class ConsultationAssistant {
     final Database db; final AiService ai; final DoctorPresence presence; final ConsultationService consultations;
-    final AuthService auth; final TransactionTemplate transaction;
-    public ConsultationAssistant(Database db,AiService ai,DoctorPresence presence,ConsultationService consultations,AuthService auth,PlatformTransactionManager manager){this.db=db;this.ai=ai;this.presence=presence;this.consultations=consultations;this.auth=auth;transaction=new TransactionTemplate(manager);}
+    final AuthService auth; final TransactionTemplate transaction;final AssistantProgress progress;
+    public ConsultationAssistant(Database db,AiService ai,DoctorPresence presence,ConsultationService consultations,AuthService auth,PlatformTransactionManager manager,AssistantProgress progress){this.progress=progress;this.db=db;this.ai=ai;this.presence=presence;this.consultations=consultations;this.auth=auth;transaction=new TransactionTemplate(manager);}
     @Transactional public Object configure(Actor actor,String id,Map<String,Object> body){
         actor.require("student");var c=db.one("SELECT * FROM consultations WHERE id=? FOR UPDATE",id);consultations.readable(actor,id);
         conflict(active(c),"已结束或撤销的问诊不能设置 AI 候诊。");
@@ -32,19 +32,20 @@ public class ConsultationAssistant {
         actor.require("student");var c=db.one("SELECT * FROM consultations WHERE id=? FOR UPDATE",id);consultations.readable(actor,id);
         conflict(active(c)&&bool(c.get("ai_enabled")),"请先开启本次 AI 候诊。");
         var message=latest(id);conflict(message!=null&&str(message,"sender_role").equals("student"),"目前没有等待回复的学生消息。");
-        conflict(db.update("UPDATE consultation_ai_runs SET status='queued',error_message='',updated_at=? WHERE source_message_id=? AND status='failed' AND attempts<3 AND updated_at<DATE_SUB(CURRENT_TIMESTAMP,INTERVAL 5 SECOND)",now(),message.get("id"))==1,"请稍后重试；每条消息最多尝试三次。");return Map.of("message","已重新加入 AI 候诊队列。");
+        conflict(db.update("UPDATE consultation_ai_runs SET status='queued',error_message='',updated_at=? WHERE source_message_id=? AND status='failed' AND attempts<3 AND updated_at<=DATE_SUB(CURRENT_TIMESTAMP(3),INTERVAL 5 SECOND)",now(),message.get("id"))==1,"请稍后重试；每条消息最多尝试三次。");return Map.of("message","已重新加入 AI 候诊队列。");
     }
     boolean active(Map<String,Object> c){return Set.of("待接诊","进行中").contains(str(c,"status"));}
     Map<String,Object> latest(String id){return db.optional("SELECT * FROM consultation_messages WHERE consultation_id=? ORDER BY id DESC LIMIT 1",id);}
     boolean eligible(Map<String,Object> c){return active(c)&&bool(c.get("ai_enabled"))&&!presence.online(str(c,"doctor_id"))&&db.count("SELECT COUNT(*) FROM sys_users WHERE id=? AND role='student' AND enabled=TRUE",c.get("student_id"))==1;}
-    @Scheduled(fixedDelay=3000,initialDelay=5000) public void poll(){
+    @Scheduled(fixedDelay=1000,initialDelay=1000) public void poll(){
         if(!ai.configured())return;
         db.update("UPDATE consultation_ai_runs SET status='queued',updated_at=? WHERE status='running' AND updated_at<DATE_SUB(CURRENT_TIMESTAMP,INTERVAL 2 MINUTE)",now());
-        var candidates=db.list("SELECT c.*,m.id AS message_id FROM consultations c JOIN consultation_messages m ON m.id=(SELECT MAX(id) FROM consultation_messages WHERE consultation_id=c.id) WHERE c.ai_enabled=TRUE AND c.status IN ('待接诊','进行中') AND m.sender_role='student' AND m.sent_at<DATE_SUB(CURRENT_TIMESTAMP,INTERVAL 5 SECOND) AND NOT EXISTS (SELECT 1 FROM consultation_ai_runs r WHERE r.source_message_id=m.id) ORDER BY m.id LIMIT 20");
+        var candidates=db.list("SELECT c.*,m.id AS message_id FROM consultations c JOIN consultation_messages m ON m.id=(SELECT MAX(id) FROM consultation_messages WHERE consultation_id=c.id) WHERE c.ai_enabled=TRUE AND c.status IN ('待接诊','进行中') AND m.sender_role='student' AND m.sent_at<DATE_SUB(CURRENT_TIMESTAMP,INTERVAL 1 SECOND) AND NOT EXISTS (SELECT 1 FROM consultation_ai_runs r WHERE r.source_message_id=m.id) ORDER BY m.id LIMIT 20");
         for(var c:candidates)if(eligible(c))db.update("INSERT IGNORE INTO consultation_ai_runs(id,consultation_id,source_message_id,status,created_at,updated_at) VALUES(?,?,?,'queued',?,?)",id("AQ"),c.get("id"),c.get("message_id"),now(),now());
-        for(var run:db.list("SELECT * FROM consultation_ai_runs WHERE (status='queued' OR (status='handed_off' AND attempts<3)) ORDER BY updated_at,id LIMIT 5")){
+        for(var run:db.list("SELECT r.* FROM consultation_ai_runs r JOIN consultations c ON c.id=r.consultation_id WHERE (r.status='queued' OR (r.status='handed_off' AND r.attempts<3)) AND (c.status NOT IN ('待接诊','进行中') OR c.ai_enabled=FALSE OR NOT EXISTS (SELECT 1 FROM doctor_presence p JOIN sys_users u ON u.id=p.doctor_id WHERE p.doctor_id=c.doctor_id AND p.is_available=TRUE AND p.last_seen>DATE_SUB(CURRENT_TIMESTAMP,INTERVAL 90 SECOND) AND u.enabled=TRUE AND u.role='doctor')) ORDER BY r.updated_at,r.id LIMIT 5")){
             var c=db.one("SELECT * FROM consultations WHERE id=?",run.get("consultation_id"));
             if(!eligible(c)){if(!active(c)||!bool(c.get("ai_enabled")))skip(run);continue;}
+            if(!ai.ready(str(c,"student_id")))continue;
             var message=latest(str(c,"id"));if(message==null||!Objects.equals(message.get("id"),run.get("source_message_id"))){skip(run);continue;}
             if(db.update("UPDATE consultation_ai_runs SET status='running',attempts=attempts+1,updated_at=? WHERE id=? AND status=?",now(),run.get("id"),run.get("status"))!=1)continue;
             process(run,c);break;
@@ -56,7 +57,9 @@ public class ConsultationAssistant {
             require(db.count("SELECT COUNT(*) FROM consultation_ai_runs WHERE consultation_id=? AND status IN ('done','handed_off')",original.get("id"))<10,"本次 AI 候诊回复已达十次，请等待医生处理。");
             require(db.count("SELECT COUNT(*) FROM consultation_ai_runs r JOIN consultations c ON c.id=r.consultation_id WHERE c.student_id=? AND r.status IN ('done','handed_off') AND r.updated_at>DATE_SUB(CURRENT_TIMESTAMP,INTERVAL 1 HOUR)",original.get("student_id"))<20,"本小时 AI 候诊回复较多，请稍后使用或等待医生。");
             Actor student=Actor.from(db.one("SELECT * FROM sys_users WHERE id=?",original.get("student_id")));
-            var answer=ai.waitingReply(student,original);
+            progress.start(str(run,"id"));
+            var answer=ai.waitingReply(student,original,(stage,text)->progress.update(str(run,"id"),stage,text));
+            progress.update(str(run,"id"),"saving",str(answer,"reply"));
             transaction.executeWithoutResult(tx->{
                 var c=db.one("SELECT * FROM consultations WHERE id=? FOR UPDATE",original.get("id"));
                 var message=latest(str(c,"id"));
@@ -68,5 +71,5 @@ public class ConsultationAssistant {
             });
         }catch(Exception e){String message=e instanceof ApiException?e.getMessage():"AI 暂时无法回复，消息已保留，请等待医生或稍后重试。";finish(run,"failed",null,message.length()>240?message.substring(0,240):message);}
     }
-    void finish(Map<String,Object> run,String status,String brief,String error){db.update("UPDATE consultation_ai_runs SET status=?,doctor_brief=?,error_message=?,updated_at=? WHERE id=?",status,brief,error,now(),run.get("id"));}
+    void finish(Map<String,Object> run,String status,String brief,String error){progress.finish(str(run,"id"));db.update("UPDATE consultation_ai_runs SET status=?,doctor_brief=?,error_message=?,updated_at=? WHERE id=?",status,brief,error,now(),run.get("id"));}
 }

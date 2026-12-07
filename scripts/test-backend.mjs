@@ -1,3 +1,4 @@
+import {testAssistantProgress} from './test-assistant-progress.mjs'
 import {testPosters} from './test-posters.mjs'
 import {testAssistant} from './test-assistant.mjs'
 import {testAttendance} from './test-attendance.mjs'
@@ -202,6 +203,7 @@ try{
  mark('身份维护后历史学生档案仍可由管理员追溯，当前学生统计不混入医生')
 
  await testPosters({admin,student:s1,other:s2,port,mark})
+ await testAssistantProgress({student:s1,other:s2,doctor:d1,port,mark})
  await testAssistant({student:s1,other:s2,doctor:d1,fixture,databaseQuery,schema:testName,mark,restart:async()=>{await stop();await start()}})
  await writeFile(join(outDir,'integration-report.json'),JSON.stringify({executedAt:new Date().toISOString(),database:'MySQL 8',isolatedSchema:true,checks,errors:[]},null,2));console.log(`Completed ${checks.length} backend integration checks.`)
 }catch(error){console.error(error);process.exitCode=1}

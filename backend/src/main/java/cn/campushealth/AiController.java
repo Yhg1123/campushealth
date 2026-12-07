@@ -5,8 +5,9 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/ai")
 public class AiController {
-    final AiService ai;final ConsultationAssistant assistant;final DoctorPresence presence;
-    public AiController(AiService ai,ConsultationAssistant assistant,DoctorPresence presence){this.ai=ai;this.assistant=assistant;this.presence=presence;}
+    final AiService ai;final ConsultationAssistant assistant;final DoctorPresence presence;final AssistantProgress progress;
+    public AiController(AiService ai,ConsultationAssistant assistant,DoctorPresence presence,AssistantProgress progress){this.ai=ai;this.assistant=assistant;this.presence=presence;this.progress=progress;}
+    @GetMapping("/consultations/{id}/progress") public Object progress(@RequestAttribute Actor actor,@PathVariable String id){return progress.view(actor,id);}
     @PutMapping("/doctor-presence") public Object presence(@RequestAttribute Actor actor,@RequestBody java.util.Map<String,Object> body){return presence.heartbeat(actor,body);}
     @PutMapping("/consultations/{id}/assistant") public Object configure(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody java.util.Map<String,Object> body){return assistant.configure(actor,id,body);}
     @PostMapping("/consultations/{id}/assistant/retry") public Object retry(@RequestAttribute Actor actor,@PathVariable String id){return assistant.retry(actor,id);}

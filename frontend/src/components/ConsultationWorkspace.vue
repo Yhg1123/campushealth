@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'
 import ConsultationAssistantPanel from './ConsultationAssistantPanel.vue'
+import AiReplyProgress from './AiReplyProgress.vue'
 import DoctorVisitStatus from './DoctorVisitStatus.vue'
 import { aiStatus,currentUser, userName } from '../store'
 
@@ -95,19 +96,20 @@ function onScroll() {
   const area = messageArea.value
   if (!area) return
   nearBottom.value = area.scrollHeight-area.clientHeight-area.scrollTop < 65
-  const messages = area.querySelectorAll('.message'), last = messages[messages.length-1]
+  const messages = area.querySelectorAll('.message,.assistant-progress'), last = messages[messages.length-1]
   latestBelow.value = !!last && last.offsetTop > area.scrollTop+area.clientHeight-30
   if (nearBottom.value) unseen.value = 0
 }
 function scrollToLatest() {
   const area = messageArea.value
   if (!area) return
-  const messages = area.querySelectorAll('.message'), last = messages[messages.length-1]
+  const messages = area.querySelectorAll('.message,.assistant-progress'), last = messages[messages.length-1]
   // Show the beginning of a long reply, rather than opening at its final line.
   area.scrollTop = last && last.offsetHeight > area.clientHeight-40 ? last.offsetTop-16 : area.scrollHeight
   unseen.value = 0
   onScroll()
 }
+async function progressContent(){const follow=nearBottom.value;await nextTick();if(follow&&messageArea.value)messageArea.value.scrollTop=messageArea.value.scrollHeight;onScroll()}
 watch(() => [props.conversation?.id, props.conversation?.messages?.length, props.conversation?.messages?.at(-1)?.id, props.conversation?.summary], async (value,old=[]) => {
   if(value.every((item,i)=>item===old[i]))return
   const switched = value[0]!==old[0], appended = (value[1]||0)>(old[1]||0)
@@ -160,7 +162,7 @@ async function submit() {
           <span class="avatar" :class="m.sender==='医生'?'doctor':''">{{ m.sender==='AI助手'?'AI':initial(self(m)?currentUser.name:identity) }}</span>
           <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><time>{{ m.at }}</time></div><p class="bubble">{{ displayMessage(m) }}</p><small v-if="m.sender==='AI助手'" class="ai-message-source">{{m.model==='local-example'?'案例参考回复 · 需医生核实':(m.provider||'DeepSeek')+' · AI 自动回复，待医生核实'}}</small></div>
         </div>
-        <div v-if="aiWaiting&&!isDoctor" class="assistant-typing" role="status"><UiIcon name="sparkles" :size="15"/>AI 正在整理你的问题，医生仍可随时接诊…</div>
+        <AiReplyProgress v-if="aiWaiting&&!isDoctor" :conversation="conversation" @content="progressContent"/>
         <div v-if="conversation.summary" class="consultation-summary"><strong>病历摘要</strong><p>{{ displaySummary(conversation.summary) }}</p></div>
       </div>
       <button v-if="unseen||latestBelow" type="button" class="chat-latest" aria-label="回到最新消息" @click="scrollToLatest"><UiIcon name="chevron" :size="14"/>{{unseen?`${unseen} 条新消息`:'回到最新消息'}}</button>

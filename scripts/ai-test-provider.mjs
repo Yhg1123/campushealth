@@ -11,6 +11,16 @@ export async function startAiTestProvider(){
   if(content.includes('AI_FIXTURE_SLOW'))await new Promise(done=>setTimeout(done,2200))
   if(content.includes('AI_FIXTURE_FAIL')){response.writeHead(503,{'Content-Type':'application/json'});response.end(JSON.stringify({error:'Isolated fixture failure'}));return}
   const answer=body.response_format?JSON.stringify({reply:'我先帮你整理信息，等待医生进一步了解。请补充不适何时开始、持续多久，以及目前有无其他不适。若有紧急不适，请立即寻求急救，不要等待在线回复。',doctorBrief:'主诉与时间线：学生咨询身体不适，起始时间需补充。\n已知事实：以本次学生原始消息为准。\n缺失资料：持续时间、变化和伴随不适。\n需人工核实：由负责医生核对，不作确定诊断。'}):'隔离测试摘要：请由医生核对学生原始资料。'
+  if(body.stream){
+   response.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache'});response.flushHeaders()
+   const frame=value=>response.write('data: '+JSON.stringify(value)+'\n\n')
+   frame({choices:[{delta:{reasoning_content:'PRIVATE_INTERNAL_REASONING_NEVER_DISPLAY'},finish_reason:null}]})
+   const chunks=answer.match(/.{1,18}/gs)||[]
+   for(const text of chunks){if(response.destroyed)return;frame({choices:[{delta:{content:text},finish_reason:null}]});await new Promise(done=>setTimeout(done,content.includes('AI_FIXTURE_STREAM_SLOW')?180:12))}
+   frame({choices:[{delta:{},finish_reason:content.includes('AI_FIXTURE_STREAM_TRUNCATED')?'length':'stop'}]})
+   if(!content.includes('AI_FIXTURE_STREAM_BROKEN'))response.write('data: [DONE]\n\n')
+   response.end();return
+  }
   response.writeHead(200,{'Content-Type':'application/json'});response.end(JSON.stringify({choices:[{message:{content:answer},finish_reason:'stop'}]}))
  })
  await new Promise(done=>server.listen(0,'127.0.0.1',done))
