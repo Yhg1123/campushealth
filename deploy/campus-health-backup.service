@@ -1,0 +1,8 @@
+[Unit]
+Description=Campus Health database backup
+After=mysql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/campus-health-backup
+UMask=0077

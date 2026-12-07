@@ -7,3 +7,4 @@
 *.cjs text eol=lf
 *.vue text eol=lf
 *.md text eol=lf
+deploy/** text eol=lf

@@ -11,3 +11,7 @@
 - 业务逻辑或权限变更应执行 `node scripts/test-backend.mjs`；界面或前后端交互变更执行 `node scripts/test-ui.mjs`。浏览器测试使用隔离数据库。不要将测试数据写入用户实际业务库。
 - 提交前执行 `node scripts/check-secrets.mjs`；完整数据库备份和恢复使用根目录 BAT 或 launcher 的相应子命令。
 - 一键启动入口为 `一键启动.bat`，核心脚本在 `scripts/`。项目默认仅监听本机。
+- 线上服务器为用户授权的阿里云 Ubuntu 22.04，公网 IP `123.56.236.57`，SSH 用户 `root`，本机密钥 `C:/Users/86178/.ssh/_fjccampus.pem`。连接配置保存在忽略的 `.runtime/deploy-target.json`，密钥内容不得进入源码、日志或发布包。
+- 用户已授权后续验证通过的修改：提交并推送 Gitee 后，使用 `node scripts/deploy-server.mjs` 更新这台服务器，并检查部署结果。`--bootstrap-data` 仅限首次部署到空数据库；不得重复全量导入覆盖服务器业务数据。
+- 部署后线上 MySQL 是服务器实际业务的数据源。线上账号、口令、角色、预约和健康资料不得用本地初始化数据重置；业务数据修改应针对用户正在使用的数据库核实。
+- 线上目录为 `/opt/campus-health/current`，运行服务为 `campus-health.service`，环境与密钥在 `/etc/campus-health/service.env`，数据库备份在 `/var/backups/campus-health`。Nginx 使用公网80端口，Java8080与MySQL3306仅监听本机；HTTPS待域名或证书配置后启用。
