@@ -1,19 +1,17 @@
 <script setup>
 import { ref,computed,watch,nextTick } from 'vue'
 import UiIcon from '../components/UiIcon.vue'
-import TableAction from '../components/TableAction.vue'
 import StatusTag from '../components/StatusTag.vue'
-import DataPager from '../components/DataPager.vue'
 import ConsultationWorkspace from '../components/ConsultationWorkspace.vue'
 import AppointmentBooking from '../components/AppointmentBooking.vue'
-import CheckupGuide from '../components/CheckupGuide.vue'
+import MyAppointments from '../components/MyAppointments.vue'
 import RiskAssessment from '../components/RiskAssessment.vue'
 import SurveySubmissionDetail from '../components/SurveySubmissionDetail.vue'
 import HealthRecords from '../components/HealthRecords.vue'
 import StudentOverview from '../components/StudentOverview.vue'
 import { useCarousel } from '../use-carousel'
 import { aiStatus,userName,currentUser,submitSurveyApi,withdrawConsultation,saveProfileApi,saveHealthFollowup,state,currentPage,routeQuery,navigate,DEMO_DAY,demoDateLabel,notify,openForm,confirmAction,hospitalName,typeName,scheduleFor,bookSchedule,cancelAppointment,createConsultation,sendMessage,log,uniqueId,nowText } from '../store'
-const tab=ref('available'),page=ref(1),conversationId=ref('QZ20261128001'),reply=ref(''),chatError=ref(''),chosenSurvey=ref(null),answers=ref({}),surveyError=ref(''),surveyTab=ref('available'),appointmentStatus=ref(''),profile=ref({...state.profile}),followupTrend=ref('差不多'),followupNote=ref('')
+const tab=ref('available'),conversationId=ref('QZ20261128001'),reply=ref(''),chatError=ref(''),chosenSurvey=ref(null),answers=ref({}),surveyError=ref(''),surveyTab=ref('available'),profile=ref({...state.profile}),followupTrend=ref('差不多'),followupNote=ref('')
 const banners=computed(()=>state.banners.filter(x=>x.enabled).sort((a,b)=>a.sort-b.sort))
 const {index:bannerIndex}=useCarousel(()=>banners.value.length,{enabled:()=>currentPage.value==='overview'})
 const currentBanner=computed(()=>banners.value[bannerIndex.value]||{title:'把健康，放进你的校园日常',subtitle:'便捷预约、及时沟通，记录每一次健康变化。',theme:'teal'})
@@ -38,15 +36,11 @@ const profileCompletion=computed(()=>{
 const conversation=computed(()=>myConsultations.value.find(x=>x.id===conversationId.value)||myConsultations.value[0])
 const bookingToday=computed(()=>state.serverDate||DEMO_DAY)
 const availableSchedules=computed(()=>state.schedules.filter(s=>s.status==='开放'&&(!s.doctorId||state.users.some(u=>u.id===s.doctorId&&u.enabled&&u.hospitalId===s.hospitalId))&&state.hospitals.find(h=>h.id===s.hospitalId)?.enabled&&state.hospitals.find(h=>h.id===s.hospitalId)?.kind!=='external'&&state.examTypes.find(t=>t.id===s.typeId)?.enabled&&s.date>=bookingToday.value).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)))
-const filteredAppointments=computed(()=>myAppointments.value.filter(a=>!appointmentStatus.value||a.status===appointmentStatus.value))
-const shownAppointments=computed(()=>filteredAppointments.value.slice((page.value-1)*6,page.value*6))
-const guidedAppointment=computed(()=>myAppointments.value.find(a=>a.id===routeQuery.value.appointment))
 watch(()=>routeQuery.value.appointment,id=>{if(id)tab.value='mine'},{immediate:true})
 const mySubmissions=computed(()=>state.submissions.filter(x=>x.studentId===currentUser.value.id))
 const activeSurveys=computed(()=>state.surveys.filter(x=>x.status==='已发布'&&x.start<=DEMO_DAY&&x.end>=DEMO_DAY))
 const submissionDetail=computed(()=>mySubmissions.value.find(s=>s.id===routeQuery.value.submission))
 const completedQuestions=computed(()=>chosenSurvey.value?.questions.filter(q=>Array.isArray(answers.value[q.id])?answers.value[q.id].length:String(answers.value[q.id]||'').trim()).length||0)
-watch([appointmentStatus,tab],()=>page.value=1)
 watch(currentPage,()=>{surveyError.value='';chatError.value=''})
 function book(s){openForm({title:'确认体检预约',description:`${hospitalName(s.hospitalId)} · ${typeName(s.typeId)}\n${s.date} ${s.start}–${s.end}。请核对时间，提交后等待管理员确认。`,submitText:'提交预约',onSubmit:async()=>{const a=await bookSchedule(s.id);tab.value='mine';navigate('appointments',{appointment:a.id})}})}
 function cancel(a){openForm({title:'取消体检预约',description:'取消后释放本次预约名额，历史记录会保留。',fields:[{key:'reason',label:'取消原因',type:'textarea',required:true,wide:true}],submitText:'确认取消',onSubmit:v=>cancelAppointment(a,v.reason)})}
@@ -78,14 +72,7 @@ watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.
   <section class="panel appointment-panel">
    <div class="tabs"><button :class="{active:tab==='available'}" @click="tab='available'">预约体检<span class="count-pill">{{availableSchedules.length}}</span></button><button :class="{active:tab==='mine'}" @click="tab='mine'">我的预约<span class="count-pill">{{myAppointments.length}}</span></button></div>
    <AppointmentBooking v-if="tab==='available'" :schedules="availableSchedules" :appointments="myAppointments" :today="bookingToday" @book="book"/>
-   <template v-else>
-    <div v-if="guidedAppointment" class="appointment-guide-tools"><button class="link-button" @click="navigate('appointments');tab='mine'">收起体检指引</button></div><CheckupGuide v-if="guidedAppointment" :appointment="guidedAppointment"/>
-    <div v-else-if="routeQuery.appointment" class="notice">未找到可查看的预约，请在下方选择本人预约。</div>
-    <div class="filters"><label class="filter-field">预约状态<select v-model="appointmentStatus"><option value="">全部状态</option><option v-for="status in ['待确认','已确认','已取消','已完成']" :key="status">{{status}}</option></select></label><span class="filter-spacer"></span><span class="table-count">取消预约后，名额会自动释放。</span></div>
-    <div class="table-wrap appointment-history"><table><thead><tr><th>预约编号</th><th>医院 / 体检类型</th><th>体检安排</th><th>预约状态</th><th>操作</th></tr></thead><tbody><tr v-for="a in shownAppointments" :key="a.id"><td><strong>{{a.id}}</strong><small>提交于 {{a.createdAt}}</small></td><td>{{hospitalName(scheduleFor(a.scheduleId)?.hospitalId)}}<small>{{typeName(scheduleFor(a.scheduleId)?.typeId)}}</small></td><td>{{a.examDate||scheduleFor(a.scheduleId)?.date}}<small>{{scheduleFor(a.scheduleId)?.start}}–{{scheduleFor(a.scheduleId)?.end}}</small></td><td><StatusTag :value="a.status"/><small v-if="a.reason">{{a.reason}}</small></td><td><div class="table-actions"><TableAction icon="log" @click="navigate('appointments',{appointment:a.id})">体检指引</TableAction><TableAction v-if="['待确认','已确认'].includes(a.status)" icon="close" tone="danger" @click="cancel(a)">取消预约</TableAction><TableAction v-else-if="a.status==='已完成'" icon="folder" @click="navigate('records',{source:a.id})">查看档案</TableAction></div></td></tr></tbody></table></div>
-    <div v-if="!filteredAppointments.length" class="empty-state"><UiIcon name="calendar" :size="36"/><h3>暂无符合条件的预约</h3><p>可以调整状态，或到“预约体检”选择日期与时段。</p></div>
-    <DataPager v-model:page="page" :total="filteredAppointments.length"/>
-   </template>
+   <MyAppointments v-else :appointments="myAppointments" :appointment-id="routeQuery.appointment" @select="navigate('appointments',{appointment:$event})" @book="openOverviewAppointments()" @cancel="cancel"/>
   </section>
   <div class="notice"><UiIcon name="info" :size="16"/><p><strong>预约小提示：</strong>请按预约时段到场，携带学生证。已确认预约请于体检前一天18:00前取消；检查准备要求以体检中心通知为准。可用名额以提交时的实时结果为准。</p></div>
  </template>
