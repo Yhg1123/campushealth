@@ -45,7 +45,7 @@ export async function deployServer(){
  const archive=join(staging,release+'.tar.gz');await command('tar',['-czf',archive,'-C',payload,'.'])
  console.log('正在上传发布文件，密钥与本地配置不会进入发布包……')
  await command('scp',[...options,'-P',String(target.port),relative(root,archive),host+':/opt/campus-health/incoming/'+release+'.tar.gz'])
- await ssh([`install -d -m 755 /opt/campus-health/releases/${release} && tar -xzf /opt/campus-health/incoming/${release}.tar.gz -C /opt/campus-health/releases/${release}`])
+ await ssh([`install -d -m 755 /opt/campus-health/releases/${release} && tar -xzf /opt/campus-health/incoming/${release}.tar.gz -C /opt/campus-health/releases/${release} && chown -R root:root /opt/campus-health/releases/${release} && chmod -R u=rwX,go=rX /opt/campus-health/releases/${release}`])
  const settings=await localSettings(),allowed={projectId}
  for(const key of ['DEEPSEEK_API_KEY','DEEPSEEK_BASE_URL','DEEPSEEK_MODEL'])if(process.env[key]||settings[key])allowed[key]=process.env[key]||settings[key]
  await ssh(['python3',`/opt/campus-health/releases/${release}/deploy/configure-env.py`],{input:JSON.stringify(allowed)})
