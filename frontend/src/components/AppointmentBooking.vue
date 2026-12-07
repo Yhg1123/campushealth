@@ -10,6 +10,7 @@ const props = defineProps({ schedules: {type:Array,default:()=>[]}, appointments
 const emit = defineEmits(['book'])
 const hospital = ref(''), examType = ref(''), selectedDate = ref(''), selectedId = ref(''), rangeStart = ref(props.today)
 const view = ref('overview'), availableOnly = ref(false)
+const availableTypes = computed(() => state.examTypes.filter(t=>t.enabled&&(!hospital.value||props.schedules.some(s=>s.hospitalId===hospital.value&&s.typeId===t.id))))
 const filtered = computed(() => props.schedules.filter(s => (!hospital.value || s.hospitalId===hospital.value) && (!examType.value || s.typeId===examType.value)))
 const availability = s => slotState(s,props.appointments,props.today,state.serverTime || '')
 const dateMap = computed(() => {
@@ -58,6 +59,7 @@ function choose(slot) { if(availability(slot)==='available')selectedId.value=slo
 function book() { if(canBook.value)emit('book',selected.value) }
 function statusText(slot) { return {available:`余 ${remaining(slot)} 个名额`,booked:'已预约',full:'已满额',ended:'已结束',closed:'已关闭'}[availability(slot)] }
 watch([hospital,examType],()=>{selectedId.value='';rangeStart.value=props.today;selectedDate.value='';nearest()})
+watch(availableTypes,types=>{if(examType.value&&!types.some(t=>t.id===examType.value))examType.value=''}, {deep:true})
 watch([filtered,()=>props.appointments,()=>state.serverTime],()=>{
   if(!selectedDate.value)nearest()
   if(selectedId.value&&(!selected.value||availability(selected.value)!=='available'))selectedId.value=''
@@ -69,7 +71,7 @@ watch(()=>props.today,()=>{rangeStart.value=props.today;selectedDate.value='';se
   <div class="appointment-booking" :class="{'has-selection':canBook}">
     <div class="booking-service-filters">
       <label class="filter-field">校内科室<select v-model="hospital" aria-label="校内科室"><option value="">全部科室</option><option v-for="h in state.hospitals.filter(h=>h.enabled&&h.kind==='campus')" :key="h.id" :value="h.id">{{h.name}}</option></select></label>
-      <label class="filter-field">体检类型<select v-model="examType" aria-label="体检类型"><option value="">全部体检类型</option><option v-for="t in state.examTypes.filter(t=>t.enabled)" :key="t.id" :value="t.id">{{t.name}}</option></select></label>
+      <label class="filter-field">体检类型<select v-model="examType" aria-label="体检类型"><option value="">全部体检类型</option><option v-for="t in availableTypes" :key="t.id" :value="t.id">{{t.name}}</option></select></label>
       <button class="btn" type="button" @click="reset">重置选择</button>
       <p class="booking-filter-hint"><UiIcon name="shield" :size="16"/>仅展示已开放的体检安排</p>
     </div>

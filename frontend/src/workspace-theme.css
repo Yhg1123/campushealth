@@ -69,8 +69,9 @@
 .role-pill.admin { background: #f1edfb; color: #7864a8; }
 .filters .filter-field:has(input[placeholder]) { max-width: 520px; }
 .content .status-tag { border-radius: 5px; font-size: 11px; padding: 4px 8px; font-weight: 500; }
-.table-foot { min-height: 64px; padding: 16px 22px; font-size: 12px; color: #748299; }
+.table-foot { min-height: 64px; padding: 16px 22px; font-size: 12px; color: #748299; flex-wrap: wrap; gap: 12px; }
 .pagination { gap: 7px; }
+.pagination-gap { min-width: 12px; text-align: center; }
 .pagination button { min-width: 32px; height: 32px; border-radius: 7px; font-size: 12px; }
 .notice { border-radius: 8px; margin-top: 16px; padding: 13px 16px; background: #edf3fc; color: #64748b; font-size: 12px; line-height: 1.8; align-items: flex-start; }
 .notice svg { margin-top: 3px; flex-shrink: 0; }

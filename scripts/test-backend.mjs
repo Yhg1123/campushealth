@@ -1,4 +1,5 @@
 import {testAssistant} from './test-assistant.mjs'
+import {assertDepartmentCatalog} from './test-department-catalog.mjs'
 import {startAiTestProvider} from './ai-test-provider.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
@@ -36,6 +37,12 @@ try{
  const initial=await admin.get(),students=initial.users.filter(u=>u.role==='学生')
  assert.deepEqual(students.map(s=>s.name).sort(),['翁子衡','徐锦康','冯靖宸','刘勇志','王子煜','陈键'].sort());assert.equal(initial.serverDate,new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date()));assert.match(initial.serverTime,/^\d{2}:\d{2}:\d{2}$/)
  mark('真实MySQL迁移初始化、六位组员资料与密码登录')
+ const catalogIds=assertDepartmentCatalog(initial)
+ assert.ok(catalogIds.length>=100)
+ for(const slot of initial.schedules.filter(s=>s.id.startsWith('CAT11_')))assert.ok(!initial.schedules.some(other=>other.id!==slot.id&&other.doctorId===slot.doctorId&&other.date===slot.date&&other.status==='开放'&&other.start<slot.end&&other.end>slot.start),'新增排班不得重复占用同一医生的时间')
+ assert.equal(Number(await databaseQuery(`SELECT COUNT(*) FROM ${testName}.service_catalog_references`)),3)
+ assert.equal(initial.users.filter(u=>u.name.endsWith('接诊组')).length,3)
+ mark('科室服务目录每科五类服务与充足未来排班、同科室医生关联、时长容量和来源记录')
  const profileBefore=await s1.get();assert.equal(profileBefore.profile.medicalHistory,'');assert.equal(profileBefore.profile.currentConcern,'');assert.deepEqual(profileBefore.healthFollowups,[])
  const healthContext={name:profileBefore.profile.name,phone:profileBefore.profile.phone,gender:'未填写',birth:'',allergy:'无',emergency:'',medicalHistory:'隔离测试：既往情况，仅供接口验证。',currentConcern:'隔离测试：近几天持续观察的情况。'}
  await s1.put('/profile',healthContext);let ownProfile=await s1.get();assert.equal(ownProfile.profile.medicalHistory,healthContext.medicalHistory);assert.equal(ownProfile.profile.currentConcern,healthContext.currentConcern);assert.equal((await admin.get('/admin/students/S001/profile')).medicalHistory,undefined)
@@ -182,6 +189,9 @@ try{
  const hashes=await databaseQuery(`SELECT COUNT(*) FROM ${testName}.sys_users WHERE password_hash LIKE '$2%'`);assert.equal(Number(hashes),(await admin.get()).users.length)
  await stop();await start();const persisted=await new Client().login('DEMO-S001');workspace=await persisted.get();assert.equal(workspace.consultations.find(x=>x.id===c.id).status,'已结束');assert.equal(workspace.assessments.find(a=>a.id===assessment.id).score,50);assert.equal((await admin.get()).submissions.filter(s=>s.id.startsWith('CHSIM_')).length,18)
  mark('密码BCrypt哈希保存及服务重启后的MySQL持久化')
+ assert.deepEqual((await admin.get()).schedules.filter(s=>s.id.startsWith('CAT11_')).map(s=>s.id).sort(),catalogIds)
+ assert.equal(Number(await databaseQuery(`SELECT COUNT(*) FROM ${testName}.data_packages WHERE package_key='department-services-v1'`)),1)
+ mark('服务目录重启后不重复安装，不重置已有账号、排班及历史业务')
  await databaseQuery(`UPDATE ${testName}.sys_users SET role='doctor' WHERE id='S006'`)
  try{const history=await admin.get();assert.ok(history.authorizedStudentIds.includes('S006'));assert.ok(history.records.some(r=>r.studentId==='S006'));assert.equal((await admin.get('/admin/students/S006/profile')).id,'S006')}finally{await databaseQuery(`UPDATE ${testName}.sys_users SET role='student' WHERE id='S006'`)}
  mark('身份维护后历史学生档案仍可由管理员追溯，当前学生统计不混入医生')

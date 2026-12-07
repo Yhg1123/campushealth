@@ -4,17 +4,19 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.availability.ApplicationAvailability;
+import org.springframework.boot.availability.ReadinessState;
 import org.springframework.web.bind.annotation.*;
 import static cn.campushealth.Database.*;
 
 @RestController
 @RequestMapping("/api")
 public class AuthController {
-    final AuthService auth;final Database db;
+    final AuthService auth;final Database db;final ApplicationAvailability availability;
     @Value("${campus.instance}") String instance;
     @Value("${campus.project-id}") String projectId;
-    public AuthController(AuthService auth,Database db){this.auth=auth;this.db=db;}
-    @GetMapping("/health") public Object health(){if(db.count("SELECT COUNT(*) FROM sys_users")==0)throw new ApiException(503,"数据库正在初始化。");return map("status","UP","database","MySQL","date",today().toString(),"service","campus-health-api","projectId",projectId,"instanceId",instance,"pid",ProcessHandle.current().pid());}
+    public AuthController(AuthService auth,Database db,ApplicationAvailability availability){this.auth=auth;this.db=db;this.availability=availability;}
+    @GetMapping("/health") public Object health(){if(availability.getReadinessState()!=ReadinessState.ACCEPTING_TRAFFIC||db.count("SELECT COUNT(*) FROM sys_users")==0)throw new ApiException(503,"数据库与服务目录正在初始化。");return map("status","UP","database","MySQL","date",today().toString(),"service","campus-health-api","projectId",projectId,"instanceId",instance,"pid",ProcessHandle.current().pid());}
     @PostMapping(value="/auth/login",consumes="application/json") public Object login(@RequestBody Map<String,Object> body,HttpServletRequest request,HttpServletResponse response){return auth.login(body,request,response);}
     @PostMapping(value="/auth/register",consumes="application/json") public Object register(@RequestBody Map<String,Object> body,HttpServletRequest request,HttpServletResponse response){return auth.register(body,request,response);}
     @GetMapping("/auth/registration-options") public Object registrationOptions(){return map("departments",db.list("SELECT id,name,description FROM hospitals WHERE enabled=TRUE AND service_kind='campus' ORDER BY id"));}
