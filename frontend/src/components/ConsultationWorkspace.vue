@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'
 import ConsultationAssistantPanel from './ConsultationAssistantPanel.vue'
@@ -18,6 +18,60 @@ const props = defineProps({
 const emit = defineEmits(['select', 'update:reply'])
 const sending = ref(false), messageArea = ref(null), replyInput = ref(null), search = ref('')
 const nearBottom = ref(true), latestBelow = ref(false), unseen = ref(0)
+const expanded = ref(false), workspace = ref(null), expandButton = ref(null), serviceDetails = ref(null)
+let previousOverflow, pagePosition, changingView = false
+const assistantFailed = computed(() => props.conversation?.assistant?.status === 'failed')
+const assistantLabel = computed(() => assistantFailed.value ? 'AI 调用失败' : props.conversation?.assistant?.doctorOnline ? '医生在线' : props.conversation?.assistant?.enabled ? 'AI 候诊已开启' : 'AI 候诊未开启')
+function readingPosition() {
+  const area = messageArea.value
+  if (!area) return null
+  const messages = [...area.querySelectorAll('.message')]
+  const item = messages.find(el => el.offsetTop + el.offsetHeight > area.scrollTop + 8)
+  const offset = item ? area.scrollTop - item.offsetTop : 0
+  return { item, offset, fraction: item && offset > 0 ? offset / item.offsetHeight : 0, bottom: area.scrollHeight - area.clientHeight - area.scrollTop < 4, top: area.scrollTop }
+}
+function restoreReading(position) {
+  const area = messageArea.value
+  if (!area || !position) return
+  area.scrollTop = position.bottom ? area.scrollHeight : position.item?.isConnected ? position.item.offsetTop + (position.offset > 0 ? position.item.offsetHeight * position.fraction : position.offset) : position.top
+  onScroll()
+}
+async function toggleExpanded() {
+  if (changingView) return
+  changingView = true
+  const position = readingPosition()
+  if (!expanded.value) {
+    previousOverflow = document.body.style.overflow
+    pagePosition = { x: window.scrollX, y: window.scrollY }
+    document.body.style.overflow = 'hidden'
+    expanded.value = true
+  } else {
+    expanded.value = false
+    document.body.style.overflow = previousOverflow
+  }
+  await nextTick()
+  resizeInput()
+  restoreReading(position)
+  expandButton.value?.focus({ preventScroll: true })
+  if (!expanded.value && pagePosition) window.scrollTo(pagePosition.x, pagePosition.y)
+  changingView = false
+}
+async function toggleServiceDetails() {
+  const position = readingPosition()
+  serviceDetails.value.open = !serviceDetails.value.open
+  await nextTick()
+  restoreReading(position)
+}
+function expandedKeys(event) {
+  if (!expanded.value || event.defaultPrevented) return
+  if (event.key === 'Escape') { event.preventDefault();event.stopPropagation();toggleExpanded();return }
+  if (event.key !== 'Tab') return
+  const items = [...workspace.value.querySelectorAll('button,input,textarea,select,summary,[tabindex="0"]')].filter(el => !el.disabled && el.getClientRects().length)
+  const first = items[0], last = items.at(-1)
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === workspace.value)) { event.preventDefault();last?.focus() }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault();first?.focus() }
+}
+onBeforeUnmount(() => { if (expanded.value) document.body.style.overflow = previousOverflow })
 const drafts = new Map()
 watch(()=>props.conversation?.id,(id,previous)=>{if(previous)drafts.set(previous,props.reply||'');emit('update:reply',drafts.get(id)||'')})
 const isDoctor = computed(() => props.mode === 'doctor')
@@ -73,7 +127,8 @@ async function submit() {
 </script>
 
 <template>
-  <div class="message-layout consultation-workspace">
+  <Teleport to="body" :disabled="!expanded">
+  <div ref="workspace" class="message-layout consultation-workspace" :class="{'chat-expanded':expanded}" :role="expanded?'dialog':undefined" :aria-modal="expanded?'true':undefined" :aria-label="expanded?'完整问诊对话':undefined" :tabindex="expanded?-1:undefined" @keydown="expandedKeys">
     <aside class="conversation-list" aria-label="问诊列表">
       <div class="conversation-list-head"><strong>{{ listTitle }}</strong><span>{{ conversations.length }} 个问诊</span></div>
       <label class="conversation-search"><UiIcon name="search" :size="15"/><input v-model="search" type="search" aria-label="搜索问诊消息" placeholder="搜索联系人、主题或消息"/></label>
@@ -90,10 +145,14 @@ async function submit() {
     <div v-if="conversation" class="chat-panel">
       <header class="chat-head">
         <div class="chat-identity"><span class="avatar" :class="isDoctor?'':'doctor'">{{ initial(identity) }}</span><div class="chat-heading-copy"><div class="chat-heading-name"><h2>{{ identity }}</h2><StatusTag :value="conversation.status" /><span v-if="conversation.isSimulated" class="simulation-pill">案例资料</span></div><p :title="displaySubject(conversation)+' · '+conversation.id">{{ displaySubject(conversation) }}</p></div></div>
-        <div class="heading-actions chat-actions"><slot name="actions" /></div>
+        <div class="heading-actions chat-actions"><button ref="expandButton" type="button" class="btn chat-expand-toggle" :aria-expanded="expanded" :title="expanded?'收起窗口（Esc）':'放大对话，连续阅读上下文'" @click="toggleExpanded"><UiIcon :name="expanded?'minimize':'maximize'" :size="15"/>{{expanded?'收起窗口':'展开阅读'}}</button><slot name="actions" /></div>
       </header>
+      <details ref="serviceDetails" class="chat-service-details" :open="!expanded||assistantFailed" @toggle="onScroll">
+      <summary @click.prevent="toggleServiceDetails"><UiIcon name="settings" :size="14"/><span>接诊与 AI 设置</span><small :class="{failed:assistantFailed}">{{assistantLabel}}</small><UiIcon name="down" :size="13"/></summary>
       <div v-if="!isDoctor&&conversation.doctorId" class="chat-doctor-visit"><DoctorVisitStatus :doctor-id="conversation.doctorId"/></div>
       <ConsultationAssistantPanel :conversation="conversation" :doctor="isDoctor"/>
+      </details>
+      <div v-if="expanded" class="chat-reading-tools"><span>{{conversation.messages?.length||0}} 条消息<span v-if="!isDoctor&&conversation.assistant?.enabled"> · AI 待医生核实，紧急不适请及时就医</span></span><div><button type="button" @click="messageArea.scrollTop=0;onScroll()">查看开头</button><button type="button" @click="scrollToLatest">跳到最新<UiIcon name="down" :size="12"/></button></div></div>
       <div class="chat-history">
       <div ref="messageArea" class="messages" aria-label="沟通记录" tabindex="0" @scroll="onScroll">
         <div class="message-date"><span>{{ conversation.createdAt.slice(0,10) }}</span></div>
@@ -117,4 +176,5 @@ async function submit() {
     </div>
     <div v-else class="chat-placeholder"><UiIcon name="chat" :size="44"/><h3>开始一段健康沟通</h3><p>{{ isDoctor?'选择左侧问诊，查看学生的咨询内容。':'发起问诊后，可在这里查看进展并与医生沟通。' }}</p></div>
   </div>
+  </Teleport>
 </template>

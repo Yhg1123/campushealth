@@ -1,6 +1,8 @@
 <script setup>
 defineProps({ name: String, size: { type: Number, default: 20 } })
 const icons={
+ maximize:'M8 3H3v5 M16 3h5v5 M21 16v5h-5 M8 21H3v-5',
+ minimize:'M3 8h5V3 M16 3v5h5 M21 16h-5v5 M8 21v-5H3',
  sparkles:'m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z M20 2v4 M18 4h4',
  grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
  heart:'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z',
