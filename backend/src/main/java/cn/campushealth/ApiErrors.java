@@ -23,6 +23,8 @@ public class ApiErrors {
     ResponseEntity<?> unavailable(Exception e) { return error(503, "数据库连接暂时不可用，请稍后重试或使用一键启动重新连接。"); }
     @ExceptionHandler({HttpMessageNotReadableException.class, IllegalArgumentException.class})
     ResponseEntity<?> invalid(Exception e) { return error(400, "请求内容或日期格式不正确。"); }
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<?> uploadSize(Exception e) { return error(413, "上传图片过大，请选择不超过4MB的JPG或PNG。"); }
     @ExceptionHandler(Exception.class)
     ResponseEntity<?> unexpected(Exception e) { log.error("Request failed: {}", e.getClass().getName()); return error(500, "服务暂时不可用，请查看服务日志。"); }
     static ResponseEntity<?> error(int code, String message) { return ResponseEntity.status(code).body(Map.of("code", code, "message", message)); }

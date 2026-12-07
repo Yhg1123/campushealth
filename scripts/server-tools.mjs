@@ -27,7 +27,8 @@ export async function serverTools(action){
  if(action==='backup'){
   const path=await ssh('/usr/local/sbin/campus-health-backup'),name=backupName(path.split('/').at(-1));if(path!=='/var/backups/campus-health/'+name)throw Error('服务器返回了无效的备份路径。')
   const directory=join(root,'backups','server');await mkdir(directory,{recursive:true});const destination=join(directory,name)
-  await run('scp',[...options,'-P',String(config.port||22),host+':'+path,relative(root,destination)]);console.log('服务器数据库已备份并下载：'+destination);return
+  await run('scp',[...options,'-P',String(config.port||22),host+':'+path,relative(root,destination)])
+  const media=name.replace('.sql.gz','.media.tar.gz');await run('scp',[...options,'-P',String(config.port||22),host+':/var/backups/campus-health/'+media,relative(root,join(directory,media))]);console.log('服务器数据库与海报素材已备份并下载：'+destination);return
  }
  const list=JSON.parse(await ssh("python3 -c \"import pathlib,json; p=pathlib.Path('/var/backups/campus-health'); print(json.dumps([{'name':f.name,'bytes':f.stat().st_size} for f in sorted(p.glob('campus_health_*.sql.gz'),key=lambda f:f.stat().st_mtime,reverse=True) if f.is_file() and not f.is_symlink()]))\""))
  list.forEach((entry,index)=>console.log(`${index+1}. ${backupName(entry.name)}（${entry.bytes} 字节）`));if(!list.length)throw Error('服务器还没有可恢复的备份。')

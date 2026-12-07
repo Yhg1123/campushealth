@@ -58,6 +58,7 @@ async function recordHealthFollowup(){const note=followupNote.value.trim();if(!n
 function startHealthConsultation(){const recent=healthFollowups.value.slice(0,5).map(x=>x.createdAt+' · '+x.trend+'：'+x.note);const content=['我想对当前情况做持续跟进，以下均为本人自述，供医生了解：','当前关注：'+(profile.value.currentConcern?.trim()||'暂未填写，请在问诊中补充。'),'既往病史：'+(profile.value.medicalHistory?.trim()||'暂未填写。'),'过敏信息：'+(profile.value.allergy?.trim()&&profile.value.allergy!=='未登记'?profile.value.allergy:'暂未填写。'),recent.length?'最近自我记录：\n'+recent.join('\n'):'最近自我记录：暂无。','希望先了解需要补充哪些信息，以及适合的后续服务安排。'].join('\n');navigate('consultations');newConsultation({subject:'健康情况持续跟进',content})}
 function openOverviewAppointments({view='available',id}={}){tab.value=view;navigate('appointments',id?{appointment:id}:{})}
 function openOverviewSurveys(id){surveyTab.value='available';navigate('surveys',id?{survey:id}:{})}
+function openPoster(poster){if(poster.kind==='survey'){surveyTab.value=poster.submissionId?'mine':'available';navigate('surveys',poster.submissionId?{submission:poster.submissionId}:{survey:poster.surveyId})}else{tab.value='available';navigate('appointments',Object.fromEntries(Object.entries({hospital:poster.hospitalId,type:poster.typeId,schedule:poster.scheduleId}).filter(([,v])=>v)))}}
 function openOverviewConsult(){navigate('consultations');newConsultation()}
 watch([currentPage,routeQuery],async()=>{if(currentPage.value==='profile'&&routeQuery.value.focus==='followup'){await nextTick();const field=document.querySelector('[aria-label="补充今天的情况"]');field?.scrollIntoView({block:'center'});field?.focus({preventScroll:true})}},{immediate:true})
 function openConsultation(c){navigate('consultations',{consultation:c.id})}
@@ -68,7 +69,7 @@ watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.
 <template>
  <div class="page-heading"><div><h1>{{titles[currentPage]}}</h1><p>{{subtitles[currentPage]}}</p></div><div class="heading-actions"><button v-if="['appointments','consultations'].includes(currentPage)" class="btn" @click="navigate('doctors')"><UiIcon name="hospital" :size="16"/>查看在岗医生</button><span v-if="currentPage==='overview'" class="date-pill"><UiIcon name="calendar" :size="16"/>今天 · {{demoDateLabel}}</span><button v-if="currentPage==='consultations'" class="btn btn-primary" @click="newConsultation"><UiIcon name="plus" :size="16"/>发起问诊</button><button v-if="chosenSurvey" class="btn" @click="chosenSurvey=null">返回问卷列表</button></div></div>
  <template v-if="currentPage==='overview'">
- <StudentOverview :banner="currentBanner" :banner-count="banners.length" :banner-index="bannerIndex" @appointments="openOverviewAppointments" @surveys="openOverviewSurveys()" @survey="openOverviewSurveys" @consult="openOverviewConsult" @followup="navigate('profile',{focus:'followup'})"/>
+ <StudentOverview @poster="openPoster" :banner="currentBanner" :banner-count="banners.length" :banner-index="bannerIndex" @appointments="openOverviewAppointments" @surveys="openOverviewSurveys()" @survey="openOverviewSurveys" @consult="openOverviewConsult" @followup="navigate('profile',{focus:'followup'})"/>
  </template>
  <DoctorDirectory v-else-if="currentPage==='doctors'"/>
  <template v-else-if="currentPage==='appointments'">

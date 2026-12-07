@@ -3,6 +3,7 @@ set -euo pipefail
 test "$(id -u)" = 0 || { echo 'Provisioning requires root.'; exit 1; }
 install -d -m 700 /etc/campus-health /opt/campus-health/incoming /var/backups/campus-health
 install -d -m 755 /opt/campus-health/releases
+if id campushealth >/dev/null 2>&1; then install -d -o campushealth -g campushealth -m 750 /var/lib/campus-health/media; fi
 if ! test -f /etc/campus-health/provisioned; then
   export DEBIAN_FRONTEND=noninteractive
   echo 'Installing Java 21, MySQL 8 and Nginx...'

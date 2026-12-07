@@ -36,6 +36,7 @@ for key in ('DEEPSEEK_API_KEY', 'DEEPSEEK_BASE_URL', 'DEEPSEEK_MODEL'):
             raise SystemExit('Invalid environment setting: ' + key)
         settings[key] = value
 settings['CAMPUS_AI_TEST_MODE'] = 'false'
+settings.setdefault('CAMPUS_MEDIA_ROOT', '/var/lib/campus-health/media')
 temporary = path.with_suffix('.tmp')
 fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 with os.fdopen(fd, 'w') as stream:

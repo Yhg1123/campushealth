@@ -1,13 +1,16 @@
 <script setup>
-import {computed} from 'vue'
+import {computed,ref} from 'vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'
-import BannerBackdrop from './BannerBackdrop.vue'
+import ActivityPoster from './ActivityPoster.vue'
+import PosterDetails from './PosterDetails.vue'
 import {state,currentUser,navigate,DEMO_DAY,userName} from '../store'
 import {checkupGuide} from '../checkup-guide.mjs'
 
 defineProps({banner:Object,bannerCount:Number,bannerIndex:Number})
-const emit=defineEmits(['appointments','surveys','survey','consult','followup'])
+const emit=defineEmits(['appointments','surveys','survey','consult','followup','poster'])
+const detail=ref(null)
+function posterAction(poster){detail.value=null;if(poster.kind==='notice')detail.value=poster;else emit('poster',poster)}
 const today=computed(()=>state.serverDate||DEMO_DAY)
 const myAppointments=computed(()=>state.appointments.filter(item=>item.studentId===currentUser.value.id))
 const arrangement=appointment=>checkupGuide(state,state.schedules.find(slot=>slot.id===appointment.scheduleId),appointment)
@@ -40,7 +43,8 @@ const shortcuts=computed(()=>[
 <template>
  <div class="student-home" aria-label="个人健康工作台">
   <div class="home-top-grid">
-   <section class="welcome-hero photo-banner home-banner" :class="banner.theme" :data-banner-count="bannerCount" :data-banner-index="bannerIndex"><BannerBackdrop :theme="banner.theme" eager/><div class="banner-content"><span class="eyebrow">YOUR HEALTH, OUR CARE</span><h2>{{banner.title}}</h2><p>{{banner.subtitle}}</p><button type="button" class="btn hero-cta" @click="emit('appointments',{view:'available'})">预约我的体检<UiIcon name="arrow" :size="14"/></button></div></section>
+   <ActivityPoster :banner="banner" class="welcome-hero home-banner" :data-banner-count="bannerCount" :data-banner-index="bannerIndex" @action="posterAction" @details="detail=$event"/>
+   <PosterDetails v-if="detail" :poster="detail" @close="detail=null" @action="posterAction"/>
    <section class="panel home-agenda" aria-label="我的健康安排">
     <div class="home-agenda-heading"><div><span class="home-eyebrow">MY HEALTH AGENDA</span><h2>我的健康安排</h2></div><span class="home-task-count">{{taskCount?`${taskCount} 项待处理`:'安排已更新'}}</span></div>
     <div class="home-agenda-list">

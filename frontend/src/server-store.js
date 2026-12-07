@@ -13,7 +13,7 @@ export const roleDisplay=reactive({student:'',doctor:'',admin:''})
 export const menus={
  student:[['overview','健康首页','grid'],['doctors','找医生','hospital'],['appointments','体检预约','calendar'],['consultations','健康问诊','chat'],['records','健康档案','folder'],['surveys','健康问卷','clipboard'],['assessments','评级与风险提示','chart'],['profile','个人资料','user']],
  doctor:[['overview','医生工作台','grid'],['attendance','签到与签退','clock'],['consultations','问诊处理','chat'],['review','问卷审核','clipboard'],['results','体检结果录入','pulse'],['records','授权健康档案','folder']],
- admin:[['overview','管理概览','grid'],['users','人员与账号','users'],['doctors','医生管理','hospital'],['hospitals','校医院科室','hospital'],['types','体检类型','pulse'],['schedules','体检排班','calendar'],['appointments','预约管理','calendar'],['consultations','问诊管理','chat'],['records','健康档案','folder'],['surveys','问卷管理','clipboard'],['rules','评估规则','settings'],['assessments','评级与风险记录','chart'],['banners','首页轮播图','image'],['audit','操作日志','log']]
+ admin:[['overview','管理概览','grid'],['users','人员与账号','users'],['doctors','医生管理','hospital'],['hospitals','校医院科室','hospital'],['types','体检类型','pulse'],['schedules','体检排班','calendar'],['appointments','预约管理','calendar'],['consultations','问诊管理','chat'],['records','健康档案','folder'],['surveys','问卷管理','clipboard'],['rules','评估规则','settings'],['assessments','评级与风险记录','chart'],['banners','活动与海报','image'],['audit','操作日志','log']]
 }
 export const toast=ref('');let timer,epoch=0,refreshing
 export function notify(text){toast.value=text;clearTimeout(timer);timer=setTimeout(()=>toast.value='',4200)}

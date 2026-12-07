@@ -57,7 +57,7 @@ function shiftRange(delta) {
   const next=addDays(rangeStart.value,delta)
   rangeStart.value=next<props.today?props.today:next
 }
-function reset() { if(requestedDoctor.value)navigate('appointments');hospital.value='';examType.value='';availableOnly.value=false;selectedId.value='';rangeStart.value=props.today;nearest() }
+function reset() { if(requestedDoctor.value||routeQuery.value.hospital||routeQuery.value.type||routeQuery.value.schedule)navigate('appointments');hospital.value='';examType.value='';availableOnly.value=false;selectedId.value='';rangeStart.value=props.today;nearest() }
 function choose(slot) { if(availability(slot)==='available')selectedId.value=slot.id }
 function book() { if(canBook.value)emit('book',selected.value) }
 function statusText(slot) { return {available:`余 ${remaining(slot)} 个名额`,booked:'已预约',full:'已满额',ended:'已结束',closed:'已关闭'}[availability(slot)] }
@@ -68,7 +68,7 @@ watch([filtered,()=>props.appointments,()=>state.serverTime],()=>{
   if(selectedId.value&&(!selected.value||availability(selected.value)!=='available'))selectedId.value=''
 },{deep:true,immediate:true})
 watch(()=>props.today,()=>{rangeStart.value=props.today;selectedDate.value='';selectedId.value='';nearest()})
-watch(()=>[routeQuery.value.doctor,routeQuery.value.hospital,routeQuery.value.schedule],async([doctor,department,schedule])=>{if(doctor||department)hospital.value=department||'';selectedId.value='';selectedDate.value='';rangeStart.value=props.today;await nextTick();if(doctor!==routeQuery.value.doctor||schedule!==routeQuery.value.schedule)return;nearest();const target=filtered.value.find(s=>s.id===schedule);if(target){selectDate(target.date);choose(target)}},{immediate:true})
+watch(()=>[routeQuery.value.doctor,routeQuery.value.hospital,routeQuery.value.schedule,routeQuery.value.type],async([doctor,department,schedule,type])=>{if(doctor||department||type||schedule){hospital.value=department||'';examType.value=type||''}selectedId.value='';selectedDate.value='';rangeStart.value=props.today;await nextTick();if(doctor!==routeQuery.value.doctor||schedule!==routeQuery.value.schedule)return;nearest();const target=filtered.value.find(s=>s.id===schedule);if(target){selectDate(target.date);choose(target)}},{immediate:true})
 </script>
 
 <template>

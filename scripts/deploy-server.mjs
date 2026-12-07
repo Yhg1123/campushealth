@@ -37,7 +37,7 @@ export async function deployServer(){
  const release=new Date().toISOString().replaceAll(':','-').replace('.','-')+'_'+revision
  const staging=join(root,'.runtime','deploy',release),payload=join(staging,'payload')
  await mkdir(join(payload,'deploy'),{recursive:true});await cp(jar,join(payload,'server.jar'));await cp(join(root,'frontend','dist'),join(payload,'www'),{recursive:true})
- for(const file of ['provision.sh','configure-env.py','campus-health.service','nginx.conf','nginx-api.conf','backup.sh','restore.sh','prune-releases.py','campus-health-backup.service','campus-health-backup.timer','activate.sh'])await writeFile(join(payload,'deploy',file),(await readFile(join(root,'deploy',file),'utf8')).replaceAll('\r\n','\n'))
+ for(const file of ['provision.sh','configure-env.py','campus-health.service','nginx.conf','nginx-api.conf','backup.sh','restore.sh','media-archive.py','prune-releases.py','campus-health-backup.service','campus-health-backup.timer','activate.sh'])await writeFile(join(payload,'deploy',file),(await readFile(join(root,'deploy',file),'utf8')).replaceAll('\r\n','\n'))
  await writeFile(join(payload,'release.json'),JSON.stringify({release,revision,projectId,createdAt:new Date().toISOString()}))
  const checks=[]
  async function hashes(directory){for(const item of await readdir(directory,{withFileTypes:true})){const file=join(directory,item.name);if(item.isDirectory())await hashes(file);else{const path=relative(payload,file).replaceAll('\\','/');if(/[\r\n]/.test(path))throw Error('发布文件名无效。');checks.push(createHash('sha256').update(await readFile(file)).digest('hex')+'  '+path)}}}

@@ -1,3 +1,4 @@
+import {testPosters} from './test-posters.mjs'
 import {testAssistant} from './test-assistant.mjs'
 import {testAttendance} from './test-attendance.mjs'
 import {assertDepartmentCatalog} from './test-department-catalog.mjs'
@@ -17,7 +18,7 @@ let child,config,port,fixture,created=false
 const delay=ms=>new Promise(done=>setTimeout(done,ms))
 const mark=name=>{checks.push(name);console.log('PASS '+name)}
 async function available(p){return new Promise(done=>{const s=net.createServer();s.on('error',()=>done(false));s.listen(p,'127.0.0.1',()=>s.close(()=>done(true)))})}
-async function start(){const fd=openSync(join(outDir,'integration-server.log'),'a');try{child=spawn('java',['-Dfile.encoding=UTF-8','-Duser.timezone=Asia/Shanghai','-jar',jar],{cwd:root,windowsHide:true,stdio:['ignore',fd,fd],env:{...process.env,CAMPUS_API_PORT:String(port),CAMPUS_DB_URL:`jdbc:mysql://127.0.0.1:${config.port}/${testName}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true`,CAMPUS_DB_USER:config.user,CAMPUS_DB_PASSWORD:config.password,CAMPUS_INITIAL_PASSWORD:'Campus@2026',CAMPUS_PROJECT_ID:'integration-test',CAMPUS_HEALTH_INSTANCE:testName,DEEPSEEK_API_KEY:'isolated-ai-fixture',DEEPSEEK_BASE_URL:fixture.url,DEEPSEEK_MODEL:'fixture-chat',CAMPUS_AI_TEST_MODE:'true'}})}finally{closeSync(fd)}for(let i=0;i<120;i++){if(child.exitCode!==null)throw Error('测试后端启动失败，查看 backend/target/integration-server.log');try{const r=await fetch(`http://127.0.0.1:${port}/api/health`,{signal:AbortSignal.timeout(800)});if(r.ok){const health=await r.json();if(health.instanceId===testName&&health.pid===child.pid)return}}catch{}await delay(300)}throw Error('测试后端启动超时')}
+async function start(){const fd=openSync(join(outDir,'integration-server.log'),'a');try{child=spawn('java',['-Dfile.encoding=UTF-8','-Duser.timezone=Asia/Shanghai','-jar',jar],{cwd:root,windowsHide:true,stdio:['ignore',fd,fd],env:{...process.env,CAMPUS_API_PORT:String(port),CAMPUS_MEDIA_ROOT:join(outDir,testName,'media'),CAMPUS_DB_URL:`jdbc:mysql://127.0.0.1:${config.port}/${testName}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true`,CAMPUS_DB_USER:config.user,CAMPUS_DB_PASSWORD:config.password,CAMPUS_INITIAL_PASSWORD:'Campus@2026',CAMPUS_PROJECT_ID:'integration-test',CAMPUS_HEALTH_INSTANCE:testName,DEEPSEEK_API_KEY:'isolated-ai-fixture',DEEPSEEK_BASE_URL:fixture.url,DEEPSEEK_MODEL:'fixture-chat',CAMPUS_AI_TEST_MODE:'true'}})}finally{closeSync(fd)}for(let i=0;i<120;i++){if(child.exitCode!==null)throw Error('测试后端启动失败，查看 backend/target/integration-server.log');try{const r=await fetch(`http://127.0.0.1:${port}/api/health`,{signal:AbortSignal.timeout(800)});if(r.ok){const health=await r.json();if(health.instanceId===testName&&health.pid===child.pid)return}}catch{}await delay(300)}throw Error('测试后端启动超时')}
 async function stop(){if(child&&child.exitCode===null){child.kill();for(let i=0;i<50&&child.exitCode===null;i++)await delay(100)}}
 class Client{
  constructor(){this.cookie='';this.csrf=''}
@@ -200,6 +201,7 @@ try{
  try{const history=await admin.get();assert.ok(history.authorizedStudentIds.includes('S006'));assert.ok(history.records.some(r=>r.studentId==='S006'));assert.equal((await admin.get('/admin/students/S006/profile')).id,'S006')}finally{await databaseQuery(`UPDATE ${testName}.sys_users SET role='student' WHERE id='S006'`)}
  mark('身份维护后历史学生档案仍可由管理员追溯，当前学生统计不混入医生')
 
+ await testPosters({admin,student:s1,other:s2,port,mark})
  await testAssistant({student:s1,other:s2,doctor:d1,fixture,databaseQuery,schema:testName,mark,restart:async()=>{await stop();await start()}})
  await writeFile(join(outDir,'integration-report.json'),JSON.stringify({executedAt:new Date().toISOString(),database:'MySQL 8',isolatedSchema:true,checks,errors:[]},null,2));console.log(`Completed ${checks.length} backend integration checks.`)
 }catch(error){console.error(error);process.exitCode=1}

@@ -20,6 +20,8 @@ if test "$tables" -eq 0; then
 else
   test "${2:-}" != bootstrap || { echo 'Refusing to replace an existing business database.'; exit 1; }
 fi
+install -d -m 755 /usr/local/lib/campus-health
+install -m 755 "$directory/deploy/media-archive.py" /usr/local/lib/campus-health/media-archive.py
 install -m 755 "$directory/deploy/backup.sh" /usr/local/sbin/campus-health-backup
 install -m 755 "$directory/deploy/restore.sh" /usr/local/sbin/campus-health-restore
 /usr/local/sbin/campus-health-backup

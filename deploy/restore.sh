@@ -6,6 +6,8 @@ name=${1:?server backup filename required}
 file="/var/backups/campus-health/$name"
 test -f "$file" && ! test -L "$file" && test "$(realpath "$file")" = "$file"
 gzip -t "$file"
+media="${file%.sql.gz}.media.tar.gz"
+python3 /usr/local/lib/campus-health/media-archive.py check "$media"
 if test "${2:-}" = --check; then echo 'Server backup is valid; no database was changed.'; exit 0; fi
 exec 9>/etc/campus-health/deploy.lock
 flock -n 9 || { echo 'Deployment or restore is already running.'; exit 1; }
@@ -13,6 +15,7 @@ test -f /etc/campus-health/service.env
 systemctl stop campus-health
 trap 'systemctl start campus-health' EXIT
 before=$(/usr/local/sbin/campus-health-backup)
+python3 /usr/local/lib/campus-health/media-archive.py restore "$media"
 if ! gzip -dc "$file" | mysql campus_health 2>/var/log/campus-health-restore.log; then
   gzip -dc "$before" | mysql campus_health
   echo 'Restore failed; the database from immediately before this operation has been restored.'
