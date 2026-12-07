@@ -1,0 +1,25 @@
+<script setup>
+import {computed} from 'vue'
+import UiIcon from './UiIcon.vue'
+import {state,currentUser,hospitalName,navigate,openForm,confirmAction,checkInDoctor,updateDoctorAttendance,checkOutDoctor,refreshWorkspace,notify} from '../store'
+defineProps({compact:Boolean})
+const shift=computed(()=>state.doctorAttendance?.current)
+const history=computed(()=>state.doctorAttendance?.history||[])
+const today=computed(()=>state.serverDate||'')
+const todays=computed(()=>history.value.filter(s=>s.checkedInAt.startsWith(today.value)))
+function edit(){
+ const s=shift.value,own=state.schedules.find(s=>s.doctorId===currentUser.value.id&&s.date===today.value&&s.end>(state.serverTime||'')&&s.status==='开放')
+ const hour=Number((state.serverTime||'08:00').slice(0,2));const endTime=s?.expectedEndAt.slice(11,16)||(own?.end>(state.serverTime||'')?own.end:hour<17?'17:30':'23:59')
+ openForm({title:s?'更新接诊安排':'医生签到',description:'发布本次线下接诊时间和地点，学生可在“找医生”查看。到达结束时间后将停止显示在岗，可按实际情况提前签退。',fields:[{key:'location',label:'接诊地点',required:true,wide:true,maxlength:240,placeholder:'请填写楼栋、楼层与诊室，便于学生寻找'},{key:'endTime',label:'预计接诊结束时间',type:'time',required:true,wide:true},{key:'note',label:'接诊说明',type:'textarea',wide:true,maxlength:300,rows:3,placeholder:'例如先在前台报到、按已确认的预约到场；请勿填写学生个人信息'}],values:{location:s?.location||own?.checkinLocation||'',endTime,note:s?.note||''},submitText:s?'保存接诊安排':'确认签到',onSubmit:v=>s?updateDoctorAttendance(s,v):checkInDoctor(v)})
+}
+function signOut(){const s=shift.value;if(s)confirmAction('确认签退',`本次接诊地点：${s.location}。签退后学生端将不再显示你在岗，已确认预约仍会保留。`,()=>checkOutDoctor(s),'确认签退')}
+async function refresh(){try{await refreshWorkspace();notify('接诊状态已刷新。')}catch(e){notify(e.message)}}
+</script>
+<template>
+ <section class="panel attendance-panel" :class="{compact}" aria-label="医生签到与接诊安排">
+  <header class="attendance-header"><div><span class="attendance-eyebrow">MY CLINIC HOURS</span><h2>{{compact?'今日接诊':'我的签到与签退'}}</h2><p>{{hospitalName(currentUser.hospitalId)}} · {{currentUser.name}}</p></div><span class="duty-badge" :class="{on:shift}"><i></i>{{shift?'在岗接诊':'未在接诊时段'}}</span></header>
+  <div class="attendance-main"><div class="attendance-clock"><span class="soft-icon"><UiIcon name="clock" :size="25"/></span><div><strong>{{shift?shift.checkedInAt.slice(11,16)+' — '+shift.expectedEndAt.slice(11,16):'到岗后，发布接诊时间'}}</strong><p>{{shift?shift.location:'学生可据此了解什么时候、去哪里找你。'}}</p></div></div><p v-if="shift?.note" class="attendance-note">{{shift.note}}</p><div class="attendance-actions"><template v-if="shift"><button class="btn btn-soft" @click="edit"><UiIcon name="edit" :size="15"/>更新安排</button><button class="btn" @click="signOut"><UiIcon name="logout" :size="15"/>签退</button></template><button v-else class="btn btn-primary" @click="edit"><UiIcon name="check" :size="16"/>签到并开始接诊</button><button v-if="compact" class="link-button" @click="navigate('attendance')">查看签到记录<UiIcon name="chevron" :size="14"/></button><button v-else class="link-button" @click="refresh">刷新状态</button></div></div>
+  <footer class="attendance-foot"><UiIcon name="info" :size="14"/><span>签到发布线下接诊安排；顶部“在线接诊”用于问诊消息，两项状态独立维护。</span></footer>
+ </section>
+ <template v-if="!compact"><div class="attendance-summary"><article class="panel"><span>今日签到</span><strong>{{todays.length}}<small>次</small></strong></article><article class="panel"><span>最近签到</span><strong>{{history[0]?.checkedInAt.slice(11,16)||'—'}}</strong><small>{{history[0]?.checkedInAt.slice(0,10)||'暂无记录'}}</small></article><article class="panel"><span>当前接诊</span><strong>{{shift?'进行中':'已结束 / 未开始'}}</strong><small>{{shift?'预计 '+shift.expectedEndAt.slice(11,16)+' 结束':'到岗后可再次签到'}}</small></article></div><section class="panel attendance-history"><div class="panel-head"><div><h2>最近签到记录</h2><p>保留最近 30 次记录，时间由服务器记录</p></div><span class="table-count">{{history.length}} 条</span></div><div v-if="history.length" class="attendance-history-list"><article v-for="s in history" :key="s.id" :data-attendance-id="s.id"><span class="attendance-history-date">{{s.checkedInAt.slice(5,10)}}<small>{{s.checkedInAt.slice(0,4)}}</small></span><div><h3>{{s.location}}</h3><p>签到 {{s.checkedInAt.slice(11,16)}}<span>结束 {{s.checkedOutAt?s.checkedOutAt.slice(11,16):s.onDuty?'预计 '+s.expectedEndAt.slice(11,16):s.expectedEndAt.slice(11,16)}}</span></p><small v-if="s.note">{{s.note}}</small></div><span class="duty-badge" :class="{on:s.onDuty}">{{s.status}}</span></article></div><div v-else class="empty-state"><UiIcon name="clock" :size="32"/><h3>还没有签到记录</h3><p>首次签到后会在这里保留本次接诊安排。</p></div></section></template>
+</template>

@@ -5,14 +5,14 @@ const dayText=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth(
 export const DEMO_DAY=dayText()
 export const dateAfter=n=>{const d=new Date(DEMO_DAY+'T12:00:00');d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 export const demoDateLabel=new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'}).format(new Date())
-const empty=()=>({profile:{id:'',name:'',studentNo:'',className:'',phone:'',gender:'未填写',birth:'',allergy:'',emergency:'',medicalHistory:'',currentConcern:''},users:[],hospitals:[],examTypes:[],schedules:[],appointments:[],consultations:[],healthFollowups:[],records:[],surveys:[],submissions:[],assessments:[],rules:[],banners:[],logs:[],authorizedStudentIds:[],referrals:[],doctorPresence:null})
+const empty=()=>({profile:{id:'',name:'',studentNo:'',className:'',phone:'',gender:'未填写',birth:'',allergy:'',emergency:'',medicalHistory:'',currentConcern:''},users:[],hospitals:[],examTypes:[],schedules:[],appointments:[],consultations:[],healthFollowups:[],records:[],surveys:[],submissions:[],assessments:[],rules:[],banners:[],logs:[],authorizedStudentIds:[],referrals:[],doctorPresence:null,doctorAttendance:null,doctorAvailability:[]})
 export const state=reactive(empty()),currentUser=ref(null),role=ref(''),authReady=ref(false),currentPage=ref('login'),routeQuery=ref({}),dataRevision=ref(0),aiStatus=reactive({configured:false,model:'',provider:'DeepSeek'})
 export const storageStatus=reactive({error:'',lastSaved:'',blocked:false}),pendingRequests=ref(0)
 export const roleNames={student:'高校学生',doctor:'医生',admin:'管理员'}
 export const roleDisplay=reactive({student:'',doctor:'',admin:''})
 export const menus={
- student:[['overview','健康首页','grid'],['appointments','体检预约','calendar'],['consultations','健康问诊','chat'],['records','健康档案','folder'],['surveys','健康问卷','clipboard'],['assessments','评级与风险提示','chart'],['profile','个人资料','user']],
- doctor:[['overview','医生工作台','grid'],['consultations','问诊处理','chat'],['review','问卷审核','clipboard'],['results','体检结果录入','pulse'],['records','授权健康档案','folder']],
+ student:[['overview','健康首页','grid'],['doctors','找医生','hospital'],['appointments','体检预约','calendar'],['consultations','健康问诊','chat'],['records','健康档案','folder'],['surveys','健康问卷','clipboard'],['assessments','评级与风险提示','chart'],['profile','个人资料','user']],
+ doctor:[['overview','医生工作台','grid'],['attendance','签到与签退','clock'],['consultations','问诊处理','chat'],['review','问卷审核','clipboard'],['results','体检结果录入','pulse'],['records','授权健康档案','folder']],
  admin:[['overview','管理概览','grid'],['users','人员与账号','users'],['doctors','医生管理','hospital'],['hospitals','校医院科室','hospital'],['types','体检类型','pulse'],['schedules','体检排班','calendar'],['appointments','预约管理','calendar'],['consultations','问诊管理','chat'],['records','健康档案','folder'],['surveys','问卷管理','clipboard'],['rules','评估规则','settings'],['assessments','评级与风险记录','chart'],['banners','首页轮播图','image'],['audit','操作日志','log']]
 }
 export const toast=ref('');let timer,epoch=0,refreshing
@@ -60,6 +60,9 @@ export async function createReferral(values){await mutation('/referrals',values)
 export function referralForm(sourceType,sourceId){openForm({title:'院外转诊建议',description:'基于本次已归档的检查或问诊填写，保存到学生档案，供学生查看。',fields:[{key:'hospitalId',label:'建议就诊机构',type:'select',required:true,wide:true,options:state.hospitals.filter(h=>h.enabled&&h.kind==='external').map(h=>({value:h.id,label:h.name}))},{key:'reason',label:'转诊依据与原因',type:'textarea',required:true,wide:true,maxlength:1500},{key:'instructions',label:'后续就诊安排与准备',type:'textarea',required:true,wide:true,maxlength:1500}],submitText:'保存转诊建议',onSubmit:v=>createReferral({...v,sourceType,sourceId})})}
 export async function saveProfileApi(values){await mutation('/profile',values,'PUT');notify('个人资料已保存。')}
 export async function saveHealthFollowup(trend,note){await mutation('/health-followups',{trend,note});notify('健康变化记录已保存。')}
+export async function checkInDoctor(values){await mutation('/doctor-attendance/check-in',values);notify('签到成功，接诊时间和地点已对学生展示。')}
+export async function updateDoctorAttendance(shift,values){await mutation('/doctor-attendance/'+shift.id,{...values,version:shift.version},'PUT');notify('接诊安排已更新。')}
+export async function checkOutDoctor(shift){await mutation('/doctor-attendance/'+shift.id+'/check-out',{version:shift.version});notify('已签退，学生端已更新接诊状态。')}
 export async function saveEntity(kind,row,values){const result=await mutation(`/admin/${kind}${row?'/'+row.id:''}`,{...values,...(row?{version:values.version??row.version}:{})},row?'PUT':'POST');notify('资料已保存。');return result}
 export async function toggleEntity(kind,row){await mutation(`/admin/${kind}/${row.id}/status`,{enabled:!row.enabled,version:row.version});notify('状态已更新。')}
 export async function saveSurveyApi(values){const result=await mutation('/surveys',values);notify('问卷草稿已保存。');return result}

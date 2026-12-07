@@ -15,13 +15,13 @@ const definitions = {
     ['settings', '平台设置', 'settings', ['banners', 'audit']]
   ],
   doctor: [
-    ['workspace', '工作空间', 'grid', ['overview']],
+    ['workspace', '工作空间', 'grid', ['overview', 'attendance']],
     ['care', '诊疗服务', 'pulse', ['consultations', 'results']],
     ['records', '问卷与档案', 'clipboard', ['review', 'records']]
   ],
   student: [
     ['workspace', '工作空间', 'grid', ['overview']],
-    ['care', '健康服务', 'heart', ['appointments', 'consultations']],
+    ['care', '健康服务', 'heart', ['doctors', 'appointments', 'consultations']],
     ['records', '健康记录', 'folder', ['records', 'surveys', 'assessments']],
     ['profile', '我的信息', 'user', ['profile']]
   ]

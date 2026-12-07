@@ -8,8 +8,8 @@ import static cn.campushealth.Database.*;
 
 @Service
 public class WorkspaceService {
-    final Database db;final DoctorPresence presence;
-    public WorkspaceService(Database db,DoctorPresence presence){this.db=db;this.presence=presence;}
+    final Database db;final DoctorPresence presence;final DoctorAttendance attendance;
+    public WorkspaceService(Database db,DoctorPresence presence,DoctorAttendance attendance){this.db=db;this.presence=presence;this.attendance=attendance;}
     public List<Map<String,Object>> rows(String sql,Object...args){var rows=db.list(sql,args);for(var row:rows){for(var key:new ArrayList<>(row.keySet())){Object value=row.get(key);if(value instanceof Timestamp)row.put(key,format(value));else if(value instanceof java.sql.Date)row.put(key,value.toString());if(Set.of("enabled","assessmentEnabled","required","mustChangePassword","isSimulated","aiEnabled").contains(key))row.put(key,bool(value));}for(String field:List.of("values","questionSnapshot","surveySnapshot","ruleSnapshot","inputSnapshot","guide","scoring","dimensions","hospitalSnapshot")){if(row.get(field)!=null)row.put(field,db.decode(row.get(field)));}}return rows;}
     public static String roleLabel(String role){return switch(role){case "student"->"学生";case "doctor"->"医生";default->"管理员";};}
     public List<Map<String,Object>> users(String where,Object...args){var result=rows("SELECT id,name,username AS number,role,department,phone,hospital_id AS hospitalId,enabled,version,must_change_password AS mustChangePassword,registration_status AS registrationStatus,registration_note AS registrationNote,registration_requested_at AS registrationRequestedAt FROM sys_users "+where,args);for(var user:result)user.put("role",roleLabel(str(user,"role")));return result;}
@@ -53,6 +53,8 @@ public class WorkspaceService {
         var visibleUsers=admin?users("ORDER BY role,id"):student?users("WHERE id=? OR (role='doctor' AND enabled=TRUE)",actor.id()):users("WHERE id=? OR (role='doctor' AND enabled=TRUE) OR id IN (SELECT student_id FROM consultations WHERE doctor_id=? OR (status='待接诊' AND doctor_id IS NULL)) OR id IN (SELECT student_id FROM questionnaire_submissions WHERE reviewer_id=?) OR id IN (SELECT a.student_id FROM appointments a JOIN exam_schedules s ON s.id=a.schedule_id WHERE s.hospital_id=? AND (s.doctor_id=? OR s.doctor_id IS NULL))",actor.id(),actor.id(),actor.id(),actor.hospitalId(),actor.id());
         result.put("users",visibleUsers);
         result.put("doctorPresence",actor.role().equals("doctor")?presence.view(actor.id()):null);
+        result.put("doctorAttendance",attendance.mine(actor));
+        result.put("doctorAvailability",attendance.directory());
         result.put("hospitals",rows("SELECT id,name,address,phone,hours,enabled,version,service_kind AS kind,description FROM hospitals ORDER BY id"));
         result.put("examTypes",rows("SELECT id,name,description,duration,preparation,service_flow AS serviceFlow,enabled,version FROM exam_types ORDER BY id"));
         result.put("schedules",rows("SELECT id,hospital_id AS hospitalId,type_id AS typeId,exam_date AS date,start_time AS start,end_time AS end,capacity,reserved,status,doctor_id AS doctorId,checkin_location AS checkinLocation,notes,version FROM exam_schedules ORDER BY exam_date,start_time,id"));

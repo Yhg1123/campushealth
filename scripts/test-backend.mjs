@@ -1,4 +1,5 @@
 import {testAssistant} from './test-assistant.mjs'
+import {testAttendance} from './test-attendance.mjs'
 import {assertDepartmentCatalog} from './test-department-catalog.mjs'
 import {startAiTestProvider} from './ai-test-provider.mjs'
 import assert from 'node:assert/strict'
@@ -43,6 +44,7 @@ try{
  assert.equal(Number(await databaseQuery(`SELECT COUNT(*) FROM ${testName}.service_catalog_references`)),3)
  assert.equal(initial.users.filter(u=>u.name.endsWith('接诊组')).length,3)
  mark('科室服务目录每科五类服务与充足未来排班、同科室医生关联、时长容量和来源记录')
+ await testAttendance({admin,student:s1,doctor:d1,other:d2,databaseQuery,schema:testName,mark})
  const profileBefore=await s1.get();assert.equal(profileBefore.profile.medicalHistory,'');assert.equal(profileBefore.profile.currentConcern,'');assert.deepEqual(profileBefore.healthFollowups,[])
  const healthContext={name:profileBefore.profile.name,phone:profileBefore.profile.phone,gender:'未填写',birth:'',allergy:'无',emergency:'',medicalHistory:'隔离测试：既往情况，仅供接口验证。',currentConcern:'隔离测试：近几天持续观察的情况。'}
  await s1.put('/profile',healthContext);let ownProfile=await s1.get();assert.equal(ownProfile.profile.medicalHistory,healthContext.medicalHistory);assert.equal(ownProfile.profile.currentConcern,healthContext.currentConcern);assert.equal((await admin.get('/admin/students/S001/profile')).medicalHistory,undefined)
@@ -192,6 +194,8 @@ try{
  assert.deepEqual((await admin.get()).schedules.filter(s=>s.id.startsWith('CAT11_')).map(s=>s.id).sort(),catalogIds)
  assert.equal(Number(await databaseQuery(`SELECT COUNT(*) FROM ${testName}.data_packages WHERE package_key='department-services-v1'`)),1)
  mark('服务目录重启后不重复安装，不重置已有账号、排班及历史业务')
+ assert.equal((await d1.get()).doctorAttendance.history.length,3)
+ mark('医生签到历史重启后保留，学生仅能查看公开接诊安排')
  await databaseQuery(`UPDATE ${testName}.sys_users SET role='doctor' WHERE id='S006'`)
  try{const history=await admin.get();assert.ok(history.authorizedStudentIds.includes('S006'));assert.ok(history.records.some(r=>r.studentId==='S006'));assert.equal((await admin.get('/admin/students/S006/profile')).id,'S006')}finally{await databaseQuery(`UPDATE ${testName}.sys_users SET role='student' WHERE id='S006'`)}
  mark('身份维护后历史学生档案仍可由管理员追溯，当前学生统计不混入医生')

@@ -9,14 +9,15 @@ import RiskAssessment from '../components/RiskAssessment.vue'
 import SurveySubmissionDetail from '../components/SurveySubmissionDetail.vue'
 import HealthRecords from '../components/HealthRecords.vue'
 import StudentOverview from '../components/StudentOverview.vue'
+import DoctorDirectory from '../components/DoctorDirectory.vue'
 import { useCarousel } from '../use-carousel'
 import { aiStatus,userName,currentUser,submitSurveyApi,withdrawConsultation,saveProfileApi,saveHealthFollowup,state,currentPage,routeQuery,navigate,DEMO_DAY,demoDateLabel,notify,openForm,confirmAction,hospitalName,typeName,scheduleFor,bookSchedule,cancelAppointment,createConsultation,sendMessage,log,uniqueId,nowText } from '../store'
 const tab=ref('available'),conversationId=ref('QZ20261128001'),reply=ref(''),chatError=ref(''),chosenSurvey=ref(null),answers=ref({}),surveyError=ref(''),surveyTab=ref('available'),profile=ref({...state.profile}),followupTrend=ref('差不多'),followupNote=ref('')
 const banners=computed(()=>state.banners.filter(x=>x.enabled).sort((a,b)=>a.sort-b.sort))
 const {index:bannerIndex}=useCarousel(()=>banners.value.length,{enabled:()=>currentPage.value==='overview'})
 const currentBanner=computed(()=>banners.value[bannerIndex.value]||{title:'把健康，放进你的校园日常',subtitle:'便捷预约、及时沟通，记录每一次健康变化。',theme:'teal'})
-const subtitles={overview:'把健康放进日常，安心享受每一天的校园生活。',appointments:'选择合适的体检时间，查看预约进度与安排。',consultations:'向医生描述你的问题，在这里查看沟通进展。',records:'汇集你的体检、问诊和健康评估记录。',surveys:'填写健康问卷，让健康服务更了解你的需要。',assessments:'了解评估依据，关注需要改善的生活习惯。',profile:'完善健康背景，记录变化，并继续健康问诊。'}
-const titles=computed(()=>({overview:'你好，'+state.profile.name,appointments:'体检预约',consultations:'健康问诊',records:'我的健康档案',surveys:'健康问卷',assessments:'评级与风险提示',profile:'个人资料'}))
+const subtitles={overview:'把健康放进日常，安心享受每一天的校园生活。',doctors:'查看医生在岗时间、接诊地点与已公布排班。',appointments:'选择合适的体检时间，查看预约进度与安排。',consultations:'向医生描述你的问题，在这里查看沟通进展。',records:'汇集你的体检、问诊和健康评估记录。',surveys:'填写健康问卷，让健康服务更了解你的需要。',assessments:'了解评估依据，关注需要改善的生活习惯。',profile:'完善健康背景，记录变化，并继续健康问诊。'}
+const titles=computed(()=>({overview:'你好，'+state.profile.name,doctors:'找医生',appointments:'体检预约',consultations:'健康问诊',records:'我的健康档案',surveys:'健康问卷',assessments:'评级与风险提示',profile:'个人资料'}))
 const myAppointments=computed(()=>state.appointments.filter(x=>x.studentId===currentUser.value.id))
 const myConsultations=computed(()=>state.consultations.filter(x=>x.studentId===currentUser.value.id))
 const realConsultations=computed(()=>myConsultations.value.filter(x=>!x.isSimulated))
@@ -37,6 +38,7 @@ const conversation=computed(()=>myConsultations.value.find(x=>x.id===conversatio
 const bookingToday=computed(()=>state.serverDate||DEMO_DAY)
 const availableSchedules=computed(()=>state.schedules.filter(s=>s.status==='开放'&&(!s.doctorId||state.users.some(u=>u.id===s.doctorId&&u.enabled&&u.hospitalId===s.hospitalId))&&state.hospitals.find(h=>h.id===s.hospitalId)?.enabled&&state.hospitals.find(h=>h.id===s.hospitalId)?.kind!=='external'&&state.examTypes.find(t=>t.id===s.typeId)?.enabled&&s.date>=bookingToday.value).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)))
 watch(()=>routeQuery.value.appointment,id=>{if(id)tab.value='mine'},{immediate:true})
+watch(()=>routeQuery.value.doctor,id=>{if(id)tab.value='available'},{immediate:true})
 const mySubmissions=computed(()=>state.submissions.filter(x=>x.studentId===currentUser.value.id))
 const activeSurveys=computed(()=>state.surveys.filter(x=>x.status==='已发布'&&x.start<=DEMO_DAY&&x.end>=DEMO_DAY))
 const submissionDetail=computed(()=>mySubmissions.value.find(s=>s.id===routeQuery.value.submission))
@@ -64,10 +66,11 @@ watch([currentPage,routeQuery],()=>{chosenSurvey.value=null;if(currentPage.value
 watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.id===id))conversationId.value=id},{immediate:true})
 </script>
 <template>
- <div class="page-heading"><div><h1>{{titles[currentPage]}}</h1><p>{{subtitles[currentPage]}}</p></div><div class="heading-actions"><span v-if="currentPage==='overview'" class="date-pill"><UiIcon name="calendar" :size="16"/>今天 · {{demoDateLabel}}</span><button v-if="currentPage==='consultations'" class="btn btn-primary" @click="newConsultation"><UiIcon name="plus" :size="16"/>发起问诊</button><button v-if="chosenSurvey" class="btn" @click="chosenSurvey=null">返回问卷列表</button></div></div>
+ <div class="page-heading"><div><h1>{{titles[currentPage]}}</h1><p>{{subtitles[currentPage]}}</p></div><div class="heading-actions"><button v-if="['appointments','consultations'].includes(currentPage)" class="btn" @click="navigate('doctors')"><UiIcon name="hospital" :size="16"/>查看在岗医生</button><span v-if="currentPage==='overview'" class="date-pill"><UiIcon name="calendar" :size="16"/>今天 · {{demoDateLabel}}</span><button v-if="currentPage==='consultations'" class="btn btn-primary" @click="newConsultation"><UiIcon name="plus" :size="16"/>发起问诊</button><button v-if="chosenSurvey" class="btn" @click="chosenSurvey=null">返回问卷列表</button></div></div>
  <template v-if="currentPage==='overview'">
  <StudentOverview :banner="currentBanner" :banner-count="banners.length" :banner-index="bannerIndex" @appointments="openOverviewAppointments" @surveys="openOverviewSurveys()" @survey="openOverviewSurveys" @consult="openOverviewConsult" @followup="navigate('profile',{focus:'followup'})"/>
  </template>
+ <DoctorDirectory v-else-if="currentPage==='doctors'"/>
  <template v-else-if="currentPage==='appointments'">
   <section class="panel appointment-panel">
    <div class="tabs"><button :class="{active:tab==='available'}" @click="tab='available'">预约体检<span class="count-pill">{{availableSchedules.length}}</span></button><button :class="{active:tab==='mine'}" @click="tab='mine'">我的预约<span class="count-pill">{{myAppointments.length}}</span></button></div>

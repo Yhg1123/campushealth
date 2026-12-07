@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'
 import ConsultationAssistantPanel from './ConsultationAssistantPanel.vue'
+import DoctorVisitStatus from './DoctorVisitStatus.vue'
 import { aiStatus,currentUser, userName } from '../store'
 
 const props = defineProps({
@@ -91,6 +92,7 @@ async function submit() {
         <div class="chat-identity"><span class="avatar" :class="isDoctor?'':'doctor'">{{ initial(identity) }}</span><div class="chat-heading-copy"><div class="chat-heading-name"><h2>{{ identity }}</h2><StatusTag :value="conversation.status" /><span v-if="conversation.isSimulated" class="simulation-pill">案例资料</span></div><p :title="displaySubject(conversation)+' · '+conversation.id">{{ displaySubject(conversation) }}</p></div></div>
         <div class="heading-actions chat-actions"><slot name="actions" /></div>
       </header>
+      <div v-if="!isDoctor&&conversation.doctorId" class="chat-doctor-visit"><DoctorVisitStatus :doctor-id="conversation.doctorId"/></div>
       <ConsultationAssistantPanel :conversation="conversation" :doctor="isDoctor"/>
       <div class="chat-history">
       <div ref="messageArea" class="messages" aria-label="沟通记录" tabindex="0" @scroll="onScroll">

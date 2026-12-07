@@ -9,4 +9,5 @@ import './assessment.css'
 import './campus.css'
 import './assistant.css'
 import './communication.css'
+import './attendance.css'
 createApp(App).mount('#app')
