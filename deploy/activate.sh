@@ -21,6 +21,7 @@ else
   test "${2:-}" != bootstrap || { echo 'Refusing to replace an existing business database.'; exit 1; }
 fi
 install -m 755 "$directory/deploy/backup.sh" /usr/local/sbin/campus-health-backup
+install -m 755 "$directory/deploy/restore.sh" /usr/local/sbin/campus-health-restore
 /usr/local/sbin/campus-health-backup
 previous=$(readlink -f /opt/campus-health/current || true)
 install -m 644 "$directory/deploy/campus-health.service" /etc/systemd/system/campus-health.service
@@ -62,4 +63,4 @@ done
 test "$proxy_ready" = true || { echo 'Nginx proxy health check failed; inspect the server configuration.'; exit 1; }
 curl -fsS http://127.0.0.1/api/health
 printf '\nRelease activated: %s\n' "$release"
-rm -- "/opt/campus-health/incoming/$release.tar.gz"
+python3 "$directory/deploy/prune-releases.py"

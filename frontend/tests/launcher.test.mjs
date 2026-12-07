@@ -12,7 +12,7 @@ import {createHash} from 'node:crypto'
 const source=fileURLToPath(new URL('../../',import.meta.url))
 function run(command,args,cwd){return new Promise((done,reject)=>{let output='';const child=spawn(command,args,{cwd,windowsHide:true,windowsVerbatimArguments:process.platform==='win32'&&command.toLowerCase().endsWith('cmd.exe')});child.stdout.on('data',data=>output+=data);child.stderr.on('data',data=>output+=data);child.on('error',reject);child.on('exit',code=>code===0?done(output):reject(Error(output)))})}
 
-test('中文空格路径BAT、端口避让、并发重复启动与安全停止', {timeout:30000}, async t=>{
+test('中文空格路径的本地开发预览、端口避让、并发重复启动与安全停止', {timeout:30000}, async t=>{
   const root=await mkdtemp(join(tmpdir(),'校园健康 启动测试-'))
   const launcher=join(root,'scripts','launcher.mjs')
   let occupied
@@ -36,9 +36,7 @@ test('中文空格路径BAT、端口避让、并发重复启动与安全停止',
     try{server.listen(port,'127.0.0.1');await once(server,'listening');occupied=server;break}catch{server.close()}
   }
   assert.ok(occupied,'A candidate port must be available for the collision test')
-  const start=()=>process.platform==='win32'
-    ? run(process.env.ComSpec||'cmd.exe',['/d','/s','/c',`""${join(root,'一键启动.bat')}" --no-open"`],tmpdir())
-    : run(process.execPath,[launcher,'start','--no-open'],tmpdir())
+  const start=()=>run(process.execPath,[launcher,'start','--no-open'],tmpdir())
   const output=await start();assert.match(output,/启动成功/)
   const first=JSON.parse(await readFile(join(root,'.runtime/service.json'),'utf8'))
   assert.notEqual(first.port,occupied.address().port)

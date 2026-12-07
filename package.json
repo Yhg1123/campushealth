@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node scripts/launcher.mjs start",
+    "start": "node scripts/server-tools.mjs open",
     "stop": "node scripts/launcher.mjs stop",
     "build": "node scripts/build.mjs",
     "test": "node scripts/test-backend.mjs",
@@ -12,7 +12,10 @@
     "test:ui": "node scripts/test-ui.mjs",
     "test:backup": "node scripts/test-backup.mjs",
     "test:load": "node scripts/test-load.mjs",
-    "backup": "node scripts/launcher.mjs backup",
+    "backup": "node scripts/server-tools.mjs backup",
+    "restore": "node scripts/server-tools.mjs restore",
+    "status": "node scripts/server-tools.mjs status",
+    "deploy": "node scripts/deploy-server.mjs",
     "sync": "node scripts/sync-gitee.mjs"
   }
 }

@@ -1,4 +1,4 @@
 @echo off
 chcp 65001 >nul
-node "%~dp0scripts\launcher.mjs" backup
+node "%~dp0scripts\server-tools.mjs" backup
 pause

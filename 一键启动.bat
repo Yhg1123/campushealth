@@ -3,11 +3,10 @@ chcp 65001 >nul
 setlocal
 where node.exe >nul 2>nul
 if errorlevel 1 (
-  echo Node.js is required. Please install Node.js 22.12 or newer.
-  pause
-  exit /b 1
+  start "" "http://123.56.236.57/"
+  exit /b 0
 )
-node "%~dp0scripts\launcher.mjs" start %*
+node "%~dp0scripts\server-tools.mjs" open %*
 if errorlevel 1 (
   pause
   exit /b 1

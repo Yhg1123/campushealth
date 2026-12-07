@@ -7,6 +7,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo Stopping the old local environment only. The online system stays running.
 node "%~dp0scripts\launcher.mjs" stop
 if errorlevel 1 (
   pause
