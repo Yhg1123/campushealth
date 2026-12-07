@@ -1,0 +1,117 @@
+/* Keep conversation reading and composing within one viewport. */
+.app-shell[data-page="consultations"] .content{padding:20px 24px;max-width:none}
+.app-shell[data-page="consultations"] .page-heading{margin-bottom:14px;min-height:38px}
+.app-shell[data-page="consultations"] .page-heading h1{font-size:22px}
+.app-shell[data-page="consultations"] .page-heading p{display:none}
+.app-shell[data-page="consultations"] .page-heading .btn{min-height:38px;padding:9px 15px;font-size:12px}
+.app-shell[data-page="consultations"] .app-footer,.app-shell[data-role="student"][data-page="consultations"] .content>.notice{display:none}
+.app-shell[data-page="consultations"] .consultation-workspace{height:calc(100dvh - 170px);min-height:420px;grid-template-columns:280px minmax(0,1fr);border-radius:12px}
+.consultation-workspace .conversation-list{display:flex;flex-direction:column;overflow:hidden}
+.consultation-workspace .conversation-list-head{padding:16px 17px 10px;flex:none}
+.conversation-search{display:flex;align-items:center;gap:7px;margin:0 14px 12px;padding:0 10px;border:1px solid #e4eaf3;border-radius:8px;background:#f8fafd;color:#8fa1b9;flex:none}
+.conversation-search:focus-within{border-color:#a6c1f1;background:#fff}
+.conversation-search input{min-width:0;width:100%;height:34px;min-height:0;padding:0;border:0;border-radius:0;background:transparent;color:#4d6685;font-size:11px;outline:none}
+.conversation-search input:focus{box-shadow:none}
+.conversation-search input::placeholder{color:#9baabe}
+.conversation-items{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;flex:1}
+.consultation-workspace .conversation-item,.consultation-workspace .conversation-item.active{padding:13px 15px;border-left-width:3px}
+.consultation-workspace .conversation-person{gap:8px;margin-bottom:6px}
+.consultation-workspace .conversation-person .avatar{width:26px;height:26px;font-size:11px}
+.consultation-workspace .conversation-person strong{font-size:12px}
+.consultation-workspace .conversation-person time{font-size:10px}
+.consultation-workspace .conversation-item h3{font-size:12px;line-height:1.6;margin:0 0 6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.consultation-workspace .conversation-preview{font-size:10px;line-height:1.6}
+.consultation-workspace .conversation-tail .status-tag{font-size:9px;padding:3px 6px;white-space:nowrap}
+.conversation-search-empty{padding:26px 15px;display:grid;justify-items:center;gap:12px;color:#92a2b6;font-size:12px}
+.consultation-workspace .chat-panel{min-height:0;height:100%;overflow:hidden}
+.consultation-workspace .chat-head{padding:13px 20px;gap:8px 12px;border-bottom:1px solid #e8edf5;flex-wrap:nowrap;min-height:74px}
+.consultation-workspace .chat-identity{gap:10px;flex:1;min-width:0}
+.consultation-workspace .chat-identity>.avatar{width:35px;height:35px;font-size:14px}
+.chat-heading-copy{min-width:0}
+.chat-heading-name{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.consultation-workspace .chat-head h2{font-size:15px;line-height:1.5}
+.consultation-workspace .chat-head p{font-size:11px;color:#8395ad;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;word-break:normal;margin-top:4px}
+.consultation-workspace .chat-actions{flex:none;gap:6px;margin:0;flex-wrap:wrap;justify-content:flex-end;max-width:48%}
+.consultation-workspace .chat-actions .btn{padding:7px 10px;min-height:32px;font-size:11px}
+.consultation-workspace .assistant-status{padding:9px 20px;gap:8px}
+.consultation-workspace .assistant-mark{width:27px;height:27px;border-radius:8px}
+.consultation-workspace .assistant-status p{font-size:10px;line-height:1.6;margin-top:2px}
+.consultation-workspace .assistant-status strong{font-size:11px}
+.consultation-workspace .assistant-switch{padding:5px 8px;font-size:10px}
+.consultation-workspace .assistant-care-note{padding:0 20px 7px;line-height:1.6;font-size:10px}
+.consultation-workspace .assistant-error{margin:0 20px 8px;padding:7px 10px;font-size:10px;line-height:1.7}
+.consultation-workspace .assistant-brief-trigger{padding:6px 9px;margin:0 20px 8px;width:calc(100% - 40px)}
+.chat-history{position:relative;display:flex;flex:1;min-height:0;overflow:hidden}
+.consultation-workspace .messages{position:relative;max-height:none;padding:19px 22px;scrollbar-width:thin;overscroll-behavior:contain;overflow-anchor:none;scroll-behavior:auto}
+.consultation-workspace .message-date{margin-bottom:20px;font-size:10px}
+.consultation-workspace .message{max-width:min(94%,820px);margin-bottom:20px;gap:9px}
+.consultation-workspace .message>.avatar{width:28px;height:28px;font-size:11px}
+.consultation-workspace .message-meta{gap:8px;margin-bottom:5px;font-size:10px}
+.consultation-workspace .message-meta strong{font-size:11px}
+.consultation-workspace .bubble{font-size:14px;line-height:1.9;padding:12px 16px}
+.chat-latest{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid #d6e3f8;border-radius:20px;background:#fff;color:#3974ca;font-size:11px;box-shadow:0 3px 12px #244a7c16;white-space:nowrap;cursor:pointer}
+.chat-latest>svg{transform:rotate(90deg)}
+.consultation-workspace .chat-compose{padding:10px 20px 12px}
+.consultation-workspace .compose-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.consultation-workspace .chat-compose textarea{height:44px;min-height:44px;max-height:104px;padding:9px 12px;line-height:1.75;font-size:13px;resize:none}
+.consultation-workspace .compose-footer{margin-top:8px;gap:8px}
+.consultation-workspace .compose-footer>span{font-size:10px}
+.consultation-workspace .compose-footer .btn{min-height:34px;padding:8px 15px;font-size:12px}
+.consultation-workspace .read-only-message{padding:12px 20px;font-size:11px}
+.consultation-workspace button:focus-visible,.consultation-workspace .messages:focus-visible{outline:2px solid #83aaf0;outline-offset:-3px}
+.chat-history>.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(min-width:761px) and (max-height:700px){.app-shell[data-page="consultations"] .consultation-workspace{height:calc(100dvh - 155px);min-height:340px}}
+@media(max-width:1100px) and (min-width:761px){.app-shell[data-page="consultations"] .consultation-workspace{grid-template-columns:245px minmax(0,1fr)}.consultation-workspace .chat-head{padding:12px 16px}.consultation-workspace .chat-head h2{font-size:14px}.consultation-workspace .chat-identity>.avatar{display:none}}
+@media(max-width:760px){
+ .app-shell[data-page="consultations"] .content{padding:14px 12px}
+ .app-shell[data-page="consultations"] .page-heading{margin-bottom:10px;min-height:34px;align-items:center}
+ .app-shell[data-page="consultations"] .page-heading h1{font-size:19px}
+ .app-shell[data-page="consultations"] .page-heading .btn{min-height:32px;padding:7px 11px;font-size:11px}
+ .app-shell[data-page="consultations"] .consultation-workspace{display:flex;flex-direction:column;height:calc(100dvh - 148px);min-height:520px}
+ .app-shell[data-role="doctor"][data-page="consultations"] .consultation-workspace{height:calc(100dvh - 154px);min-height:520px}
+ .consultation-workspace .conversation-list{display:flex;flex-direction:column;flex:0 0 126px;border-right:0;border-bottom:1px solid #e4ebf6}
+ .consultation-workspace .conversation-list-head{display:none}
+ .conversation-search{margin:7px 9px 5px;padding:0 8px;border-radius:6px}
+ .conversation-search input{height:28px;font-size:10px}
+ .conversation-items{display:flex;overflow-x:auto;overflow-y:hidden;flex:1}
+ .consultation-workspace .conversation-item,.consultation-workspace .conversation-item.active{min-width:205px;max-width:205px;padding:7px 11px;border-left:0;border-bottom-width:2px}
+ .consultation-workspace .conversation-person{margin-bottom:3px;gap:6px}
+ .consultation-workspace .conversation-person .avatar{width:19px;height:19px;font-size:9px}
+ .consultation-workspace .conversation-person strong{font-size:10px}
+ .consultation-workspace .conversation-person time{font-size:9px}
+ .consultation-workspace .conversation-item h3{font-size:10px;white-space:nowrap;display:block;text-overflow:ellipsis;overflow:hidden;margin-bottom:3px}
+ .consultation-workspace .conversation-preview{font-size:9px}
+ .consultation-workspace .conversation-tail .status-tag{padding:1px 4px;font-size:8px}
+ .conversation-search-empty{padding:8px 14px;display:flex;font-size:10px}
+ .consultation-workspace .chat-panel,.consultation-workspace .chat-panel:has(.consultation-assistant){flex:1;min-height:0;height:auto}
+ .consultation-workspace .chat-head{padding:9px 12px;min-height:60px;gap:8px}
+ .consultation-workspace .chat-identity{gap:7px}
+ .consultation-workspace .chat-identity>.avatar{display:none}
+ .consultation-workspace .chat-head h2{font-size:13px}
+ .chat-heading-name{gap:5px}
+ .consultation-workspace .chat-head .status-tag,.consultation-workspace .chat-head .simulation-pill{font-size:9px;padding:2px 5px}
+ .consultation-workspace .chat-head p{font-size:10px}
+ .consultation-workspace .chat-actions{max-width:45%;gap:4px}
+ .consultation-workspace .chat-actions .btn{font-size:10px;min-height:27px;padding:5px 7px}
+ .consultation-workspace .assistant-status{padding:7px 12px;gap:6px}
+ .consultation-workspace .assistant-mark{display:none}
+ .consultation-workspace .assistant-status strong{font-size:10px}
+ .consultation-workspace .assistant-status p{font-size:9px}
+ .consultation-workspace .assistant-care-note{padding:0 12px 5px;font-size:9px}
+ .consultation-workspace .assistant-switch{font-size:9px;padding:5px 6px}
+ .consultation-workspace .assistant-error{margin:0 12px 6px;padding:6px 8px;gap:4px 7px;font-size:9px}
+ .consultation-workspace .assistant-brief-trigger{padding:4px 7px;margin:0 12px 6px;width:calc(100% - 24px);font-size:10px}
+ .consultation-workspace .messages{padding:13px 11px}
+ .consultation-workspace .message{max-width:100%;gap:6px;margin-bottom:16px}
+ .consultation-workspace .message>.avatar{width:23px;height:23px;font-size:10px}
+ .consultation-workspace .message-meta{font-size:9px;gap:6px}
+ .consultation-workspace .message-meta strong{font-size:10px}
+ .consultation-workspace .bubble{padding:10px 11px;font-size:13px;line-height:1.85}
+ .consultation-workspace .chat-compose{padding:8px 11px 10px}
+ .consultation-workspace .chat-compose textarea{font-size:13px;height:44px;min-height:44px;max-height:90px}
+ .consultation-workspace .compose-footer{margin-top:6px}
+ .consultation-workspace .compose-footer>span{font-size:9px;max-width:none}
+ .consultation-workspace .compose-footer .btn{padding:7px 11px;min-height:31px;font-size:11px}
+ .consultation-workspace .read-only-message{padding:9px 12px;font-size:10px}
+ .chat-latest{font-size:10px;padding:7px 11px;bottom:8px}
+}

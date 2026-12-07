@@ -15,7 +15,10 @@ const props = defineProps({
   send: Function
 })
 const emit = defineEmits(['select', 'update:reply'])
-const sending = ref(false), messageArea = ref(null)
+const sending = ref(false), messageArea = ref(null), replyInput = ref(null), search = ref('')
+const nearBottom = ref(true), latestBelow = ref(false), unseen = ref(0)
+const drafts = new Map()
+watch(()=>props.conversation?.id,(id,previous)=>{if(previous)drafts.set(previous,props.reply||'');emit('update:reply',drafts.get(id)||'')})
 const isDoctor = computed(() => props.mode === 'doctor')
 const otherName = c => isDoctor.value ? userName(c.studentId) : (c.doctorId ? userName(c.doctorId) : '等待医生接诊')
 const identity = computed(() => props.conversation ? otherName(props.conversation) : '')
@@ -26,12 +29,41 @@ const cleanPresetText = value => String(value||'').replace(/^课程模拟回答�
 const displaySubject = item => item?.isSimulated ? String(item.subject||'').replace(/^课程模拟\s*·\s*/,'案例沟通 · ') : item?.subject
 const displaySummary = value => cleanPresetText(value)
 const displayMessage = message => cleanPresetText(message?.content)
+const visibleConversations = computed(() => {
+  const query = search.value.trim().toLocaleLowerCase()
+  return props.conversations.filter(c => !query || [otherName(c),displaySubject(c),...(c.messages||[]).map(displayMessage)].join(' ').toLocaleLowerCase().includes(query))
+    .slice().sort((a,b) => (b.messages?.at(-1)?.at||b.createdAt).localeCompare(a.messages?.at(-1)?.at||a.createdAt))
+})
 const aiWaiting=computed(()=>!(props.conversation?.assistant?.status==='handed_off'&&props.conversation.assistant.attempts>=3&&props.conversation.assistant.sourceMessageId===props.conversation.messages?.at(-1)?.id)&&aiStatus.configured&&canReply.value&&props.conversation?.assistant?.enabled&&!props.conversation.assistant.doctorOnline&&props.conversation.messages?.at(-1)?.sender==='学生'&&!(props.conversation.assistant.status==='failed'&&props.conversation.assistant.sourceMessageId===props.conversation.messages.at(-1)?.id))
 const initial = name => name?.slice(0, 1) || '医'
-watch(() => [props.conversation?.id, props.conversation?.messages?.length], async () => {
+function onScroll() {
+  const area = messageArea.value
+  if (!area) return
+  nearBottom.value = area.scrollHeight-area.clientHeight-area.scrollTop < 65
+  const messages = area.querySelectorAll('.message'), last = messages[messages.length-1]
+  latestBelow.value = !!last && last.offsetTop > area.scrollTop+area.clientHeight-30
+  if (nearBottom.value) unseen.value = 0
+}
+function scrollToLatest() {
+  const area = messageArea.value
+  if (!area) return
+  const messages = area.querySelectorAll('.message'), last = messages[messages.length-1]
+  // Show the beginning of a long reply, rather than opening at its final line.
+  area.scrollTop = last && last.offsetHeight > area.clientHeight-40 ? last.offsetTop-16 : area.scrollHeight
+  unseen.value = 0
+  onScroll()
+}
+watch(() => [props.conversation?.id, props.conversation?.messages?.length, props.conversation?.messages?.at(-1)?.id, props.conversation?.summary], async (value,old=[]) => {
+  if(value.every((item,i)=>item===old[i]))return
+  const switched = value[0]!==old[0], appended = (value[1]||0)>(old[1]||0)
+  const follow = switched || nearBottom.value || (appended && self(props.conversation?.messages?.at(-1)||{}))
+  const scrollTop = messageArea.value?.scrollTop || 0
   await nextTick()
-  if (messageArea.value) messageArea.value.scrollTop = messageArea.value.scrollHeight
+  if(follow)scrollToLatest()
+  else if(messageArea.value){messageArea.value.scrollTop=scrollTop;unseen.value+=Math.max(0,(value[1]||0)-(old[1]||0));onScroll()}
 }, { immediate: true })
+function resizeInput(){const input=replyInput.value;if(input){input.style.height='auto';input.style.height=Math.min(104,Math.max(44,input.scrollHeight))+'px'}}
+watch(()=>props.reply,async()=>{await nextTick();resizeInput()})
 async function submit() {
   if (sending.value || !canReply.value) return
   sending.value = true
@@ -43,21 +75,25 @@ async function submit() {
   <div class="message-layout consultation-workspace">
     <aside class="conversation-list" aria-label="问诊列表">
       <div class="conversation-list-head"><strong>{{ listTitle }}</strong><span>{{ conversations.length }} 个问诊</span></div>
-      <button v-for="c in conversations" :key="c.id" :data-consultation-id="c.id" class="conversation-item" :class="{active:conversation?.id===c.id}" :aria-pressed="conversation?.id===c.id" @click="emit('select',c.id)">
-        <div class="conversation-person"><span class="avatar" :class="isDoctor?'':'doctor'">{{ initial(otherName(c)) }}</span><strong>{{ otherName(c) }}</strong><time>{{ c.createdAt.slice(5,10) }}</time></div>
+      <label class="conversation-search"><UiIcon name="search" :size="15"/><input v-model="search" type="search" aria-label="搜索问诊消息" placeholder="搜索联系人、主题或消息"/></label>
+      <div class="conversation-items">
+      <button v-for="c in visibleConversations" :key="c.id" :data-consultation-id="c.id" class="conversation-item" :class="{active:conversation?.id===c.id}" :aria-pressed="conversation?.id===c.id" @click="emit('select',c.id)">
+        <div class="conversation-person"><span class="avatar" :class="isDoctor?'':'doctor'">{{ initial(otherName(c)) }}</span><strong>{{ otherName(c) }}</strong><time>{{ (c.messages?.at(-1)?.at||c.createdAt).slice(5,10) }}</time></div>
         <h3>{{ displaySubject(c) }}</h3>
         <div class="conversation-tail"><p class="conversation-preview">{{ displayMessage(c.messages?.at(-1)) || '暂无消息' }}</p><StatusTag :value="c.status" /></div>
       </button>
       <div v-if="!conversations.length" class="empty-state"><UiIcon name="chat" :size="32"/><h3>暂无问诊</h3><p>新的问诊会显示在这里。</p></div>
+      <div v-else-if="!visibleConversations.length" class="conversation-search-empty">未找到相关问诊<button type="button" class="link-button" @click="search=''">清除搜索</button></div>
+      </div>
     </aside>
     <div v-if="conversation" class="chat-panel">
       <header class="chat-head">
-        <div class="chat-identity"><span class="avatar" :class="isDoctor?'':'doctor'">{{ initial(identity) }}</span><div><h2>{{ identity }}</h2><p>{{ conversation.id }}</p></div><StatusTag :value="conversation.status" /><span v-if="conversation.isSimulated" class="simulation-pill">案例资料</span></div>
+        <div class="chat-identity"><span class="avatar" :class="isDoctor?'':'doctor'">{{ initial(identity) }}</span><div class="chat-heading-copy"><div class="chat-heading-name"><h2>{{ identity }}</h2><StatusTag :value="conversation.status" /><span v-if="conversation.isSimulated" class="simulation-pill">案例资料</span></div><p :title="displaySubject(conversation)+' · '+conversation.id">{{ displaySubject(conversation) }}</p></div></div>
         <div class="heading-actions chat-actions"><slot name="actions" /></div>
       </header>
-      <div class="chat-subject"><span>问诊主题</span><h3>{{ displaySubject(conversation) }}</h3></div>
       <ConsultationAssistantPanel :conversation="conversation" :doctor="isDoctor"/>
-      <div ref="messageArea" class="messages" aria-label="沟通记录">
+      <div class="chat-history">
+      <div ref="messageArea" class="messages" aria-label="沟通记录" tabindex="0" @scroll="onScroll">
         <div class="message-date"><span>{{ conversation.createdAt.slice(0,10) }}</span></div>
         <div v-for="(m,i) in conversation.messages" :key="m.id||i" class="message" :class="{self:self(m),ai:m.sender==='AI助手'}">
           <span class="avatar" :class="m.sender==='医生'?'doctor':''">{{ m.sender==='AI助手'?'AI':initial(self(m)?currentUser.name:identity) }}</span>
@@ -66,9 +102,12 @@ async function submit() {
         <div v-if="aiWaiting&&!isDoctor" class="assistant-typing" role="status"><UiIcon name="sparkles" :size="15"/>AI 正在整理你的问题，医生仍可随时接诊…</div>
         <div v-if="conversation.summary" class="consultation-summary"><strong>病历摘要</strong><p>{{ displaySummary(conversation.summary) }}</p></div>
       </div>
+      <button v-if="unseen||latestBelow" type="button" class="chat-latest" aria-label="回到最新消息" @click="scrollToLatest"><UiIcon name="chevron" :size="14"/>{{unseen?`${unseen} 条新消息`:'回到最新消息'}}</button>
+      <span class="sr-only" role="status" aria-live="polite">{{unseen?`${unseen} 条新消息，可以点击回到最新消息查看`:''}}</span>
+      </div>
       <form v-if="canReply" class="chat-compose" @submit.prevent="submit">
         <label class="compose-label" :for="'reply-'+mode">{{ isDoctor?'回复学生':'补充消息' }}</label>
-        <textarea :id="'reply-'+mode" :value="reply" :aria-label="isDoctor?'医生回复内容':'补充问诊消息'" :placeholder="isDoctor?'说明相关建议或下一步服务安排…':'补充相关情况，方便医生了解你的问题…'" maxlength="1000" @input="emit('update:reply',$event.target.value)" @keydown.ctrl.enter.prevent="submit"></textarea>
+        <textarea ref="replyInput" :id="'reply-'+mode" :value="reply" rows="2" :aria-label="isDoctor?'医生回复内容':'补充问诊消息'" :placeholder="isDoctor?'回复学生，说明建议或下一步安排…':'输入消息，补充你的情况…'" maxlength="1000" @input="emit('update:reply',$event.target.value);resizeInput()" @keydown.ctrl.enter.prevent="submit"></textarea>
         <p v-if="error" class="form-error" role="alert">{{ error }}</p>
         <div class="compose-footer"><span>Ctrl + Enter 发送 <i>·</i> {{ reply?.length || 0 }}/1000</span><button class="btn btn-primary" type="submit" :disabled="sending"><UiIcon name="send" :size="16"/>{{ sending?'发送中…':(isDoctor?'发送回复':'发送消息') }}</button></div>
       </form>

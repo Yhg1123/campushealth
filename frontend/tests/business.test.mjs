@@ -29,6 +29,8 @@ test('无效名额、重复有效预约及错误快照无法导入', () => {
 
 test('旧数据只能从同一版本补全快照', () => {
   const seed = createSeed()
+  // Exercise the historical allowlisted rule, independently of today's seed label.
+  seed.rules[0].name = '生活习惯教学规则'
   for (const item of seed.submissions) {delete item.questionSnapshot;delete item.surveySnapshot}
   delete seed.rules[0].scoringMethod
   const upgraded = normalizeData(seed)
