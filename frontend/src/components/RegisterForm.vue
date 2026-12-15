@@ -18,7 +18,7 @@ async function submit(){
 <template>
  <section v-if="pending" class="login-form registration-pending" aria-label="注册申请已提交"><span class="soft-icon blue"><UiIcon name="check" :size="26"/></span><h2>申请已提交</h2><p>{{pending.message}}</p><div class="registration-summary"><span>申请账号</span><strong>{{pending.username}}</strong><span>申请身份</span><strong>{{pending.role==='doctor'?'医生':'管理员'}}</strong></div><button class="btn btn-primary" @click="$emit('back')">返回登录</button></section>
  <form v-else class="login-form register-form" @submit.prevent="submit" @input="error=''">
-  <div class="login-card-heading"><span class="eyebrow">CREATE ACCOUNT</span><button class="link-button" type="button" @click="$emit('back')">返回登录</button></div><h2>创建账号</h2>
+  <div class="login-card-heading"><span class="eyebrow">校园健康平台</span><button class="link-button" type="button" @click="$emit('back')">返回登录</button></div><h2>创建账号</h2>
   <div class="register-fields"><label class="field wide">注册身份<select v-model="values.role" aria-label="注册身份"><option value="student">学生</option><option value="doctor">医生</option><option value="admin">管理员</option></select></label>
    <label class="field">姓名<input v-model="values.name" name="name" autocomplete="name" placeholder="请输入姓名" required maxlength="80"/></label>
    <label class="field">联系电话<input v-model="values.phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="用于接收预约与服务通知" required minlength="7" maxlength="20" pattern="[0-9+* -]{7,20}"/></label>

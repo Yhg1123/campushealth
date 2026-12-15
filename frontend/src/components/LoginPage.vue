@@ -8,9 +8,9 @@ import RegisterForm from './RegisterForm.vue'
 const username = ref(''), password = ref('')
 const busy = ref(false), error = ref(''), showPassword = ref(false), help = ref(false), registering = ref(false)
 const scenes = [
-  { name: '健康校园', title: ['让健康，', '成为校园日常。'], description: '从一次体检、一段沟通开始，照顾好每一天的自己。', label: 'HEALTHY CAMPUS · BETTER EVERY DAY', image: '/images/campus-running.jpg', position: '44% 64%', mobilePosition: '35% center', shade: .46 },
-  { name: '便捷预约', title: ['体检有安排，', '健康有回音。'], description: '选择合适的时间，在线预约，让校园健康服务触手可及。', label: 'PLAN YOUR CHECKUP · CARE FOR YOURSELF', image: '/images/campus-care.webp', position: '65% center', mobilePosition: '68% center', shade: .58 },
-  { name: '全程守护', title: ['每一次记录，', '都为更好的你。'], description: '连接健康问诊、个人档案与问卷评估，陪伴你的校园时光。', label: 'YOUR HEALTH · ALWAYS CONNECTED', image: '/images/autumn-wellness.webp', position: '70% center', mobilePosition: '70% center', shade: .5 }
+  { name: '健康校园', title: ['让健康，', '成为校园日常。'], description: '从一次体检、一段沟通开始，照顾好每一天的自己。', label: '校园健康服务', image: '/images/campus-running.jpg', position: '44% 64%', mobilePosition: '35% center', shade: .46 },
+  { name: '便捷预约', title: ['体检有安排，', '健康有回音。'], description: '选择合适的时间，在线预约，让校园健康服务触手可及。', label: '在线预约体检', image: '/images/campus-care.webp', position: '65% center', mobilePosition: '68% center', shade: .58 },
+  { name: '全程守护', title: ['每一次记录，', '都为更好的你。'], description: '连接健康问诊、个人档案与问卷评估，陪伴你的校园时光。', label: '记录健康变化', image: '/images/autumn-wellness.webp', position: '70% center', mobilePosition: '70% center', shade: .5 }
 ]
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
 const reducedMotion = ref(motionPreference.matches)
@@ -34,7 +34,7 @@ async function login() {
     <header class="login-header">
       <a class="login-brand" href="#/login" aria-label="校园健康平台首页">
         <span class="brand-mark"><UiIcon name="pulse" :size="27" /></span>
-        <span>校园健康<small>CAMPUS HEALTH</small></span>
+        <span>校园健康<small>校园健康服务平台</small></span>
       </a>
     </header>
 

@@ -149,7 +149,7 @@ onBeforeUnmount(()=>{
 <template>
   <aside class="assessment-portrait health-profile-3d" :data-pose="pose" :data-render-ready="rendererReady" :data-auto-rotate="autoRotate" :data-yaw="yawValue" aria-label="三维健康状态画像">
     <div class="h3d-heading">
-      <div><span>MY HEALTH PROFILE</span><h3>健康状态画像</h3></div>
+      <div><span>我的健康</span><h3>健康状态画像</h3></div>
       <span class="h3d-status" :class="pose"><i></i>{{poseLabel}}</span>
     </div>
     <div class="h3d-subline"><span>{{statusSource}}</span><span>{{profileBadge}}</span></div>

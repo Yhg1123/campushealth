@@ -9,7 +9,7 @@ const progress=ref({stage:'queued',text:''}),elapsed=ref(0),disconnected=ref(fal
 const stages=['preparing','connecting','generating','saving']
 const labels=['整理问题','连接服务','生成回复','保存结果']
 const stageIndex=computed(()=>stages.indexOf(progress.value.stage))
-const title=computed(()=>disconnected.value?'正在重新获取进度':({queued:'请求已提交，正在排队',preparing:'正在整理本次问题',connecting:'正在连接 AI 服务',generating:progress.value.text?'AI 正在逐步回复':'AI 已连接，正在生成回复',saving:'回复已生成，正在保存',done:'回复已完成',handed_off:'医生已接管本次沟通',idle:'正在同步问诊状态',failed:'本次生成未完成，原消息已保留',skipped:'本次生成已停止'})[progress.value.stage]||'正在处理你的问题')
+const title=computed(()=>disconnected.value?'正在重新获取进度':({queued:'请求已提交，正在排队',preparing:'正在整理本次问题',connecting:'正在连接智能服务',generating:progress.value.text?'智能助手正在逐步回复':'智能服务已连接，正在生成回复',saving:'回复已生成，正在保存',done:'回复已完成',handed_off:'医生已接管本次沟通',idle:'正在同步问诊状态',failed:'本次生成未完成，原消息已保留',skipped:'本次生成已停止'})[progress.value.stage]||'正在处理你的问题')
 let epoch=0,pollTimer,clockTimer,started=0,elapsedOffset=0,finished=false
 async function poll(generation,id,source){
  if(generation!==epoch)return
@@ -34,8 +34,8 @@ watch(()=>[props.conversation.id,props.conversation.messages?.at(-1)?.id],([id,s
 onBeforeUnmount(()=>{epoch++;clearTimeout(pollTimer);clearInterval(clockTimer)})
 </script>
 <template>
- <section class="assistant-progress" aria-label="AI回复处理进度">
-  <header><span class="progress-mark"><UiIcon name="sparkles" :size="18"/></span><div><strong role="status" aria-live="polite">{{title}}</strong><small>DeepSeek · 处理进度</small></div><time>已等待 {{elapsed}} 秒</time></header>
+ <section class="assistant-progress" aria-label="智能回复处理进度">
+  <header><span class="progress-mark"><UiIcon name="sparkles" :size="18"/></span><div><strong role="status" aria-live="polite">{{title}}</strong><small>深度求索 · 处理进度</small></div><time>已等待 {{elapsed}} 秒</time></header>
   <ol class="ai-progress-steps" aria-label="回复处理阶段"><li v-for="(label,index) in labels" :key="label" :class="{active:stageIndex===index,complete:stageIndex>index}"><i><UiIcon v-if="stageIndex>index" name="check" :size="10"/><template v-else>{{index+1}}</template></i>{{label}}</li></ol>
   <p v-if="progress.text" class="ai-progress-preview">{{progress.text}}<span v-if="progress.stage==='generating'" class="ai-writing-cursor" aria-hidden="true"></span></p>
   <div v-else class="ai-progress-placeholder" aria-hidden="true"><span></span><span></span><span></span></div>

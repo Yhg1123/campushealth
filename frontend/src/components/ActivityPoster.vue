@@ -10,7 +10,7 @@ const labels={booking:'体检活动',survey:'问卷提醒',notice:'校园公告'
   <BannerBackdrop :theme="banner.theme" :image-url="banner.imageUrl" eager/>
   <button v-if="banner.presentation==='poster'" type="button" class="poster-expand" aria-label="查看完整海报" @click="$emit('details',banner)"><UiIcon name="image" :size="15"/>查看海报</button>
   <div class="banner-content">
-   <span class="eyebrow">{{banner.kind?labels[banner.kind]:'YOUR HEALTH, OUR CARE'}}<span v-if="banner.deadline" class="poster-deadline">{{banner.deadline.slice(5).replace('-','/')}} 截止</span></span>
+   <span class="eyebrow">{{banner.kind?labels[banner.kind]:'校园健康服务'}}<span v-if="banner.deadline" class="poster-deadline">{{banner.deadline.slice(5).replace('-','/')}} 截止</span></span>
    <h2>{{banner.title}}</h2><p v-if="banner.subtitle">{{banner.subtitle}}</p>
    <div class="poster-actions"><button type="button" class="btn hero-cta" :disabled="preview" @click="$emit('action',banner)">{{banner.actionText||banner.buttonText||{booking:'预约我的体检',survey:'立即填写问卷',notice:'查看公告'}[banner.kind]||'预约我的体检'}}<UiIcon name="arrow" :size="14"/></button><button v-if="banner.kind!=='notice'&&(banner.content||banner.imageUrl)" class="poster-details" type="button" :disabled="preview" @click="$emit('details',banner)">活动详情</button></div>
   </div>
