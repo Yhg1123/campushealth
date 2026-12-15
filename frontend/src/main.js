@@ -10,4 +10,5 @@ import './campus.css'
 import './assistant.css'
 import './communication.css'
 import './attendance.css'
+import './student-h5.css'
 createApp(App).mount('#app')

@@ -13,6 +13,12 @@ import StudentOverview from '../components/StudentOverview.vue'
 import DoctorDirectory from '../components/DoctorDirectory.vue'
 import { useCarousel } from '../use-carousel'
 import { aiStatus,userName,currentUser,submitSurveyApi,withdrawConsultation,saveProfileApi,saveHealthFollowup,state,currentPage,routeQuery,navigate,DEMO_DAY,demoDateLabel,notify,openForm,confirmAction,hospitalName,typeName,scheduleFor,bookSchedule,cancelAppointment,createConsultation,sendMessage,log,uniqueId,nowText } from '../store'
+defineProps({mobile:Boolean})
+const healthPages = [
+  {id:'records', label:'健康档案'},
+  {id:'surveys', label:'健康问卷'},
+  {id:'assessments', label:'健康评估'}
+]
 const tab=ref('available'),conversationId=ref('QZ20261128001'),reply=ref(''),chatError=ref(''),chosenSurvey=ref(null),answers=ref({}),surveyError=ref(''),surveyTab=ref('available'),profile=ref({...state.profile}),followupTrend=ref('差不多'),followupNote=ref('')
 const banners=computed(()=>state.banners.filter(x=>x.enabled).sort((a,b)=>a.sort-b.sort))
 const {index:bannerIndex}=useCarousel(()=>banners.value.length,{enabled:()=>currentPage.value==='overview'})
@@ -70,6 +76,10 @@ watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.
 </script>
 <template>
  <div class="page-heading"><div><h1>{{titles[currentPage]}}</h1><p>{{subtitles[currentPage]}}</p></div><div class="heading-actions"><button v-if="['appointments','consultations'].includes(currentPage)" class="btn" @click="navigate('doctors')"><UiIcon name="hospital" :size="16"/>查看在岗医生</button><span v-if="currentPage==='overview'" class="date-pill"><UiIcon name="calendar" :size="16"/>今天 · {{demoDateLabel}}</span><button v-if="currentPage==='consultations'" class="btn btn-primary" @click="newConsultation"><UiIcon name="plus" :size="16"/>发起问诊</button><button v-if="chosenSurvey" class="btn" @click="chosenSurvey=null">返回问卷列表</button></div></div>
+ <nav v-if="mobile && healthPages.some(page=>page.id===currentPage)" class="h5-health-tabs" aria-label="健康记录导航">
+  <a v-for="page in healthPages" :key="page.id" :href="`#/student/${page.id}`"
+   :aria-current="page.id===currentPage?'page':undefined" @click.exact.prevent="navigate(page.id)">{{page.label}}</a>
+ </nav>
  <template v-if="currentPage==='overview'">
  <StudentOverview @poster="openPoster" :banner="currentBanner" :banner-count="banners.length" :banner-index="bannerIndex" @appointments="openOverviewAppointments" @surveys="openOverviewSurveys()" @survey="openOverviewSurveys" @consult="openOverviewConsult" @followup="navigate('profile',{focus:'followup'})"/>
  </template>
@@ -77,7 +87,7 @@ watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.
  <template v-else-if="currentPage==='appointments'">
   <section class="panel appointment-panel">
    <div class="tabs"><button :class="{active:tab==='available'}" @click="tab='available'">预约体检<span class="count-pill">{{availableSchedules.length}}</span></button><button :class="{active:tab==='mine'}" @click="tab='mine'">我的预约<span class="count-pill">{{myAppointments.length}}</span></button></div>
-   <AppointmentBooking v-if="tab==='available'" :schedules="availableSchedules" :appointments="myAppointments" :today="bookingToday" @book="book"/>
+   <AppointmentBooking v-if="tab==='available'" :schedules="availableSchedules" :appointments="myAppointments" :today="bookingToday" :mobile="mobile" @book="book"/>
    <MyAppointments v-else :appointments="myAppointments" :appointment-id="routeQuery.appointment" @select="navigate('appointments',{appointment:$event})" @book="openOverviewAppointments()" @cancel="cancel"/>
   </section>
   <div class="notice"><UiIcon name="info" :size="16"/><p><strong>预约小提示：</strong>请按预约时段到场，携带学生证。已确认预约请于体检前一天18:00前取消；检查准备要求以体检中心通知为准。可用名额以提交时的实时结果为准。</p></div>

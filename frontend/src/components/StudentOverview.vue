@@ -70,5 +70,25 @@ const shortcuts=computed(()=>[
 @media(max-width:1180px){.home-top-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}.home-agenda{padding:20px 18px 14px}.home-task-link{display:none}.student-home .home-banner{padding:25px 22px}.student-home .home-banner h2{font-size:21px}.home-shortcut{padding:16px}.home-shortcut-head{gap:7px;font-size:11px}.home-shortcut-count{gap:6px}}
 @media(max-width:900px){.home-top-grid{grid-template-columns:1fr}.student-home .home-banner{min-height:170px;padding:24px}.student-home .home-banner h2{max-width:420px;font-size:22px;margin:8px 0}.student-home .home-banner p{max-width:400px}.home-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}.home-bottom-grid{grid-template-columns:1fr}}
 @media(max-width:600px){.student-home{gap:15px}.home-top-grid{gap:15px}.home-agenda{padding:18px 15px 13px}.home-agenda-heading{margin-bottom:9px}.home-agenda h2{font-size:17px}.home-agenda-item{gap:9px;padding:13px 0}.home-task-icon{width:32px;height:32px;border-radius:9px}.home-task-copy strong{font-size:12px}.home-task-copy>span{font-size:9px}.home-agenda-footer{align-items:flex-start}.home-agenda-footer>span{max-width:170px}.home-task-count{font-size:9px}.home-shortcuts{gap:11px}.home-shortcut{padding:14px}.home-shortcut-count strong{font-size:25px}.home-shortcut-count>span{font-size:9px}.home-shortcut-head{font-size:11px}.home-shortcut-head>svg:last-child{width:13px}.home-shortcut-head .home-task-icon{width:29px;height:29px}.home-records .panel-head,.home-followup .panel-head{padding:18px}.home-records-list{padding:0 17px 5px}.home-record{gap:9px}.home-record>time{font-size:9px}.home-followup-actions{padding:0 18px 8px}.student-home .home-banner{padding:21px;min-height:180px}.student-home .home-banner h2{font-size:20px;max-width:240px}.home-banner .eyebrow{font-size:8px}}
+@media(max-width:760px){
+ .student-home,.home-top-grid,.home-bottom-grid{gap:13px}
+ .student-home .home-banner:not(.full-poster){min-height:158px;padding:17px}
+ .student-home .home-banner:not(.full-poster) :deep(.banner-content h2){font-size:20px;line-height:1.4;margin:6px 0}
+ .student-home .home-banner:not(.full-poster) :deep(.banner-content p){margin-bottom:10px}
+ .student-home .home-banner :deep(.hero-cta){min-height:44px}
+ .home-eyebrow,.home-agenda-footer>span{display:none}
+ .home-agenda h2{margin:0}
+ .home-task-copy strong{font-size:13px;white-space:normal;overflow-wrap:anywhere}
+ .home-task-copy>span{font-size:11px;color:#617892;white-space:normal;overflow-wrap:anywhere}
+ .home-agenda-footer{justify-content:flex-end;margin-top:4px}
+ .home-agenda-footer button{min-height:44px;color:#2f62ab;font-size:12px}
+ .home-agenda-empty{min-height:82px}
+ .home-shortcuts{gap:10px}
+ .home-shortcut{padding:13px}
+ .home-shortcut-head{font-size:12px;color:#48617e}
+ .home-shortcut-count{margin:8px 0 5px;flex-wrap:wrap;gap:2px 6px}
+ .home-shortcut-count>span{font-size:10px;color:#617892}
+ .home-shortcut-action{font-size:11px;color:#486da7}
+}
 @media(prefers-reduced-motion:reduce){.home-shortcut{transition:none}}
 </style>

@@ -1,0 +1,71 @@
+const assert = require('node:assert/strict')
+const path = require('node:path')
+
+module.exports = async ({ browser, login, output, mark }) => {
+  const context = await browser.newContext({
+    viewport: {width:390,height:844}, isMobile:true, hasTouch:true, locale:'zh-CN'
+  })
+  try {
+    const page = await context.newPage()
+    await login(page, 'student')
+    const dock = page.getByRole('navigation', {name:'学生手机导航',exact:true})
+    const tab = name => dock.getByRole('link', {name,exact:true})
+    const expectPage = name => page.locator(`.student-h5[data-page="${name}"]`).waitFor()
+    const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+
+    await expectPage('overview')
+    assert.equal(await tab('首页').getAttribute('aria-current'),'page')
+    await page.evaluate(() => scrollTo(0,document.body.scrollHeight))
+    assert.ok(Math.abs(await dock.evaluate(el => el.getBoundingClientRect().bottom-innerHeight)) <= 1)
+    await page.evaluate(() => scrollTo(0,0))
+    await page.screenshot({path:path.join(output,'server-student-h5-home.png')})
+
+    await page.setViewportSize({width:320,height:700})
+    assert.equal(await noOverflow(),true)
+    await tab('体检').tap()
+    await expectPage('appointments')
+    assert.equal(await tab('体检').getAttribute('aria-current'),'page')
+    const slots = page.getByRole('button',{name:'时段卡片',exact:true})
+    assert.equal(await slots.getAttribute('aria-pressed'),'true')
+    assert.equal(await noOverflow(),true)
+    assert.equal(await page.getByLabel('预约确认信息',{exact:true}).isVisible(),false)
+    await page.locator('.booking-slot-card.available').first().tap()
+    const confirmation = page.getByLabel('手机预约核对',{exact:true})
+    await confirmation.waitFor()
+    const confirmRect = await confirmation.boundingBox()
+    const dockRect = await dock.boundingBox()
+    assert.ok(confirmRect.y+confirmRect.height<=dockRect.y+1,'预约核对栏应在导航上方')
+    await confirmation.getByRole('button',{name:'核对预约',exact:true}).tap()
+    await page.getByRole('dialog').getByRole('button',{name:'取消',exact:true}).tap()
+
+    await page.setViewportSize({width:390,height:844})
+    await tab('档案').tap()
+    await expectPage('records')
+    const healthTabs = page.getByRole('navigation',{name:'健康记录导航',exact:true})
+    await healthTabs.getByRole('link',{name:'健康问卷',exact:true}).tap()
+    await expectPage('surveys')
+    assert.equal(await tab('档案').getAttribute('aria-current'),'location')
+    await healthTabs.getByRole('link',{name:'健康评估',exact:true}).tap()
+    await expectPage('assessments')
+
+    await tab('问诊').tap()
+    await expectPage('consultations')
+    const input = page.getByLabel('补充问诊消息',{exact:true})
+    const send = page.getByRole('button',{name:'发送消息',exact:true})
+    await send.waitFor()
+    assert.ok(await send.evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector('.student-mobile-nav').getBoundingClientRect().top+1))
+    await input.tap()
+    await dock.waitFor({state:'hidden'})
+    await input.blur()
+    await dock.waitFor()
+
+    await tab('我的').tap()
+    await expectPage('profile')
+    assert.equal(await page.getByLabel('既往病史与长期用药').count(),1)
+    assert.equal(await noOverflow(),true)
+    assert.equal(await tab('我的').getAttribute('aria-current'),'page')
+    mark('学生手机导航、健康记录子页、320像素预约卡片、核对栏和问诊输入区')
+  } finally {
+    await context.close()
+  }
+}
