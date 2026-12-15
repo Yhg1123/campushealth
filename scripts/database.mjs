@@ -61,16 +61,7 @@ export async function ensureDatabase(){
  throw Error('数据库未在预期时间内就绪，请查看 '+join(dbRoot,'mysql-error.log')+'。')
 }
 export async function stopDatabase(){const c=await readDatabaseConfig();if(!c)return;try{const dir=await databaseQuery('SELECT @@datadir');if(resolve(dir).toLowerCase()!==resolve(dataDir).toLowerCase())throw Error('数据库实例身份不匹配。');await command(executable('mysqladmin'),[`--defaults-extra-file=${await clientFile(c)}`,'shutdown']);console.log('项目数据库已停止。')}catch(error){if(!await available(c.port))throw error}}
-async function dumpSchema(c,schema){
- return command(executable('mysqldump'),[`--defaults-extra-file=${await clientFile(c)}`,'--single-transaction','--routines','--triggers','--set-gtid-purged=OFF',schema])
-}
-
-export async function dumpTestDatabase(schema){
- if(!/^campus_health_backup_test_[0-9a-f]{12}$/.test(schema))throw Error('Expected an isolated backup test database')
- return dumpSchema(await readDatabaseConfig(),schema)
-}
-
-export async function backupDatabase(){const c=await ensureDatabase();const folder=join(root,'backups');await mkdir(folder,{recursive:true});const file=join(folder,`campus_health_${new Date().toISOString().replace(/[:.]/g,'-')}.sql`);const sql=await dumpSchema(c,c.name);await writeFile(file,sql+'\n',{mode:0o600});return file}
+export async function backupDatabase(){const c=await ensureDatabase();const folder=join(root,'backups');await mkdir(folder,{recursive:true});const file=join(folder,`campus_health_${new Date().toISOString().replace(/[:.]/g,'-')}.sql`);const sql=await command(executable('mysqldump'),[`--defaults-extra-file=${await clientFile(c)}`,'--single-transaction','--routines','--triggers','--set-gtid-purged=OFF',c.name]);await writeFile(file,sql+'\n',{mode:0o600});return file}
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{const action=process.argv[2]||'start';if(action==='start')await ensureDatabase();else if(action==='stop')await stopDatabase();else if(action==='backup')console.log(await backupDatabase());else throw Error('未知数据库操作。')}catch(error){console.error(error.message);process.exitCode=1}
