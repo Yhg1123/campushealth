@@ -1,6 +1,7 @@
 <script setup>
 import {computed,ref,watch} from 'vue'
 import UiIcon from './UiIcon.vue'
+import TableAction from './TableAction.vue'
 import RecordDrawer from './RecordDrawer.vue'
 import {aiStatus,configureAssistant,retryAssistant,confirmAction,notify} from '../store'
 const props=defineProps({conversation:Object,doctor:Boolean})
@@ -29,7 +30,7 @@ async function retry(){busy.value=true;try{await retryAssistant(props.conversati
  <section v-if="!doctor||ai.enabled||conversation.aiBrief?.text||error" class="consultation-assistant" aria-label="智能候诊设置与交接">
   <div class="assistant-status" :class="{enabled:ai.enabled,simulated:conversation.isSimulated}"><span class="assistant-mark"><UiIcon name="sparkles" :size="17"/></span><div><strong>智能候诊助手<span>{{conversation.isSimulated?'案例资料':ai.enabled?'已开启':'未开启'}}</span></strong><p>{{conversation.isSimulated?'这条案例资料用于参考，属于系统整理的示例。':ai.enabled?status:active?'开启后，医生不在时由智能助手先回应并整理信息。':'本次问诊未启用 智能候诊。'}}</p></div><button v-if="!doctor&&active&&!conversation.isSimulated" class="assistant-switch" :aria-pressed="!!ai.enabled" :disabled="busy||(!aiStatus.configured&&!ai.enabled)" @click="toggle">{{ai.enabled?'关闭智能候诊':'开启智能候诊'}}</button></div>
   <p v-if="!conversation.isSimulated&&!doctor&&ai.enabled&&active" class="assistant-care-note">智能回复尚未经医生审核。紧急不适请立即寻求急救，勿等待在线回复。</p>
-  <div v-if="error&&active&&!conversation.isSimulated" class="assistant-error" role="alert"><strong>智能回复失败</strong><span>{{error}} {{failureGuidance}}</span><button v-if="!doctor&&ai.enabled&&ai.attempts<3" class="link-button" :disabled="busy" @click="retry">重试智能回复</button></div>
+  <div v-if="error&&active&&!conversation.isSimulated" class="assistant-error" role="alert"><strong>智能回复失败</strong><span>{{error}} {{failureGuidance}}</span><TableAction v-if="!doctor&&ai.enabled&&ai.attempts<3" :disabled="busy" @click="retry" icon="sparkles" tone="neutral">重试智能回复</TableAction></div>
   <button v-if="doctor&&conversation.aiBrief?.text" class="assistant-brief-trigger" @click="briefOpen=true"><UiIcon name="clipboard" :size="15"/>查看智能交接摘要<span>未审核</span><UiIcon name="chevron" :size="13"/></button>
   <RecordDrawer v-if="briefOpen&&doctor" title="智能交接摘要" :subtitle="conversation.aiBrief?.example?'系统整理的案例资料 · 供医生核对':'深度求索 自动整理 · 尚未经医生审核'" @close="briefOpen=false"><div class="assistant-brief"><h3>接诊参考</h3><p>{{conversation.aiBrief.text.replace(/^课程模拟交接示例（预置内容，非实时AI生成）\n?/,'')}}</p><small>{{conversation.aiBrief.at}} · {{conversation.aiBrief.example?'系统整理的案例资料，供医生核对后完善正式记录。':stale?'有新消息，请结合完整对话核对或重新生成摘要。':'请核实学生原始信息后，再形成正式病历。'}}</small></div></RecordDrawer>
  </section>

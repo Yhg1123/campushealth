@@ -60,7 +60,8 @@
 .content tbody tr:hover { background: #f7faff; }
 .table-actions { flex-wrap: nowrap; gap: 12px; white-space: nowrap; }
 .content td.table-actions { display: table-cell; vertical-align: middle; }
-.content td.table-actions .link-button + .link-button { margin-left: 12px; }
+.content td.table-actions:has(.table-action) { white-space: normal; }
+.content td.table-actions > .table-action { margin: 3px 6px 3px 0; }
 .table-person { display: flex; align-items: center; gap: 10px; }
 .table-person .avatar { width: 32px; height: 32px; font-size: 13px; flex-shrink: 0; }
 .table-person strong { font-weight: 550; }
@@ -289,7 +290,6 @@
   .timeline-item { padding-left: 17px; }
   .timeline-title { align-items: flex-start; }
   .timeline-title h3 { font-size: 14px; }
-  .timeline-title .link-button { white-space: nowrap; font-size: 12px; }
   .list-card { padding: 21px 0; gap: 12px; flex-wrap: wrap; }
   .list-card-main { min-width: 0; }
   .list-card h3 { font-size: 15px; }

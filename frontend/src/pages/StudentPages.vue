@@ -1,6 +1,7 @@
 <script setup>
 import { ref,computed,watch,nextTick } from 'vue'
 import UiIcon from '../components/UiIcon.vue'
+import TableAction from '../components/TableAction.vue'
 import StatusTag from '../components/StatusTag.vue'
 import ConsultationWorkspace from '../components/ConsultationWorkspace.vue'
 import AppointmentBooking from '../components/AppointmentBooking.vue'
@@ -62,6 +63,7 @@ function openPoster(poster){if(poster.kind==='survey'){surveyTab.value=poster.su
 function openOverviewConsult(){navigate('consultations');newConsultation()}
 watch([currentPage,routeQuery],async()=>{if(currentPage.value==='profile'&&routeQuery.value.focus==='followup'){await nextTick();const field=document.querySelector('[aria-label="补充今天的情况"]');field?.scrollIntoView({block:'center'});field?.focus({preventScroll:true})}},{immediate:true})
 function openConsultation(c){navigate('consultations',{consultation:c.id})}
+const canContinueConsultation = c => ['待接诊','进行中'].includes(c.status)
 
 watch([currentPage,routeQuery],()=>{chosenSurvey.value=null;if(currentPage.value!=='surveys')return;if(routeQuery.value.submission)surveyTab.value='mine';const survey=activeSurveys.value.find(s=>s.id===routeQuery.value.survey);if(survey&&!surveySubmitted(survey))startSurvey(survey)},{immediate:true})
 watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.id===id))conversationId.value=id},{immediate:true})
@@ -89,7 +91,7 @@ watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.
   <div class="notice"><UiIcon name="info" :size="16"/><p>健康问诊用于沟通健康服务和一般健康问题。持续或明显不适请及时寻求线下专业帮助。</p></div>
  </template>
  <HealthRecords v-else-if="currentPage==='records'"/>
- <template v-else-if="currentPage==='surveys'"><template v-if="submissionDetail"><div class="appointment-guide-tools"><button class="btn" @click="navigate('surveys');surveyTab='mine'">返回提交列表</button></div><SurveySubmissionDetail :submission="submissionDetail"/></template><section v-else-if="chosenSurvey" class="panel"><div class="survey-intro"><h2>{{chosenSurvey.title}}</h2><p>{{chosenSurvey.description}}　版本 V{{chosenSurvey.version}}<br>带 * 的题目为必答题。填写内容将在提交后由指定医生审核。</p></div><form class="survey-form" @submit.prevent="submitSurvey"><div v-for="(q,i) in chosenSurvey.questions" :key="q.id" class="question"><div class="question-title">{{i+1}}. {{q.title}}<b v-if="q.required" class="required"> *</b><small>{{q.type}}</small></div><textarea v-if="q.type==='文本'" v-model="answers[q.id]" :aria-label="q.title" placeholder="请输入你的想法（选填）" maxlength="500"></textarea><label v-for="o in q.options" v-else :key="o" class="choice"><input v-model="answers[q.id]" :type="q.type==='多选'?'checkbox':'radio'" :name="q.id" :value="o"/>{{o}}</label></div><p v-if="surveyError" class="form-error" role="alert">{{surveyError}}</p><div class="survey-footer"><span class="survey-completion">已填写 {{completedQuestions}} / {{chosenSurvey.questions.length}} 题 · 回答保留当前版本</span><button type="submit" class="btn btn-primary">提交问卷</button></div></form></section><section v-else class="panel"><div class="tabs"><button :class="{active:surveyTab==='available'}" @click="surveyTab='available'">可填写问卷<span class="count-pill">{{activeSurveys.length}}</span></button><button :class="{active:surveyTab==='mine'}" @click="surveyTab='mine'">我的提交<span class="count-pill">{{mySubmissions.length}}</span></button></div><div v-if="surveyTab==='available'" class="panel-body content-list"><article v-for="s in activeSurveys" :key="s.id" class="panel list-card"><span class="soft-icon"><UiIcon name="clipboard" :size="24"/></span><div class="list-card-main"><h3>{{s.title}}</h3><p>{{s.description}}</p><div class="list-card-meta"><span>版本 V{{s.version}}</span><span>{{s.questions.length}} 道题目</span><span>截止 {{s.end}}</span><span>预计 {{Math.max(2,Math.ceil(s.questions.length*.35))}} 分钟</span><span>{{s.assessmentEnabled?'健康自评 · 审核后生成评估':'服务调查 · 不生成健康评分'}}</span></div></div><div class="list-card-side"><StatusTag :value="surveySubmitted(s)?'已提交':'已发布'"/><button class="btn btn-small" :class="surveySubmitted(s)?'':'btn-primary'" :disabled="surveySubmitted(s)" @click="startSurvey(s)">{{surveySubmitted(s)?'已提交':'填写问卷'}}</button></div></article></div><div v-else class="table-wrap"><table><thead><tr><th>提交编号</th><th>问卷名称</th><th>提交时间</th><th>审核状态</th><th>审核意见</th><th>操作</th></tr></thead><tbody><tr v-for="s in mySubmissions" :key="s.id"><td>{{s.id}}</td><td>{{state.surveys.find(q=>q.id===s.surveyId)?.title}}<small>版本 V{{s.version}}</small></td><td>{{s.createdAt}}</td><td><StatusTag :value="s.status"/></td><td>{{s.comment||'等待审核'}}<small v-if="s.isSimulated" class="simulation-pill">案例资料</small></td><td><button class="link-button" @click="navigate('surveys',{submission:s.id})">查看回答</button></td></tr></tbody></table><div v-if="!mySubmissions.length" class="empty-state"><p>你还没有提交过问卷。</p></div></div></section><div class="notice"><UiIcon name="shield" :size="17"/><p>问卷答案按版本保存。启用健康评估的问卷在医生审核后生成评估；服务反馈仅保存回答与审核结果。自编评估不作为医疗诊断。</p></div></template>
+ <template v-else-if="currentPage==='surveys'"><template v-if="submissionDetail"><div class="appointment-guide-tools"><button class="btn" @click="navigate('surveys');surveyTab='mine'">返回提交列表</button></div><SurveySubmissionDetail :submission="submissionDetail"/></template><section v-else-if="chosenSurvey" class="panel"><div class="survey-intro"><h2>{{chosenSurvey.title}}</h2><p>{{chosenSurvey.description}}　版本 V{{chosenSurvey.version}}<br>带 * 的题目为必答题。填写内容将在提交后由指定医生审核。</p></div><form class="survey-form" @submit.prevent="submitSurvey"><div v-for="(q,i) in chosenSurvey.questions" :key="q.id" class="question"><div class="question-title">{{i+1}}. {{q.title}}<b v-if="q.required" class="required"> *</b><small>{{q.type}}</small></div><textarea v-if="q.type==='文本'" v-model="answers[q.id]" :aria-label="q.title" placeholder="请输入你的想法（选填）" maxlength="500"></textarea><label v-for="o in q.options" v-else :key="o" class="choice"><input v-model="answers[q.id]" :type="q.type==='多选'?'checkbox':'radio'" :name="q.id" :value="o"/>{{o}}</label></div><p v-if="surveyError" class="form-error" role="alert">{{surveyError}}</p><div class="survey-footer"><span class="survey-completion">已填写 {{completedQuestions}} / {{chosenSurvey.questions.length}} 题 · 回答保留当前版本</span><button type="submit" class="btn btn-primary">提交问卷</button></div></form></section><section v-else class="panel"><div class="tabs"><button :class="{active:surveyTab==='available'}" @click="surveyTab='available'">可填写问卷<span class="count-pill">{{activeSurveys.length}}</span></button><button :class="{active:surveyTab==='mine'}" @click="surveyTab='mine'">我的提交<span class="count-pill">{{mySubmissions.length}}</span></button></div><div v-if="surveyTab==='available'" class="panel-body content-list"><article v-for="s in activeSurveys" :key="s.id" class="panel list-card"><span class="soft-icon"><UiIcon name="clipboard" :size="24"/></span><div class="list-card-main"><h3>{{s.title}}</h3><p>{{s.description}}</p><div class="list-card-meta"><span>版本 V{{s.version}}</span><span>{{s.questions.length}} 道题目</span><span>截止 {{s.end}}</span><span>预计 {{Math.max(2,Math.ceil(s.questions.length*.35))}} 分钟</span><span>{{s.assessmentEnabled?'健康自评 · 审核后生成评估':'服务调查 · 不生成健康评分'}}</span></div></div><div class="list-card-side"><StatusTag :value="surveySubmitted(s)?'已提交':'已发布'"/><button class="btn btn-small" :class="surveySubmitted(s)?'':'btn-primary'" :disabled="surveySubmitted(s)" @click="startSurvey(s)">{{surveySubmitted(s)?'已提交':'填写问卷'}}</button></div></article></div><div v-else class="table-wrap"><table><thead><tr><th>提交编号</th><th>问卷名称</th><th>提交时间</th><th>审核状态</th><th>审核意见</th><th>操作</th></tr></thead><tbody><tr v-for="s in mySubmissions" :key="s.id"><td>{{s.id}}</td><td>{{state.surveys.find(q=>q.id===s.surveyId)?.title}}<small>版本 V{{s.version}}</small></td><td>{{s.createdAt}}</td><td><StatusTag :value="s.status"/></td><td>{{s.comment||'等待审核'}}<small v-if="s.isSimulated" class="simulation-pill">案例资料</small></td><td><TableAction @click="navigate('surveys',{submission:s.id})" icon="clipboard">查看回答</TableAction></td></tr></tbody></table><div v-if="!mySubmissions.length" class="empty-state"><p>你还没有提交过问卷。</p></div></div></section><div class="notice"><UiIcon name="shield" :size="17"/><p>问卷答案按版本保存。启用健康评估的问卷在医生审核后生成评估；服务反馈仅保存回答与审核结果。自编评估不作为医疗诊断。</p></div></template>
  <RiskAssessment v-else-if="currentPage==='assessments'" @consult="navigate('consultations');newConsultation($event)"/>
 
  <template v-else-if="currentPage==='profile'"><div class="profile-dashboard" data-testid="student-profile-dashboard">
@@ -106,7 +108,27 @@ watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.
    </div><div class="profile-privacy-note"><UiIcon name="shield" :size="16"/><p>健康背景保存在你的个人资料中。只有你选择“带上资料发起问诊”并提交后，相关内容才会交给负责医生；主动开启智能候诊时，问诊文字会脱敏后发送至深度求索。</p></div><div class="editor-actions"><button class="btn btn-primary" type="submit">保存资料</button><button class="btn" type="button" @click="profile={...state.profile};notify('已恢复已保存的资料。')">恢复修改</button></div></form></section>
    <aside class="profile-support-column">
     <section class="panel profile-followup-panel"><div class="panel-head"><div><h2>健康变化跟进</h2><p>按自己的感受定期记录，便于回顾</p></div><span class="followup-count">{{healthFollowups.length}} 条</span></div><div class="panel-body"><div class="followup-focus"><span>当前关注</span><p>{{profile.currentConcern?.trim()||'先在左侧填写一个想持续观察的问题。'}}</p></div><form class="profile-followup-form" @submit.prevent="recordHealthFollowup"><fieldset><legend>和上次相比</legend><div class="followup-trends"><button v-for="trend in ['好转','差不多','加重']" :key="trend" type="button" :class="[{active:followupTrend===trend},{better:trend==='好转',worse:trend==='加重'}]" :aria-pressed="followupTrend===trend" @click="followupTrend=trend">{{trend}}</button></div></fieldset><label class="field">补充今天的情况<textarea v-model="followupNote" aria-label="补充今天的情况" rows="2" maxlength="1000" placeholder="记录发生时间、频率或对生活的影响"></textarea></label><button class="btn btn-primary btn-small" type="submit"><UiIcon name="plus" :size="14"/>保存本次记录</button></form><div class="followup-history"><h3>最近记录</h3><article v-for="item in healthFollowups.slice(0,5)" :key="item.id"><span class="followup-marker" :class="{better:item.trend==='好转',worse:item.trend==='加重'}"></span><div><div><strong>{{item.trend}}</strong><time>{{item.createdAt}}</time></div><p>{{item.note}}</p></div></article><p v-if="!healthFollowups.length" class="followup-empty">还没有自我记录。保存后会按时间显示在这里。</p></div></div></section>
-    <section class="panel profile-consult-card"><div class="panel-head"><div><h2>和医生 / 智能助手沟通</h2><p>把已有情况带入问诊，后续可继续补充</p></div><span class="ai-status-chip" :class="{available:aiStatus.configured}" role="status"><i></i>{{aiStatus.configured?'智能助手可用':'智能助手暂不可用'}}</span></div><div class="panel-body"><p class="consult-card-copy">提交后由医生接诊。医生未接诊或暂时离开时，你可以在问诊表单中主动开启智能候诊助手；问诊内容和自我记录会留在对话里，方便持续回顾。</p><button class="btn btn-primary profile-consult-cta" @click="startHealthConsultation"><UiIcon name="chat" :size="16"/>带上资料发起问诊</button><p class="urgent-care-note">智能助手不能诊断或开药。突发胸痛、呼吸困难、意识异常等急症，请立即拨打 120，不要等待线上回复。</p><div class="profile-recent-consults"><h3>最近的本人问诊</h3><article v-for="c in realConsultations.slice(0,3)" :key="c.id"><div><strong>{{c.subject}}</strong><time>{{c.createdAt}}</time></div><StatusTag :value="c.status"/><button class="link-button" @click="openConsultation(c)">{{['待接诊','进行中'].includes(c.status)?'继续沟通':'查看记录'}}</button></article><p v-if="!realConsultations.length" class="followup-empty">提交的真实问诊会显示在这里。</p></div></div></section>
+    <section class="panel profile-consult-card">
+     <div class="panel-head"><div><h2>和医生 / 智能助手沟通</h2><p>把已有情况带入问诊，后续可继续补充</p></div><span class="ai-status-chip" :class="{available:aiStatus.configured}" role="status"><i></i>{{aiStatus.configured?'智能助手可用':'智能助手暂不可用'}}</span></div>
+     <div class="panel-body">
+      <p class="consult-card-copy">提交后由医生接诊。医生未接诊或暂时离开时，你可以在问诊表单中主动开启智能候诊助手；问诊内容和自我记录会留在对话里，方便持续回顾。</p>
+      <button class="btn btn-primary profile-consult-cta" @click="startHealthConsultation"><UiIcon name="chat" :size="16"/>带上资料发起问诊</button>
+      <p class="urgent-care-note">智能助手不能诊断或开药。突发胸痛、呼吸困难、意识异常等急症，请立即拨打 120，不要等待线上回复。</p>
+      <div class="profile-recent-consults">
+       <h3>最近的本人问诊</h3>
+       <article v-for="c in realConsultations.slice(0,3)" :key="c.id" :data-consultation-id="c.id">
+        <div class="profile-consult-info">
+         <strong>{{c.subject}}</strong>
+         <div class="profile-consult-meta"><StatusTag :value="c.status"/><time>{{c.createdAt}}</time></div>
+        </div>
+        <TableAction :icon="canContinueConsultation(c)?'chat':'log'" :tone="canContinueConsultation(c)?'primary':'neutral'" @click="openConsultation(c)">
+         {{canContinueConsultation(c)?'继续沟通':'查看记录'}}
+        </TableAction>
+       </article>
+       <p v-if="!realConsultations.length" class="followup-empty">提交的真实问诊会显示在这里。</p>
+      </div>
+     </div>
+    </section>
    </aside>
   </div>
  </div></template>
@@ -162,7 +184,7 @@ watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.
 .followup-marker.worse{background:#d28a54;box-shadow:0 0 0 3px #fff2e8}
 .followup-history article>div>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .followup-history article strong{font-size:10px;color:#56708e}
-.followup-history article time,.profile-recent-consults article time{font-size:9px;color:#98a4b4;white-space:nowrap}
+.followup-history article time{font-size:9px;color:#98a4b4;white-space:nowrap}
 .followup-history article p{font-size:10px;color:#73849a;line-height:1.6;margin:4px 0 0;overflow-wrap:anywhere}
 .followup-empty{font-size:10px;color:#95a2b4;line-height:1.7;margin:0}
 .profile-consult-card .panel-body{padding-top:16px}
@@ -173,12 +195,13 @@ watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.
 .consult-card-copy{font-size:11px;line-height:1.8;color:#71829a;margin:0 0 12px}
 .profile-consult-cta{width:100%;min-height:39px}
 .urgent-care-note{margin:10px 0 0;padding:9px 10px;border-radius:8px;background:#fff8ef;color:#98724b;font-size:10px;line-height:1.65}
-.profile-recent-consults article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;padding:9px 0;border-top:1px solid #f0f3f7;align-items:center}
+.profile-recent-consults article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:11px 0;border-top:1px solid #edf1f6;align-items:center}
 .profile-recent-consults article:first-of-type{border-top:0}
-.profile-recent-consults article>div{min-width:0;display:grid;gap:3px}
-.profile-recent-consults article>div strong{font-size:10px;color:#526985;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.profile-recent-consults article>.link-button{grid-column:2;grid-row:1 / span 2;font-size:10px;white-space:nowrap}
-.profile-recent-consults .status-tag{font-size:9px;padding:2px 6px;justify-self:start}
+.profile-consult-info{min-width:0;display:grid;gap:6px}
+.profile-consult-info strong{font-size:12px;color:#344e6e;line-height:1.55;overflow-wrap:anywhere}
+.profile-consult-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.profile-consult-meta .status-tag{font-size:10px;padding:2px 6px}
+.profile-consult-meta time{font-size:10px;color:#697e99}
 @media(max-width:1150px){.profile-health-layout{grid-template-columns:minmax(0,1.1fr) minmax(300px,.9fr)}.profile-summary{grid-template-columns:minmax(190px,.7fr) minmax(360px,1.5fr) auto;gap:15px;padding:15px}.profile-completion{padding:0 14px}}
 @media(max-width:850px){.profile-health-layout{grid-template-columns:1fr}.profile-support-column{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 @media(max-width:850px){.profile-summary{grid-template-columns:1fr auto}.profile-completion{grid-column:1/-1;grid-row:2;border:0;border-top:1px solid #e7edf6;padding:13px 0 0}.profile-summary-counts{grid-column:2;grid-row:1;display:flex;gap:12px}}
