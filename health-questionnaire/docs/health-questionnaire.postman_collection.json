@@ -1,0 +1,206 @@
+{
+  "info": {
+    "name": "健康问卷模块基础接口",
+    "description": "对应任务卡片：健康问卷模块基础开发。按顺序执行：创建问卷 → 查询详情 → 发布 → 提交 → 查询作答记录。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. 创建问卷",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const response = pm.response.json();",
+              "if (response.code === 0) {",
+              "  pm.collectionVariables.set('questionnaireId', response.data);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":\"健康生活方式问卷\",\"description\":\"用于演示健康问卷基础接口\",\"questions\":[{\"title\":\"您平均每天睡眠时长是多少？\",\"type\":\"SINGLE\",\"required\":true,\"sortOrder\":1,\"options\":[{\"content\":\"少于6小时\"},{\"content\":\"6-8小时\"},{\"content\":\"8小时以上\"}]},{\"title\":\"您平时有哪些运动习惯？\",\"type\":\"MULTIPLE\",\"required\":true,\"sortOrder\":2,\"options\":[{\"content\":\"跑步\"},{\"content\":\"游泳\"},{\"content\":\"基本不运动\"}]},{\"title\":\"您对健康管理还有什么建议？\",\"type\":\"TEXT\",\"required\":false,\"sortOrder\":3}]}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/questionnaires"
+        }
+      }
+    },
+    {
+      "name": "2. 查询问卷详情（提取题目和选项 id）",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const data = pm.response.json().data;",
+              "const single = data.questions.find(q => q.type === 'SINGLE');",
+              "const multiple = data.questions.find(q => q.type === 'MULTIPLE');",
+              "const text = data.questions.find(q => q.type === 'TEXT');",
+              "pm.collectionVariables.set('singleQuestionId', single.id);",
+              "pm.collectionVariables.set('singleOptionId', single.options[0].id);",
+              "pm.collectionVariables.set('multiQuestionId', multiple.id);",
+              "pm.collectionVariables.set('multiOption1', multiple.options[0].id);",
+              "pm.collectionVariables.set('multiOption2', multiple.options[1].id);",
+              "pm.collectionVariables.set('textQuestionId', text.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/questionnaires/{{questionnaireId}}"
+        }
+      }
+    },
+    {
+      "name": "3. 发布问卷",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\":1}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/questionnaires/{{questionnaireId}}/status"
+        }
+      }
+    },
+    {
+      "name": "4. 提交答卷",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const response = pm.response.json();",
+              "if (response.code === 0) {",
+              "  pm.collectionVariables.set('recordId', response.data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"respondent\":\"{{respondent}}\",\"answers\":[{\"questionId\":{{singleQuestionId}},\"optionIds\":[{{singleOptionId}}]},{\"questionId\":{{multiQuestionId}},\"optionIds\":[{{multiOption1}},{{multiOption2}}]},{\"questionId\":{{textQuestionId}},\"textAnswer\":\"保证充足睡眠并坚持运动\"}]}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/questionnaires/{{questionnaireId}}/submissions"
+        }
+      }
+    },
+    {
+      "name": "5. 查询单次作答详情",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/submissions/{{recordId}}"
+        }
+      }
+    },
+    {
+      "name": "6. 分页查询某问卷的作答记录",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/questionnaires/{{questionnaireId}}/submissions?page=1&size=10"
+        }
+      }
+    },
+    {
+      "name": "7. 分页查询问卷",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/questionnaires?page=1&size=10"
+        }
+      }
+    },
+    {
+      "name": "8. 查询题目列表",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/questionnaires/{{questionnaireId}}/questions"
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "respondent",
+      "value": "刘勇志"
+    },
+    {
+      "key": "questionnaireId",
+      "value": ""
+    },
+    {
+      "key": "recordId",
+      "value": ""
+    },
+    {
+      "key": "singleQuestionId",
+      "value": ""
+    },
+    {
+      "key": "singleOptionId",
+      "value": ""
+    },
+    {
+      "key": "multiQuestionId",
+      "value": ""
+    },
+    {
+      "key": "multiOption1",
+      "value": ""
+    },
+    {
+      "key": "multiOption2",
+      "value": ""
+    },
+    {
+      "key": "textQuestionId",
+      "value": ""
+    }
+  ]
+}
