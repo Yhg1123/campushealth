@@ -9,7 +9,8 @@ import static cn.campushealth.Database.*;
 @Service
 public class WorkspaceService {
     final Database db;final DoctorPresence presence;final DoctorAttendance attendance;final PosterService posters;
-    public WorkspaceService(Database db,DoctorPresence presence,DoctorAttendance attendance,PosterService posters){this.db=db;this.presence=presence;this.attendance=attendance;this.posters=posters;}
+    private final AppointmentRepository appointmentRepository;
+    public WorkspaceService(Database db,DoctorPresence presence,DoctorAttendance attendance,PosterService posters,AppointmentRepository appointmentRepository){this.appointmentRepository=appointmentRepository;this.db=db;this.presence=presence;this.attendance=attendance;this.posters=posters;}
     public List<Map<String,Object>> rows(String sql,Object...args){var rows=db.list(sql,args);for(var row:rows){for(var key:new ArrayList<>(row.keySet())){Object value=row.get(key);if(value instanceof Timestamp)row.put(key,format(value));else if(value instanceof java.sql.Date)row.put(key,value.toString());if(Set.of("enabled","assessmentEnabled","required","mustChangePassword","isSimulated","aiEnabled").contains(key))row.put(key,bool(value));}for(String field:List.of("values","questionSnapshot","surveySnapshot","ruleSnapshot","inputSnapshot","guide","scoring","dimensions","hospitalSnapshot")){if(row.get(field)!=null)row.put(field,db.decode(row.get(field)));}}return rows;}
     public static String roleLabel(String role){return switch(role){case "student"->"学生";case "doctor"->"医生";default->"管理员";};}
     public List<Map<String,Object>> users(String where,Object...args){var result=rows("SELECT id,name,username AS number,role,department,phone,hospital_id AS hospitalId,enabled,version,must_change_password AS mustChangePassword,registration_status AS registrationStatus,registration_note AS registrationNote,registration_requested_at AS registrationRequestedAt FROM sys_users "+where,args);for(var user:result)user.put("role",roleLabel(str(user,"role")));return result;}
@@ -56,10 +57,9 @@ public class WorkspaceService {
         result.put("doctorAttendance",attendance.mine(actor));
         result.put("doctorAvailability",attendance.directory());
         result.put("hospitals",rows("SELECT id,name,address,phone,hours,enabled,version,service_kind AS kind,description FROM hospitals ORDER BY id"));
-        result.put("examTypes",rows("SELECT id,name,description,duration,preparation,service_flow AS serviceFlow,enabled,version FROM exam_types ORDER BY id"));
-        result.put("schedules",rows("SELECT id,hospital_id AS hospitalId,type_id AS typeId,exam_date AS date,start_time AS start,end_time AS end,capacity,reserved,status,doctor_id AS doctorId,checkin_location AS checkinLocation,notes,version FROM exam_schedules ORDER BY exam_date,start_time,id"));
-        String appointmentScope=admin?"":student?" WHERE student_id=?":" WHERE schedule_id IN (SELECT id FROM exam_schedules WHERE hospital_id=? AND (doctor_id=? OR doctor_id IS NULL))";
-        result.put("appointments",rows("SELECT id,student_id AS studentId,schedule_id AS scheduleId,status,reason,created_at AS createdAt,exam_date AS examDate,guide_snapshot AS guide,is_simulated AS isSimulated,(SELECT er.doctor_id FROM exam_results er WHERE er.appointment_id=appointments.id) AS resultDoctorId,version FROM appointments"+appointmentScope+" ORDER BY created_at DESC,id DESC",admin?new Object[]{}:student?new Object[]{actor.id()}:new Object[]{actor.hospitalId(),actor.id()}));
+        result.put("examTypes",appointmentRepository.examTypes());
+        result.put("schedules",appointmentRepository.schedules());
+        result.put("appointments",appointmentRepository.appointments(actor));
         result.put("consultations",admin?consultations(actor,""):student?consultations(actor,"WHERE c.student_id=?",actor.id()):consultations(actor,"WHERE c.doctor_id=? OR (c.status='待接诊' AND c.doctor_id IS NULL)",actor.id()));
         String placeholders=allowed.isEmpty()?"'__none__'":String.join(",",Collections.nCopies(allowed.size(),"?"));
         result.put("records",rows("SELECT id,student_id AS studentId,type,title,record_date AS date,source_id AS sourceId,operator_name AS operator,summary,values_json AS `values` FROM health_records WHERE student_id IN ("+placeholders+") ORDER BY record_date DESC,id DESC",allowed.toArray()));
