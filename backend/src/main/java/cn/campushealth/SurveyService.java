@@ -9,8 +9,8 @@ import static cn.campushealth.ApiException.*;
 
 @Service
 public class SurveyService {
-    final Database db;final AuthService auth;final WorkspaceService views;final SeedLoader questions;final LifestyleAssessment lifestyle;
-    public SurveyService(Database db,AuthService auth,WorkspaceService views,SeedLoader questions,LifestyleAssessment lifestyle){this.db=db;this.auth=auth;this.views=views;this.questions=questions;this.lifestyle=lifestyle;}
+    final Database db;final AuthService auth;final WorkspaceService views;final QuestionnaireQuestions questions;final LifestyleAssessment lifestyle;
+    public SurveyService(Database db,AuthService auth,WorkspaceService views,QuestionnaireQuestions questions,LifestyleAssessment lifestyle){this.db=db;this.auth=auth;this.views=views;this.questions=questions;this.lifestyle=lifestyle;}
     void doctor(String id){require(db.count("SELECT COUNT(*) FROM sys_users WHERE id=? AND role='doctor' AND enabled=TRUE",id)==1,"请选择有效的审核医生。");}
     public List<Map<String,Object>> validateQuestions(Object input){require(input instanceof List<?> list&&!list.isEmpty()&&list.size()<=50,"问卷需包含 1–50 道题目。");var values=db.objects(input);var ids=new HashSet<String>();for(var q:values){String id=text(q,"id",48);require(ids.add(id),"题目编号重复。");q.put("title",text(q,"title",400));require(Set.of("单选","多选","文本").contains(str(q,"type")),"题型无效。");require(q.get("required") instanceof Boolean,"请设置题目是否必答。");require(q.get("options") instanceof List<?>,"题目选项无效。");List<?> options=(List<?>)q.get("options");if(!str(q,"type").equals("文本")){require(options.size()>=2&&options.size()<=12,"选择题需包含 2–12 个选项。");var unique=new HashSet<String>();for(Object option:options){require(option instanceof String,"选项格式无效。");String value=option.toString().trim();require(!value.isEmpty()&&value.length()<=200&&unique.add(value),"选项必须非空且不重复。");}q.put("options",options.stream().map(o->o.toString().trim()).toList());}else q.put("options",List.of());}return values;}
     @Transactional public Object save(Actor actor,Map<String,Object> request){
@@ -19,12 +19,13 @@ public class SurveyService {
         if(requested.isEmpty()){
             if(series.isEmpty()){series=id;version=1;}else{var prior=db.list("SELECT id,version FROM questionnaires WHERE series_code=? ORDER BY id FOR UPDATE",series);require(!prior.isEmpty(),"来源问卷系列不存在。");version=prior.stream().mapToInt(r->((Number)r.get("version")).intValue()).max().orElse(0)+1;}
             db.insert("questionnaires",map("id",id,"series_code",series,"title",title,"description",description,"version",version,"status","草稿","start_date",start.toString(),"end_date",end.toString(),"reviewer_id",reviewer,"assessment_enabled",bool(request.get("assessmentEnabled")),"assessment_method",method));
+            questions.insert(id,list);
         }else{
             var prior=db.one("SELECT * FROM questionnaires WHERE id=? FOR UPDATE",id);conflict(str(prior,"status").equals("草稿"),"已发布问卷不可覆盖，请创建新版本。");
             db.update("UPDATE questionnaires SET title=?,description=?,start_date=?,end_date=?,reviewer_id=?,assessment_enabled=?,assessment_method=? WHERE id=?",title,description,start.toString(),end.toString(),reviewer,bool(request.get("assessmentEnabled")),method,id);
-            db.update("DELETE FROM questionnaire_options WHERE question_id IN (SELECT id FROM questionnaire_questions WHERE questionnaire_id=?)",id);db.update("DELETE FROM questionnaire_questions WHERE questionnaire_id=?",id);
+            questions.replace(id,list);
         }
-        questions.insertQuestions(id,list);auth.audit(actor,"保存问卷草稿",id);return Map.of("id",id);
+        auth.audit(actor,"保存问卷草稿",id);return Map.of("id",id);
     }
     @Transactional public void publish(Actor actor,String id){actor.require("admin");var s=db.one("SELECT * FROM questionnaires WHERE id=? FOR UPDATE",id);conflict(str(s,"status").equals("草稿"),"只有草稿可以发布。");require(!LocalDate.parse(str(s,"end_date")).isBefore(today()),"截止日期已过，请先修改草稿。");doctor(str(s,"reviewer_id"));var validated=validateQuestions(views.survey(id).get("questions"));if(str(s,"assessment_method").equals(LifestyleAssessment.METHOD))lifestyle.validate(validated);db.update("UPDATE questionnaires SET status='已关闭' WHERE series_code=? AND status='已发布'",s.get("series_code"));db.update("UPDATE questionnaires SET status='已发布' WHERE id=?",id);auth.audit(actor,"发布问卷 V"+s.get("version"),id);}
     @Transactional public void close(Actor actor,String id){actor.require("admin");conflict(db.update("UPDATE questionnaires SET status='已关闭' WHERE id=? AND status='已发布'",id)==1,"只有已发布问卷可以关闭。");auth.audit(actor,"关闭问卷",id);}

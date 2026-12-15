@@ -14,11 +14,11 @@ import static cn.campushealth.Database.*;
 @Component @Order(100)
 public class QuestionnaireExamples implements ApplicationRunner {
     static final String PACKAGE="campus-questionnaire-examples-v1";
-    final Database db;final SeedLoader seed;final LifestyleAssessment lifestyle;final AuthService auth;
-    public QuestionnaireExamples(Database db,SeedLoader seed,LifestyleAssessment lifestyle,AuthService auth){this.db=db;this.seed=seed;this.lifestyle=lifestyle;this.auth=auth;}
+    final Database db;final QuestionnaireQuestions questions;final LifestyleAssessment lifestyle;final AuthService auth;
+    public QuestionnaireExamples(Database db,QuestionnaireQuestions questions,LifestyleAssessment lifestyle,AuthService auth){this.db=db;this.questions=questions;this.lifestyle=lifestyle;this.auth=auth;}
     void questionnaire(String id,String series,int version,String status,Map<String,Object> template,String doctor,LocalDate start,LocalDate end){
         db.insert("questionnaires",map("id",id,"series_code",series,"title",template.get("title"),"description",template.get("description"),"version",version,"status",status,"start_date",start.toString(),"end_date",end.toString(),"reviewer_id",doctor,"assessment_enabled",template.get("assessmentEnabled"),"assessment_method",template.get("assessmentMethod")));
-        seed.insertQuestions(id,db.objects(template.get("questions")));
+        questions.insert(id,db.objects(template.get("questions")));
     }
     @Override @Transactional public void run(ApplicationArguments args)throws Exception{
         if(db.count("SELECT COUNT(*) FROM data_packages WHERE package_key=?",PACKAGE)>0)return;

@@ -16,10 +16,10 @@ import static cn.campushealth.Database.*;
 @Component
 @org.springframework.core.annotation.Order(0)
 public class SeedLoader implements ApplicationRunner {
-    final Database db;final AuthService auth;
+    final Database db;final AuthService auth;final QuestionnaireQuestions questions;
     @Value("${campus.initial-password}") String password;
     long offset;
-    public SeedLoader(Database db,AuthService auth){this.db=db;this.auth=auth;}
+    public SeedLoader(Database db,AuthService auth,QuestionnaireQuestions questions){this.db=db;this.auth=auth;this.questions=questions;}
     String day(Object value){return LocalDate.parse(value.toString().substring(0,10)).plusDays(offset).toString();}
     Timestamp time(Object value){String s=value.toString();if(s.length()==11)s="2026-"+s;return Timestamp.valueOf(LocalDateTime.parse(s.substring(0,16).replace(' ','T')).plusDays(offset));}
     List<Map<String,Object>> items(Map<String,Object> data,String key){return db.objects(data.get(key));}
@@ -48,7 +48,7 @@ public class SeedLoader implements ApplicationRunner {
         }
         for(var s:items(data,"surveys")){
             db.insert("questionnaires",map("id",s.get("id"),"series_code",s.getOrDefault("seriesCode",s.get("id")),"title",s.get("title"),"description",s.get("description"),"version",s.get("version"),"status",s.get("status"),"start_date",day(s.get("start")),"end_date",day(s.get("end")),"reviewer_id",s.get("reviewerId"),"assessment_enabled",bool(s.get("assessmentEnabled"))));
-            insertQuestions(str(s,"id"),db.objects(s.get("questions")));
+            questions.insert(str(s,"id"),db.objects(s.get("questions")));
         }
         for(var s:items(data,"submissions")){
             var metadata=db.object(s.get("surveySnapshot"));metadata.put("isSimulated",true);
@@ -68,5 +68,4 @@ public class SeedLoader implements ApplicationRunner {
         for(var b:items(data,"banners"))db.insert("homepage_banners",map("id",b.get("id"),"title",b.get("title"),"subtitle",b.get("subtitle"),"theme",b.get("theme"),"sort_order",b.get("sort"),"enabled",b.get("enabled")));
         auth.audit(null,"初始化六位组员测试资料","database");
     }
-    public void insertQuestions(String questionnaireId,List<Map<String,Object>> questions){int i=0;for(var q:questions){String questionId=questionnaireId+":"+str(q,"id");db.insert("questionnaire_questions",map("id",questionId,"questionnaire_id",questionnaireId,"question_code",q.get("id"),"title",q.get("title"),"kind",q.get("type"),"required",bool(q.get("required")),"scoring_json",q.get("scoring")==null?null:db.encode(q.get("scoring")),"sort_order",i++));int j=0;for(Object option:(List<?>)q.get("options"))db.insert("questionnaire_options",map("question_id",questionId,"value",option.toString(),"sort_order",j++));}}
 }
