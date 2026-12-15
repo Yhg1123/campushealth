@@ -45,15 +45,15 @@ public class AuthService {
         ApiException.require(phone.matches("[0-9+*\\-\\s]{7,20}")&&phone.chars().filter(Character::isDigit).count()>=7,"请输入有效联系电话（至少7位数字）。");
         ApiException.require(username.matches("[A-Za-z0-9][A-Za-z0-9_.@-]{3,63}"),"账号需为 4–64 位字母、数字或 . _ @ -，并以字母或数字开头。");
         passwordPolicy(password);ApiException.require(password.equals(confirmation),"两次输入的密码不一致。");
-        if(users.findByUsername(username)!=null)throw new ApiException(409,"该账号已存在，请直接登录或更换账号。");
+        if(users.usernameExists(username))throw new ApiException(409,"该账号已存在，请直接登录或更换账号。");
         boolean automatic=role.equals("student");String hospital=null;if(role.equals("doctor")){hospital=text(values,"hospitalId",48);ApiException.require(db.count("SELECT COUNT(*) FROM hospitals WHERE id=? AND enabled=TRUE AND service_kind='campus'",hospital)==1,"请选择校医院的有效科室。");department=str(db.one("SELECT name FROM hospitals WHERE id=?",hospital),"name");}
         String id=id(automatic?"S":"RG");
         db.insert("sys_users",map("id",id,"username",username,"password_hash",hashPassword(password),"role",role,"name",name,"department",department,"phone",phone,"hospital_id",hospital,"enabled",automatic,"must_change_password",false,"registration_status",automatic?"approved":"pending","registration_requested_at",now()));
         if(automatic)db.insert("student_profiles",map("user_id",id));
-        var user=db.one("SELECT * FROM sys_users WHERE id=?",id);
-        audit(Actor.from(user),automatic?"注册学生账号":"提交账号注册申请",id);if(!automatic)return map("pendingApproval",true,"message","申请已提交，管理员审核通过后可登录。","username",username,"role",role);
+        var actor=Actor.from(db.one("SELECT * FROM sys_users WHERE id=?",id));
+        audit(actor,automatic?"注册学生账号":"提交账号注册申请",id);if(!automatic)return map("pendingApproval",true,"message","申请已提交，管理员审核通过后可登录。","username",username,"role",role);
         attempts.remove(address+":"+username);
-        return createSession(user,request,response);
+        return createSession(actor,request,response);
     }
     @Transactional
     public Map<String,Object> login(Map<String,Object> values,HttpServletRequest request,HttpServletResponse response){
@@ -61,19 +61,20 @@ public class AuthService {
         long now=System.currentTimeMillis();Attempt attempt=attempts.get(bucket);
         if(attempt!=null&&now-attempt.since<60_000&&attempt.count>=8)throw new ApiException(429,"登录尝试过多，请一分钟后重试。");
         if(attempts.size()>10000)attempts.entrySet().removeIf(e->now-e.getValue().since>60_000);
-        var user=users.findByUsername(username);
+        var row=users.findByUsername(username);
+        var account=row==null?null:LoginAccount.fromRow(row);
         String fallback="$2a$11$yqGgG47MkiHcG6I1GZTJnu/C/mrS3JW3YhS9Si6a8AcjPZXi3Gg6a";
-        boolean valid=passwords.matches(password,user==null?fallback:str(user,"password_hash"));
-        if(valid&&user!=null&&!bool(user.get("enabled"))&&Set.of("pending","rejected").contains(str(user,"registration_status")))throw new ApiException(403,str(user,"registration_status").equals("pending")?"注册申请正在等待管理员审核。":"注册申请未通过，请联系管理员了解原因。");
-        if(!valid||user==null||!bool(user.get("enabled"))){attempts.compute(bucket,(k,a)->a==null||now-a.since>60_000?new Attempt(1,now):new Attempt(a.count+1,a.since));throw new ApiException(401,"账号、密码不正确或账号已停用。");}
+        boolean valid=passwords.matches(password,account==null?fallback:account.passwordHash());
+        if(valid&&account!=null&&!account.enabled()&&Set.of("pending","rejected").contains(account.registrationStatus()))throw new ApiException(403,account.registrationStatus().equals("pending")?"注册申请正在等待管理员审核。":"注册申请未通过，请联系管理员了解原因。");
+        if(!valid||account==null||!account.enabled()){attempts.compute(bucket,(k,a)->a==null||now-a.since>60_000?new Attempt(1,now):new Attempt(a.count+1,a.since));throw new ApiException(401,"账号、密码不正确或账号已停用。");}
         // Identity always comes from the verified database account, never from a caller-selected role.
-        attempts.remove(bucket);return createSession(user,request,response);
+        attempts.remove(bucket);return createSession(account.actor(),request,response);
     }
-    private Map<String,Object> createSession(Map<String,Object> user,HttpServletRequest request,HttpServletResponse response){
+    private Map<String,Object> createSession(Actor actor,HttpServletRequest request,HttpServletResponse response){
         String token=token(),csrf=token();
         String previous=cookie(request);if(previous.length()==64)db.update("DELETE FROM auth_sessions WHERE token_hash=?",hash(previous));
-        db.insert("auth_sessions",map("token_hash",hash(token),"user_id",user.get("id"),"csrf_token",csrf,"expires_at",java.sql.Timestamp.from(Instant.now().plus(Duration.ofHours(8))),"created_at",now()));
-        setCookie(response,token,Duration.ofHours(8));Actor actor=Actor.from(user);audit(actor,"登录系统",actor.id());return map("user",actor.view(),"csrfToken",csrf);
+        db.insert("auth_sessions",map("token_hash",hash(token),"user_id",actor.id(),"csrf_token",csrf,"expires_at",java.sql.Timestamp.from(Instant.now().plus(Duration.ofHours(8))),"created_at",now()));
+        setCookie(response,token,Duration.ofHours(8));audit(actor,"登录系统",actor.id());return map("user",actor.view(),"csrfToken",csrf);
     }
     public void logout(HttpServletRequest request,HttpServletResponse response){String token=cookie(request);if(token.length()==64)db.update("DELETE FROM auth_sessions WHERE token_hash=?",hash(token));setCookie(response,"",Duration.ZERO);}
     @Transactional
