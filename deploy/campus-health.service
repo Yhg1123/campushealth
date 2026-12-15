@@ -1,8 +1,8 @@
 [Unit]
 Description=Campus Health Spring Boot API
 After=network-online.target mysql.service
-Wants=network-online.target
-Requires=mysql.service
+# Keep the API running while MySQL restarts during package updates.
+Wants=network-online.target mysql.service
 
 [Service]
 Type=simple
