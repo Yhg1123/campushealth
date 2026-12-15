@@ -3,6 +3,7 @@ import {testPosters} from './test-posters.mjs'
 import {testAssistant} from './test-assistant.mjs'
 import {testAttendance} from './test-attendance.mjs'
 import {assertDepartmentCatalog} from './test-department-catalog.mjs'
+import {assertDatabaseSchema} from './test-database-schema.mjs'
 import {startAiTestProvider} from './ai-test-provider.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
@@ -34,6 +35,8 @@ try{
  assert.match(testName,/^campus_health_test_[0-9a-f]+$/)
  await databaseQuery(`CREATE DATABASE ${testName} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON ${testName}.* TO 'campus_health'@'127.0.0.1'`);created=true
  for(let p=18080;p<18100;p++)if(await available(p)){port=p;break}assert.ok(port);await start()
+ await assertDatabaseSchema({schema:testName,databaseQuery})
+ mark('完整执行数据库迁移，核对业务外键、字段类型、索引与关联测试数据')
  const anonymous=new Client();await anonymous.request('/workspace',{expect:401})
  await anonymous.post('/auth/login',{username:'DEMO-S001',password:'wrong'},401)
  const admin=await new Client().login('DEMO-A001'),s1=await new Client().login('DEMO-S001'),s2=await new Client().login('DEMO-S002'),d1=await new Client().login('DEMO-D001'),d2=await new Client().login('DEMO-D002')
