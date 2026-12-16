@@ -15,11 +15,33 @@ import static cn.campushealth.BusinessController.ok;
 @RequestMapping("/api")
 public class ConsultationController {
     private final ConsultationService consultations;
+    private final ConsultationSessionService sessions;
     private final WorkspaceService views;
 
-    public ConsultationController(ConsultationService consultations, WorkspaceService views) {
+    public ConsultationController(ConsultationService consultations, ConsultationSessionService sessions, WorkspaceService views) {
         this.consultations = consultations;
+        this.sessions = sessions;
         this.views = views;
+    }
+
+    @GetMapping("/consultations")
+    public Object list(@RequestAttribute Actor actor) {
+        return sessions.list(actor);
+    }
+
+    @GetMapping("/consultations/pending")
+    public Object pending(@RequestAttribute Actor actor) {
+        return sessions.pending(actor);
+    }
+
+    @GetMapping("/consultations/{id}")
+    public Object detail(@RequestAttribute Actor actor, @PathVariable String id) {
+        return sessions.detail(actor, id);
+    }
+
+    @GetMapping("/consultations/{id}/messages")
+    public Object messages(@RequestAttribute Actor actor, @PathVariable String id) {
+        return sessions.messages(actor, id);
     }
 
     @PostMapping("/consultations")

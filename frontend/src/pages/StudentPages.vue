@@ -21,6 +21,7 @@ const titles=computed(()=>({overview:'你好，'+state.profile.name,doctors:'找
 const myAppointments=computed(()=>state.appointments.filter(x=>x.studentId===currentUser.value.id))
 const myConsultations=computed(()=>state.consultations.filter(x=>x.studentId===currentUser.value.id))
 const realConsultations=computed(()=>myConsultations.value.filter(x=>!x.isSimulated))
+const consultStatusCounts=computed(()=>{const list=realConsultations.value;return{waiting:list.filter(x=>x.status==='待接诊').length,active:list.filter(x=>x.status==='进行中').length,closed:list.filter(x=>x.status==='已结束').length}})
 const healthFollowups=computed(()=>state.healthFollowups||[])
 const profileCompletion=computed(()=>{
  const fields=[
@@ -81,6 +82,11 @@ watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.
   <div class="notice"><UiIcon name="info" :size="16"/><p><strong>预约小提示：</strong>请按预约时段到场，携带学生证。已确认预约请于体检前一天18:00前取消；检查准备要求以体检中心通知为准。可用名额以提交时的实时结果为准。</p></div>
  </template>
  <template v-else-if="currentPage==='consultations'">
+  <div class="stats-grid" aria-label="我的问诊状态">
+   <div class="panel stat"><div><p class="stat-label">待接诊</p><strong class="stat-value">{{String(consultStatusCounts.waiting).padStart(2,'0')}}<small>项</small></strong><p class="stat-note">等待医生接诊</p></div><span class="soft-icon amber"><UiIcon name="chat" :size="22"/></span></div>
+   <div class="panel stat"><div><p class="stat-label">进行中</p><strong class="stat-value">{{String(consultStatusCounts.active).padStart(2,'0')}}<small>项</small></strong><p class="stat-note">已由医生接诊</p></div><span class="soft-icon blue"><UiIcon name="pulse" :size="22"/></span></div>
+   <div class="panel stat"><div><p class="stat-label">已结束</p><strong class="stat-value">{{String(consultStatusCounts.closed).padStart(2,'0')}}<small>项</small></strong><p class="stat-note">问诊记录可回顾</p></div><span class="soft-icon"><UiIcon name="folder" :size="22"/></span></div>
+  </div>
   <section class="panel">
    <ConsultationWorkspace :conversations="myConsultations" :conversation="conversation" mode="student" list-title="我的问诊" v-model:reply="reply" :error="chatError" :send="send" @select="conversationId=$event;chatError=''">
     <template #actions><button v-if="conversation?.status==='待接诊'" class="btn btn-small" @click="withdraw(conversation)">撤销问诊</button></template>
