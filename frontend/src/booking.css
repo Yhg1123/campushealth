@@ -140,3 +140,9 @@
   .booking-selection { padding: 18px; }
   .booking-selection-empty { padding: 20px 0; }
 }
+
+.booking-project { padding: 16px 18px; background: #f3f9f8; border-left: 3px solid #12837a; color: #254b49; font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+.booking-project span { margin-left: 12px; color: #116b64; }
+.booking-project p { margin: 5px 0 0; white-space: pre-line; }
+.booking-project summary { margin-top: 6px; color: #116b64; cursor: pointer; }
+.booking-slot-info { margin-top: 6px; line-height: 1.5; overflow-wrap: anywhere; }

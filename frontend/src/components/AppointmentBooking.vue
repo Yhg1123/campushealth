@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch, nextTick } from 'vue'
+import { api } from '../api.mjs'
 import CheckupGuide from './CheckupGuide.vue'
 import UiIcon from './UiIcon.vue'
 import DoctorVisitStatus from './DoctorVisitStatus.vue'
@@ -11,9 +12,16 @@ const props = defineProps({ schedules: {type:Array,default:()=>[]}, appointments
 const emit = defineEmits(['book'])
 const hospital = ref(''), examType = ref(''), selectedDate = ref(''), selectedId = ref(''), rangeStart = ref(props.today)
 const view = ref('overview'), availableOnly = ref(false)
-const requestedDoctor=computed(()=>routeQuery.value.doctor||'')
+const doctorFilter=ref(''), datePinned=ref(false)
+const requestedDoctor=computed(()=>routeQuery.value.doctor||doctorFilter.value)
+const doctors=computed(()=>{
+  const ids=new Set(props.schedules.filter(s=>(!hospital.value||s.hospitalId===hospital.value)&&(!examType.value||s.typeId===examType.value)).map(s=>s.doctorId))
+  return state.users.filter(u=>ids.has(u.id)&&u.enabled)
+})
+watch(doctors,list=>{if(!list.some(u=>u.id===doctorFilter.value))doctorFilter.value=''})
+const project=computed(()=>state.examTypes.find(t=>t.id===examType.value))
 const doctorSlots=computed(()=>props.schedules.filter(s=>!requestedDoctor.value||s.doctorId===requestedDoctor.value))
-const availableTypes = computed(() => state.examTypes.filter(t=>t.enabled&&(!hospital.value||doctorSlots.value.some(s=>s.hospitalId===hospital.value&&s.typeId===t.id))))
+const availableTypes = computed(() => state.examTypes.filter(t=>t.enabled&&(!hospital.value||props.schedules.some(s=>s.hospitalId===hospital.value&&s.typeId===t.id))))
 const filtered = computed(() => doctorSlots.value.filter(s => (!hospital.value || s.hospitalId===hospital.value) && (!examType.value || s.typeId===examType.value)))
 const availability = s => slotState(s,props.appointments,props.today,state.serverTime || '')
 const dateMap = computed(() => {
@@ -27,7 +35,24 @@ const days = computed(() => Array.from({length:7},(_,i)=>{
   const label=available?`${available}个时段`:slots.some(s=>availability(s)==='booked')?'已预约':slots.some(s=>availability(s)==='full')?'已满额':slots.length?'已结束':'暂无时段'
   return {date,slots,available,label,day:Number(date.slice(8)),week:date===props.today?'今天':weekday(date),full:!available&&slots.length>0}
 }))
-const daySlots = computed(() => filtered.value.filter(s=>s.date===selectedDate.value))
+const dailyResults=ref(null), queryError=ref(''), retry=ref(0)
+const daySlots=computed(()=>dailyResults.value??filtered.value.filter(s=>s.date===selectedDate.value))
+watch([selectedDate,examType,hospital,requestedDoctor,()=>props.schedules,retry],async([date,typeId,hospitalId,doctorId],_,onCleanup)=>{
+  let current=true
+  onCleanup(()=>{current=false})
+  dailyResults.value=null
+  queryError.value=''
+  if(!date)return
+  try{
+    const params=new URLSearchParams({date,typeId,hospitalId,doctorId})
+    const slots=await api('/appointments/schedules?'+params)
+    if(!current)return
+    dailyResults.value=slots
+    if(selectedId.value&&!slots.some(s=>s.id===selectedId.value&&availability(s)==='available'))selectedId.value=''
+  }catch(error){
+    if(current)queryError.value='排班刷新失败，当前显示上次加载的排班。'
+  }
+})
 const displayedSlots = computed(() => daySlots.value.filter(s=>!availableOnly.value||availability(s)==='available'))
 const board = computed(() => buildBookingBoard(displayedSlots.value))
 const availableCount = computed(() => daySlots.value.filter(s=>availability(s)==='available').length)
@@ -47,21 +72,22 @@ function selectDate(date) {
   selectedDate.value=date;selectedId.value=''
   if (date && (date<rangeStart.value || date>addDays(rangeStart.value,6))) rangeStart.value=date
 }
+function pickDate(date) { datePinned.value=!!date;selectDate(date) }
 function dateChanged(event) {
   const value=event.target.value
   if(value && value<props.today) { event.target.value=selectedDate.value;return }
-  selectDate(value)
+  pickDate(value)
 }
-function nearest() { if(firstDate.value) selectDate(firstDate.value) }
+function nearest() { datePinned.value=false;if(firstDate.value) selectDate(firstDate.value) }
 function shiftRange(delta) {
   const next=addDays(rangeStart.value,delta)
   rangeStart.value=next<props.today?props.today:next
 }
-function reset() { if(requestedDoctor.value||routeQuery.value.hospital||routeQuery.value.type||routeQuery.value.schedule)navigate('appointments');hospital.value='';examType.value='';availableOnly.value=false;selectedId.value='';rangeStart.value=props.today;nearest() }
+function reset() { doctorFilter.value='';datePinned.value=false;if(routeQuery.value.doctor||routeQuery.value.hospital||routeQuery.value.type||routeQuery.value.schedule)navigate('appointments');hospital.value='';examType.value='';availableOnly.value=false;selectedId.value='';rangeStart.value=props.today;nearest() }
 function choose(slot) { if(availability(slot)==='available')selectedId.value=slot.id }
 function book() { if(canBook.value)emit('book',selected.value) }
 function statusText(slot) { return {available:`余 ${remaining(slot)} 个名额`,booked:'已预约',full:'已满额',ended:'已结束',closed:'已关闭'}[availability(slot)] }
-watch([hospital,examType],()=>{selectedId.value='';rangeStart.value=props.today;selectedDate.value='';nearest()})
+watch([hospital,examType,doctorFilter],()=>{selectedId.value='';if(datePinned.value)return;rangeStart.value=props.today;selectedDate.value='';nearest()})
 watch(availableTypes,types=>{if(examType.value&&!types.some(t=>t.id===examType.value))examType.value=''}, {deep:true})
 watch([filtered,()=>props.appointments,()=>state.serverTime],()=>{
   if(!selectedDate.value)nearest()
@@ -73,19 +99,27 @@ watch(()=>[routeQuery.value.doctor,routeQuery.value.hospital,routeQuery.value.sc
 
 <template>
   <div class="appointment-booking" :class="{'has-selection':canBook}">
-    <div v-if="requestedDoctor" class="booking-doctor-context" aria-label="当前医生排班筛选"><UiIcon name="user" :size="16"/><span>正在查看 {{userName(requestedDoctor)}} 的体检排班</span><DoctorVisitStatus :doctor-id="requestedDoctor"/><button class="link-button" @click="reset">查看全部医生</button></div>
+    <div v-if="routeQuery.doctor" class="booking-doctor-context" aria-label="当前医生排班筛选"><UiIcon name="user" :size="16"/><span>正在查看 {{userName(requestedDoctor)}} 的体检排班</span><DoctorVisitStatus :doctor-id="requestedDoctor"/><button class="link-button" @click="reset">查看全部医生</button></div>
     <div class="booking-service-filters">
       <label class="filter-field">校内科室<select v-model="hospital" aria-label="校内科室"><option value="">全部科室</option><option v-for="h in state.hospitals.filter(h=>h.enabled&&h.kind==='campus')" :key="h.id" :value="h.id">{{h.name}}</option></select></label>
       <label class="filter-field">体检类型<select v-model="examType" aria-label="体检类型"><option value="">全部体检类型</option><option v-for="t in availableTypes" :key="t.id" :value="t.id">{{t.name}}</option></select></label>
+      <label v-if="!routeQuery.doctor" class="filter-field">接诊医生<select v-model="doctorFilter" aria-label="接诊医生"><option value="">全部医生</option><option v-for="d in doctors" :key="d.id" :value="d.id">{{d.name}} · {{hospitalName(d.hospitalId)}}</option></select></label>
       <button class="btn" type="button" @click="reset">重置选择</button>
       <p class="booking-filter-hint"><UiIcon name="shield" :size="16"/>仅展示已开放的体检安排</p>
     </div>
 
+    <section v-if="project" class="booking-project" aria-label="体检项目详情">
+      <strong>{{project.name}}</strong><span>约 {{project.duration}} 分钟</span>
+      <p>{{project.description}}</p>
+      <p v-if="project.preparation"><b>检前准备</b> {{project.preparation}}</p>
+      <details v-if="project.serviceFlow"><summary>查看体检流程</summary><p>{{project.serviceFlow}}</p></details>
+    </section>
+    <p v-if="queryError" role="alert">{{queryError}} <button class="link-button" @click="retry++">重新查询</button></p>
     <section class="booking-date-section" aria-labelledby="booking-date-title">
       <div class="booking-section-heading"><div class="booking-step-title"><span class="booking-step-number">1</span><div><h2 id="booking-date-title">选择日期</h2><p>先选一天，再比较不同科室、项目的空余时段。</p></div></div><label class="booking-date-input">更多日期<input type="date" :value="selectedDate" :min="today" aria-label="体检日期" @change="dateChanged"/></label></div>
       <div class="booking-date-toolbar"><span>{{rangeLabel}}</span><div><button type="button" class="link-button" :disabled="!firstDate" @click="nearest">最近可约</button><button type="button" class="icon-button" aria-label="前七天" :disabled="rangeStart<=today" @click="shiftRange(-7)"><UiIcon name="chevron" :size="16" style="transform:rotate(180deg)"/></button><button type="button" class="icon-button" aria-label="后七天" :disabled="addDays(rangeStart,6)>=lastDate" @click="shiftRange(7)"><UiIcon name="chevron" :size="16"/></button></div></div>
       <div class="booking-date-grid" role="group" aria-label="选择预约日期">
-        <button v-for="day in days" :key="day.date" type="button" class="booking-date-card" :class="{selected:selectedDate===day.date,unavailable:day.full}" :data-date="day.date" :aria-label="`选择日期 ${day.date}，${day.label}`" :aria-pressed="selectedDate===day.date" :disabled="!day.slots.length" @click="selectDate(day.date)"><span class="booking-day-week">{{day.week}}</span><strong>{{day.day}}</strong><span class="booking-day-month">{{Number(day.date.slice(5,7))}}月</span><span class="booking-day-status">{{day.label}}</span></button>
+        <button v-for="day in days" :key="day.date" type="button" class="booking-date-card" :class="{selected:selectedDate===day.date,unavailable:day.full}" :data-date="day.date" :aria-label="`选择日期 ${day.date}，${day.label}`" :aria-pressed="selectedDate===day.date" :disabled="!day.slots.length" @click="pickDate(day.date)"><span class="booking-day-week">{{day.week}}</span><strong>{{day.day}}</strong><span class="booking-day-month">{{Number(day.date.slice(5,7))}}月</span><span class="booking-day-status">{{day.label}}</span></button>
       </div>
     </section>
 
@@ -105,13 +139,13 @@ watch(()=>[routeQuery.value.doctor,routeQuery.value.hospital,routeQuery.value.sc
           <p class="booking-board-mobile-hint"><UiIcon name="arrow" :size="13"/>左右滑动查看其他时段；也可切换为时段卡片。</p>
         </template>
         <template v-else>
-        <div v-for="group in groups" :key="group.name" class="booking-time-group"><h3><UiIcon :name="group.icon" :size="16"/>{{group.name}}<span>{{group.slots.length}} 个时段</span></h3><div class="booking-slot-grid"><button v-for="slot in group.slots" :key="slot.id" type="button" class="booking-slot-card" :class="[availability(slot),{selected:selectedId===slot.id}]" :data-schedule-id="slot.id" :aria-label="`${slot.start}–${slot.end}，${hospitalName(slot.hospitalId)}，${typeName(slot.typeId)}，${statusText(slot)}`" :aria-pressed="selectedId===slot.id" :disabled="availability(slot)!=='available'" @click="choose(slot)"><div class="booking-slot-time"><strong>{{slot.start.slice(0,5)}}<span>–</span>{{slot.end.slice(0,5)}}</strong><UiIcon v-if="selectedId===slot.id" name="check" :size="19"/></div><span class="booking-slot-hospital">{{hospitalName(slot.hospitalId)}}</span><span class="booking-slot-type">{{typeName(slot.typeId)}}</span><span class="booking-slot-status">{{statusText(slot)}}</span></button></div></div>
+        <div v-for="group in groups" :key="group.name" class="booking-time-group"><h3><UiIcon :name="group.icon" :size="16"/>{{group.name}}<span>{{group.slots.length}} 个时段</span></h3><div class="booking-slot-grid"><button v-for="slot in group.slots" :key="slot.id" type="button" class="booking-slot-card" :class="[availability(slot),{selected:selectedId===slot.id}]" :data-schedule-id="slot.id" :aria-label="`${slot.start}–${slot.end}，${hospitalName(slot.hospitalId)}，${typeName(slot.typeId)}，${statusText(slot)}`" :aria-pressed="selectedId===slot.id" :disabled="availability(slot)!=='available'" @click="choose(slot)"><div class="booking-slot-time"><strong>{{slot.start.slice(0,5)}}<span>–</span>{{slot.end.slice(0,5)}}</strong><UiIcon v-if="selectedId===slot.id" name="check" :size="19"/></div><span class="booking-slot-hospital">{{hospitalName(slot.hospitalId)}}</span><span class="booking-slot-type">{{typeName(slot.typeId)}}</span><small class="booking-slot-info">{{slot.doctorName||(slot.doctorId?userName(slot.doctorId):"本院医生协作接待")}} · {{slot.checkinLocation||state.hospitals.find(h=>h.id===slot.hospitalId)?.address}}</small><span class="booking-slot-status">{{statusText(slot)}}</span></button></div></div>
         </template>
       </section>
 
       <aside class="booking-selection" aria-label="预约确认信息">
         <div class="booking-selection-heading"><UiIcon name="calendar" :size="20"/><h2>本次预约</h2></div>
-        <div v-if="canBook" class="booking-selection-details" aria-live="polite"><strong>{{hospitalName(selected.hospitalId)}}</strong><p>{{typeName(selected.typeId)}}</p><dl><dt>体检日期</dt><dd>{{selected.date}}<small>{{weekday(selected.date)}}</small></dd><dt>时间段</dt><dd class="booking-selection-time">{{selected.start.slice(0,5)}}–{{selected.end.slice(0,5)}}</dd><dt>负责医生</dt><dd>{{selected.doctorId?userName(selected.doctorId):'本院体检医生协作接待'}}</dd><dt>报到地点</dt><dd>{{selected.checkinLocation||state.hospitals.find(h=>h.id===selected.hospitalId)?.address||'请联系医院确认'}}</dd><dt>剩余名额</dt><dd>{{remaining(selected)}} 个</dd></dl><p v-if="typeInfo?.preparation" class="booking-preparation"><UiIcon name="info" :size="15"/>{{typeInfo.preparation}}</p></div>
+        <div v-if="canBook" class="booking-selection-details" aria-live="polite"><strong>{{hospitalName(selected.hospitalId)}}</strong><p>{{typeName(selected.typeId)}}</p><dl><dt>体检日期</dt><dd>{{selected.date}}<small>{{weekday(selected.date)}}</small></dd><dt>时间段</dt><dd class="booking-selection-time">{{selected.start.slice(0,5)}}–{{selected.end.slice(0,5)}}</dd><dt>负责医生</dt><dd>{{selected.doctorId?selected.doctorName||userName(selected.doctorId):'本院体检医生协作接待'}}</dd><dt>报到地点</dt><dd>{{selected.checkinLocation||state.hospitals.find(h=>h.id===selected.hospitalId)?.address||'请联系医院确认'}}</dd><dt>剩余名额</dt><dd>{{remaining(selected)}} 个</dd></dl><p v-if="typeInfo?.preparation" class="booking-preparation"><UiIcon name="info" :size="15"/>{{typeInfo.preparation}}</p></div>
         <div v-else class="booking-selection-empty"><UiIcon name="clock" :size="30"/><strong>请选择一个时间段</strong><p v-if="selectedDate">已选 {{dateLabel(selectedDate)}}，点击可预约时段继续。</p><p v-else>选好日期和时间段后，在这里核对预约信息。</p></div>
         <div v-if="canBook&&selected.doctorId" class="booking-selected-visit"><DoctorVisitStatus :doctor-id="selected.doctorId"/></div>
         <button class="btn btn-primary booking-confirm" type="button" :disabled="!canBook" @click="book">确认预约<UiIcon name="arrow" :size="16"/></button>

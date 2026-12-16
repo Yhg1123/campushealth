@@ -1,6 +1,9 @@
 package cn.campushealth;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Map;
+import java.time.LocalDate;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -41,6 +44,29 @@ public class AppointmentRepository {
                 rs.getString("end_time"), rs.getInt("capacity"), rs.getInt("reserved"),
                 rs.getString("status"), rs.getString("doctor_id"), rs.getString("checkin_location"),
                 rs.getString("notes"), rs.getInt("version")));
+    }
+
+    public List<Map<String,Object>> publishedSchedules(LocalDate date, String typeId, String hospitalId, String doctorId) {
+        // Keep full slots visible so the calendar can distinguish them from missing schedules.
+        var sql = new StringBuilder("""
+                SELECT s.id, s.hospital_id AS hospitalId, s.type_id AS typeId,
+                       DATE_FORMAT(s.exam_date,'%Y-%m-%d') AS date, s.start_time AS start, s.end_time AS end,
+                       s.capacity, s.reserved, s.capacity-s.reserved AS remaining, s.status, s.version,
+                       s.doctor_id AS doctorId, d.name AS doctorName, d.department AS doctorDepartment,
+                       COALESCE(NULLIF(TRIM(s.checkin_location),''),h.address) AS checkinLocation, s.notes
+                FROM exam_schedules s
+                JOIN exam_types t ON t.id=s.type_id AND t.enabled=TRUE
+                JOIN hospitals h ON h.id=s.hospital_id AND h.enabled=TRUE AND h.service_kind='campus'
+                LEFT JOIN sys_users d ON d.id=s.doctor_id AND d.role='doctor'
+                     AND d.enabled=TRUE AND d.hospital_id=s.hospital_id
+                WHERE s.exam_date=? AND s.status='开放' AND (s.doctor_id IS NULL OR d.id IS NOT NULL)
+                """);
+        var args = new ArrayList<Object>();
+        args.add(date);
+        if (!typeId.isBlank()) { sql.append(" AND s.type_id=?"); args.add(typeId); }
+        if (!hospitalId.isBlank()) { sql.append(" AND s.hospital_id=?"); args.add(hospitalId); }
+        if (!doctorId.isBlank()) { sql.append(" AND s.doctor_id=?"); args.add(doctorId); }
+        return db.list(sql.append(" ORDER BY s.start_time,s.end_time,s.id").toString(), args.toArray());
     }
 
     public List<Appointment> appointments(Actor actor) {

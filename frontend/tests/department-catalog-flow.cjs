@@ -2,6 +2,25 @@ const assert=require('node:assert/strict'),path=require('node:path')
 
 module.exports=async({page,snapshot,output,mark})=>{
  const data=await snapshot(),before=data.appointments.length
+ const sample=data.schedules.find(s=>s.doctorId&&s.status==='开放'&&s.date>data.serverDate&&s.capacity>s.reserved&&s.checkinLocation)
+ const project=data.examTypes.find(t=>t.id===sample.typeId)
+ const doctor=data.users.find(u=>u.id===sample.doctorId)
+ await page.getByLabel('体检日期',{exact:true}).fill(sample.date)
+ await page.getByLabel('体检类型',{exact:true}).selectOption(project.id)
+ const detail=await page.getByLabel('体检项目详情').innerText()
+ assert.ok(detail.includes(project.name)&&detail.includes(project.duration+' 分钟'))
+ const response=page.waitForResponse(r=>{
+  const url=new URL(r.url()),q=url.searchParams
+  return url.pathname==='/api/appointments/schedules'&&q.get('date')===sample.date&&q.get('doctorId')===doctor.id&&q.get('typeId')===project.id
+ })
+ await page.getByLabel('接诊医生',{exact:true}).selectOption(doctor.id)
+ assert.equal((await response).status(),200)
+ await page.getByRole('button',{name:'时段卡片',exact:true}).click()
+ const card=await page.locator('[data-schedule-id="'+sample.id+'"]').innerText()
+ for(const value of [doctor.name,sample.checkinLocation,'余 '+(sample.capacity-sample.reserved)+' 个名额'])assert.ok(card.includes(value),value)
+ await page.getByRole('button',{name:'时段总览',exact:true}).click()
+ await page.getByRole('button',{name:'重置选择',exact:true}).click()
+ mark('体检项目详情、日期与接诊医生组合筛选、时段地点及余量')
  for(const hospital of data.hospitals.filter(h=>h.kind==='campus'&&h.enabled)){
   const slots=data.schedules.filter(s=>s.hospitalId===hospital.id&&s.status==='开放'&&s.date>data.serverDate&&s.capacity>s.reserved)
   assert.ok(slots.length>=5);assert.ok(new Set(slots.map(s=>s.typeId)).size>=5)
