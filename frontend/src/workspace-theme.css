@@ -26,6 +26,9 @@
 .account { font-size: 13px; }
 .account small { font-size: 11px; color: #748299; }
 .icon-button { min-width: 34px; min-height: 34px; color: #748299; }
+.icon-button:disabled { opacity: .35; cursor: not-allowed; }
+.icon-button:disabled:hover { color: #748299; background: transparent; }
+.question-order-actions { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .content { padding: 28px; max-width: 1600px; min-width: 0; }
 .page-heading { align-items: center; margin-bottom: 24px; gap: 18px; }
 .page-heading h1 { font-size: 26px; line-height: 1.35; font-weight: 650; color: #20324d; }
