@@ -7,6 +7,7 @@ import {state,role,userName,currentUser,routeQuery,navigate} from '../store'
 const selectedType=ref('全部记录'),studentId=ref(currentUser.value.id),detail=ref(null)
 const authorized=computed(()=>state.users.filter(x=>x.role==='学生'&&state.authorizedStudentIds.includes(x.id)))
 watch(authorized,users=>{if(role.value!=='student'&&!users.some(u=>u.id===studentId.value)){studentId.value=users[0]?.id||'';detail.value=null}},{immediate:true})
+// 功能模块 · 体检结果录入与健康档案管理开发
 const records=computed(()=>role.value!=='student'&&!authorized.value.some(u=>u.id===studentId.value)?[]:state.records.filter(x=>x.studentId===(role.value==='student'?currentUser.value.id:studentId.value)&&(!routeQuery.value.source||x.sourceId===routeQuery.value.source)&&(selectedType.value==='全部记录'||x.type===selectedType.value)).sort((a,b)=>b.date.localeCompare(a.date)))
 watch([()=>routeQuery.value,()=>state.records],()=>{const source=routeQuery.value.source;const record=state.records.find(r=>r.sourceId===source);if(record&&(role.value==='student'?record.studentId===currentUser.value.id:authorized.value.some(u=>u.id===record.studentId))){studentId.value=record.studentId;selectedType.value='全部记录';detail.value=record}else if(routeQuery.value.student&&authorized.value.some(u=>u.id===routeQuery.value.student)){studentId.value=routeQuery.value.student;detail.value=null}},{immediate:true})
 const selectedUser=computed(()=>state.users.find(x=>x.id===studentId.value))

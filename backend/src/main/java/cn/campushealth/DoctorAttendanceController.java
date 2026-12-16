@@ -3,6 +3,7 @@ package cn.campushealth;
 import java.util.Map;
 import org.springframework.web.bind.annotation.*;
 
+// 功能模块 · 医生到岗与预约可视化功能完善
 @RestController
 @RequestMapping("/api/doctor-attendance")
 public class DoctorAttendanceController {

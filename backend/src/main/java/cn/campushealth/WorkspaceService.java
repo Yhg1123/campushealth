@@ -14,6 +14,7 @@ public class WorkspaceService {
     public static String roleLabel(String role){return switch(role){case "student"->"学生";case "doctor"->"医生";default->"管理员";};}
     public List<Map<String,Object>> users(String where,Object...args){var result=rows("SELECT id,name,username AS number,role,department,phone,hospital_id AS hospitalId,enabled,version,must_change_password AS mustChangePassword,registration_status AS registrationStatus,registration_note AS registrationNote,registration_requested_at AS registrationRequestedAt FROM sys_users "+where,args);for(var user:result)user.put("role",roleLabel(str(user,"role")));return result;}
     public Map<String,Object> profile(String id,boolean includePersonalHealthContext){var user=db.one("SELECT * FROM sys_users WHERE id=?",id);var profile=db.optional("SELECT * FROM student_profiles WHERE user_id=?",id);var result=map("id",id,"name",user.get("name"),"studentNo",user.get("username"),"className",user.get("department"),"phone",user.get("phone"),"gender",profile==null?"未填写":profile.get("gender"),"birth",profile==null?"":profile.get("birth"),"allergy",profile==null?"未填写":profile.get("allergy"),"emergency",profile==null?"未填写":profile.get("emergency"));if(includePersonalHealthContext&&profile!=null)result.putAll(map("medicalHistory",profile.get("medical_history"),"currentConcern",profile.get("current_concern")));return result;}
+    // 功能模块 · 多角色权限控制功能开发
     public List<String> authorizedStudents(Actor actor){
         if(actor.role().equals("student"))return List.of(actor.id());
         if(actor.role().equals("admin"))return db.list("SELECT id FROM sys_users WHERE role='student' OR id IN (SELECT student_id FROM health_records) OR id IN (SELECT student_id FROM appointments) OR id IN (SELECT student_id FROM consultations)").stream().map(r->str(r,"id")).toList();
@@ -27,11 +28,13 @@ public class WorkspaceService {
         var options=db.list("SELECT question_id,value FROM questionnaire_options ORDER BY sort_order,id");
         for(var survey:surveys){var list=new ArrayList<Map<String,Object>>();for(var q:questions)if(Objects.equals(q.get("questionnaire_id"),survey.get("id"))){list.add(map("id",q.get("question_code"),"title",q.get("title"),"type",q.get("kind"),"required",q.get("required"),"scoring",q.get("scoring"),"options",options.stream().filter(o->Objects.equals(o.get("question_id"),q.get("id"))).map(o->o.get("value")).toList()));}survey.put("questions",list);}return surveys;
     }
+    // 功能模块 · 问卷版本管理与历史记录功能完善
     public List<Map<String,Object>> submissions(String where,Object...args){
         var submissions=rows("SELECT id,questionnaire_id AS surveyId,student_id AS studentId,version,reviewer_id AS reviewerId,status,question_snapshot AS questionSnapshot,survey_snapshot AS surveySnapshot,comment,submitted_at AS createdAt,reviewed_at AS reviewedAt,is_simulated AS isSimulated FROM questionnaire_submissions "+where+" ORDER BY submitted_at DESC,id DESC",args);
         var answers=db.list("SELECT submission_id,question_code,answer_json FROM questionnaire_answers");
         for(var s:submissions){var values=new LinkedHashMap<String,Object>();for(var answer:answers)if(Objects.equals(answer.get("submission_id"),s.get("id")))values.put(str(answer,"question_code"),db.decode(answer.get("answer_json")));s.put("answers",values);}return submissions;
     }
+    // 功能模块 · 在线问诊会话功能实现
     public List<Map<String,Object>> consultations(Actor actor,String where,Object...args){
         var consultations=rows("SELECT c.id,c.student_id AS studentId,c.doctor_id AS doctorId,c.subject,c.description,c.status,c.created_at AS createdAt,c.version,c.is_simulated AS isSimulated,c.ai_enabled AS aiEnabled,n.summary FROM consultations c LEFT JOIN clinical_notes n ON n.consultation_id=c.id "+where+" ORDER BY c.created_at DESC,c.id DESC",args);
         var messages=rows("SELECT id,consultation_id,sender_id,sender_role,content,sent_at,ai_provider,ai_model FROM consultation_messages ORDER BY id");
@@ -56,6 +59,7 @@ public class WorkspaceService {
         result.put("doctorAttendance",attendance.mine(actor));
         result.put("doctorAvailability",attendance.directory());
         result.put("hospitals",rows("SELECT id,name,address,phone,hours,enabled,version,service_kind AS kind,description FROM hospitals ORDER BY id"));
+        // 功能模块 · 体检项目与医生排班查询功能实现
         result.put("examTypes",rows("SELECT id,name,description,duration,preparation,service_flow AS serviceFlow,enabled,version FROM exam_types ORDER BY id"));
         result.put("schedules",rows("SELECT id,hospital_id AS hospitalId,type_id AS typeId,exam_date AS date,start_time AS start,end_time AS end,capacity,reserved,status,doctor_id AS doctorId,checkin_location AS checkinLocation,notes,version FROM exam_schedules ORDER BY exam_date,start_time,id"));
         String appointmentScope=admin?"":student?" WHERE student_id=?":" WHERE schedule_id IN (SELECT id FROM exam_schedules WHERE hospital_id=? AND (doctor_id=? OR doctor_id IS NULL))";
@@ -69,6 +73,7 @@ public class WorkspaceService {
         result.put("referrals",rows("SELECT id,student_id AS studentId,doctor_id AS doctorId,source_type AS sourceType,source_id AS sourceId,hospital_id AS hospitalId,reason,instructions,hospital_snapshot AS hospitalSnapshot,created_at AS createdAt,is_simulated AS isSimulated FROM referrals"+(admin?"":student?" WHERE student_id=?":" WHERE doctor_id=?")+" ORDER BY created_at DESC,id DESC",admin?new Object[]{}:new Object[]{actor.id()}));
         result.put("rules",admin||!student?rows("SELECT id,series_code AS seriesCode,name,type,version,enabled,description,scoring_method AS scoringMethod FROM assessment_rules ORDER BY version DESC,id"):List.of());
         result.put("banners",posters.list(actor));
+        // 功能模块 · 系统管理与操作日志功能完善
         result.put("logs",admin?rows("SELECT id,operator_name AS operator,action,target,result,occurred_at AS at FROM operation_logs ORDER BY id DESC LIMIT 1000"):List.of());
         var serverNow=java.time.LocalDateTime.now(ZONE);
         result.put("authorizedStudentIds",allowed);result.put("serverDate",serverNow.toLocalDate().toString());result.put("serverTime",serverNow.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));result.put("currentUser",actor.view());return result;

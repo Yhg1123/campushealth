@@ -102,6 +102,7 @@ function expandedKeys(event) {
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault();first?.focus() }
 }
 onBeforeUnmount(() => { if (expanded.value) document.body.style.overflow = previousOverflow })
+// 检查入口 · 问诊交互与健康档案优化
 const drafts = new Map()
 watch(() => props.conversation?.id, (id, previous) => {
   if (previous) drafts.set(previous, props.reply || '')
@@ -113,6 +114,7 @@ watch(assistantFailed, failed => { if (failed) detailsOpen.value = true }, { imm
 const isDoctor = computed(() => props.mode === 'doctor')
 const otherName = c => isDoctor.value ? userName(c.studentId) : (c.doctorId ? userName(c.doctorId) : '等待医生接诊')
 const identity = computed(() => props.conversation ? otherName(props.conversation) : '')
+// 功能模块 · 医生接诊与在线消息交互开发
 const canReply = computed(() => props.conversation?.status === '进行中' || (!isDoctor.value && props.conversation?.status === '待接诊'))
 const self = message => message.sender === (isDoctor.value ? '医生' : '学生')
 const senderName = message => message.sender === 'AI助手' ? '智能候诊助手' : self(message) ? '我' : identity.value

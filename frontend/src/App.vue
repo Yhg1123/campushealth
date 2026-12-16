@@ -12,6 +12,7 @@ import StudentMobileNavigation from './components/StudentMobileNavigation.vue'
 import DataManager from './components/DataManagerServer.vue'
 import {role,currentPage,menus,roleNames,roleDisplay,navigate,logout,toast,modal,closeModal,submitModal,openForm,dataRevision,storageStatus,retryPersistence,exportDemoBackup,currentUser,authReady,bootstrap,state} from './store'
 const passwordOpen=ref(false)
+// 功能模块 · 系统登录页面与公共布局开发
 const dataTools=ref(false),mobileMenu=ref(false),sidebarCollapsed=ref(false)
 const mobileQuery=window.matchMedia('(max-width: 760px)'),isMobile=ref(mobileQuery.matches)
 const studentH5=computed(()=>isMobile.value&&role.value==='student')
@@ -26,6 +27,7 @@ function help(){openForm({title:'校园健康服务帮助',description:role.valu
 function nav(page){navigate(page);mobileMenu.value=false}
 let previousFocus
 watch(()=>modal.open,async open=>{if(open){previousFocus=document.activeElement;await nextTick();document.querySelector('.modal input,.modal textarea,.modal select,.modal .btn-primary')?.focus()}else previousFocus?.focus?.()})
+// 功能模块 · 前端表单与数据展示组件优化
 function dialogKeys(event){if(event.key==='Escape')closeModal();if(event.key==='Tab'){const items=[...event.currentTarget.querySelectorAll('button,input,select,textarea')].filter(node=>!node.disabled);if(!items.length)return;const first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){last.focus();event.preventDefault()}else if(!event.shiftKey&&document.activeElement===last){first.focus();event.preventDefault()}}}
 </script>
 <template>

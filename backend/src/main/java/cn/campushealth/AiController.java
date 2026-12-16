@@ -2,6 +2,7 @@ package cn.campushealth;
 
 import org.springframework.web.bind.annotation.*;
 
+// 功能模块 · DeepSeek辅助问诊与转诊功能完善
 @RestController
 @RequestMapping("/api/ai")
 public class AiController {

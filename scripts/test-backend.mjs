@@ -34,6 +34,7 @@ try{
  assert.match(testName,/^campus_health_test_[0-9a-f]+$/)
  await databaseQuery(`CREATE DATABASE ${testName} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON ${testName}.* TO 'campus_health'@'127.0.0.1'`);created=true
  for(let p=18080;p<18100;p++)if(await available(p)){port=p;break}assert.ok(port);await start()
+ // 测试入口 · 账号管理与角色权限测试
  const anonymous=new Client();await anonymous.request('/workspace',{expect:401})
  await anonymous.post('/auth/login',{username:'DEMO-S001',password:'wrong'},401)
  const admin=await new Client().login('DEMO-A001'),s1=await new Client().login('DEMO-S001'),s2=await new Client().login('DEMO-S002'),d1=await new Client().login('DEMO-D001'),d2=await new Client().login('DEMO-D002')
@@ -92,6 +93,7 @@ try{
  }
  await anonymous.request('/auth/login',{method:'POST',body:{username:'DEMO-A001',password:'wrong'},headers:{Origin:'null'},expect:401})
  mark('学生数据隔离、角色越权、CSRF及取消来源拦截后的登录与退出')
+ // 测试入口 · 体检预约业务异常场景测试
  const date=new Date(initial.serverDate+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+3);const future=date.toISOString().slice(0,10)
  const schedule=await admin.post('/admin/schedules',{hospitalId:'H001',typeId:'E001',doctorId:'D001',date:future,start:'08:30',end:'09:30',capacity:1,status:'开放'})
  const booked=await Promise.all([s1,s2].map(async client=>{try{return{client,result:await client.post('/appointments',{scheduleId:schedule.id,studentId:'S006'})}}catch(e){assert.match(e.message,/409/);return null}}))
@@ -125,6 +127,7 @@ try{
  const currentD2=(await admin.get()).users.find(u=>u.id==='D002');await admin.put('/admin/users/D002',{...currentD2,hospitalId:originalD2.hospitalId})
  mark('预约指引快照保留、同院医生分工权限、指定医生录入及原服务名称归档')
 
+ // 测试入口 · 在线问诊与健康档案功能测试
  const c=await s1.post('/consultations',{subject:'测试问诊流程',content:'仅用于验证问诊和归档。'})
  const accepts=await Promise.all([d1,d2].map(async client=>{try{await client.post(`/consultations/${c.id}/accept`);return client}catch(e){assert.match(e.message,/409/);return null}}));assert.equal(accepts.filter(Boolean).length,1)
  const owner=accepts.find(Boolean),other=owner===d1?d2:d1
@@ -139,6 +142,7 @@ try{
  await d1.post('/referrals',{sourceType:'exam',sourceId:'YY20261201001',hospitalId:'H002',reason:'未完成结果',instructions:'未完成结果'},404)
  mark('院外转诊必须来自本人已归档诊疗、患者隔离和档案关联，客户端不能伪造来源标识')
 
+ // 测试入口 · 健康问卷完整性与审核流程测试
  await s1.post('/surveys/WJ001/submissions',{version:2,answers:{}},400)
  const answers={q1:'6至8小时',q2:'每周1至2次',q3:['规律作息'],q4:'测试回答'}
  await s1.post('/surveys/WJ001/submissions',{version:999,answers},400)

@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict'),path=require('node:path')
 
+// 检查入口 · 问诊交互与健康档案优化
 module.exports=async({student,doctor,output,mark})=>{
  const longReply='阅读回归测试：这是一段用于检查长消息阅读位置和滚动行为的文字。\n'.repeat(22)
  await doctor.getByLabel('医生回复内容').fill(longReply);await doctor.getByRole('button',{name:'发送回复',exact:true}).click();await doctor.locator('.message .bubble').getByText(longReply,{exact:true}).waitFor()

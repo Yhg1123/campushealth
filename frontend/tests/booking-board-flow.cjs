@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict'),path=require('node:path')
 
+// 检查入口 · 预约模块优化与回归测试
 module.exports=async({page,snapshot,bookingInitial,morning,output,mark})=>{
  await page.getByLabel('体检日期',{exact:true}).fill(morning.date)
  await page.getByRole('region',{name:'科室与体检时段总览',exact:true}).waitFor()

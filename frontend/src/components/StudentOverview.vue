@@ -33,6 +33,7 @@ const recordTitle=record=>String(record.title||'健康记录').replace(/^(?:课�
 const recordSource=record=>/模拟|测试账号/.test(record.operator||'')?'案例资料':record.operator
 function openAppointment(){emit('appointments',{view:nextAppointment.value?'mine':'available',id:nextAppointment.value?.id})}
 function openConversation(){if(nextConsultation.value)navigate('consultations',{consultation:nextConsultation.value.id});else emit('consult')}
+// 功能模块 · 校园健康服务与系统界面美化
 const shortcuts=computed(()=>[
  {id:'appointments',label:'体检安排',icon:'calendar',color:'blue',count:upcoming.value.length,unit:'项即将到来',action:upcoming.value.length?'查看我的安排':'选择日期与时段',run:openAppointment},
  {id:'consultations',label:'健康问诊',icon:'chat',color:'teal',count:liveConsultations.value.length,unit:'个正在沟通',action:liveConsultations.value.length?'继续查看消息':'向医生发起问诊',run:openConversation},

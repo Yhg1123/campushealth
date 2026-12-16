@@ -12,6 +12,7 @@ const emit = defineEmits(['book'])
 const hospital = ref(''), examType = ref(''), selectedDate = ref(''), selectedId = ref(''), rangeStart = ref(props.today)
 const preferredView = ref(''), availableOnly = ref(false)
 const view = computed(() => preferredView.value || (props.mobile ? 'cards' : 'overview'))
+// 功能模块 · 体检项目与医生排班查询功能实现
 const requestedDoctor=computed(()=>routeQuery.value.doctor||'')
 const doctorSlots=computed(()=>props.schedules.filter(s=>!requestedDoctor.value||s.doctorId===requestedDoctor.value))
 const availableTypes = computed(() => state.examTypes.filter(t=>t.enabled&&(!hospital.value||doctorSlots.value.some(s=>s.hospitalId===hospital.value&&s.typeId===t.id))))
@@ -23,6 +24,7 @@ const dateMap = computed(() => {
   return map
 })
 const firstDate = computed(() => filtered.value.find(s=>availability(s)==='available')?.date || filtered.value[0]?.date || '')
+// 功能模块 · 医生到岗与预约可视化功能完善
 const days = computed(() => Array.from({length:7},(_,i)=>{
   const date=addDays(rangeStart.value,i),slots=dateMap.value.get(date)||[],available=slots.filter(s=>availability(s)==='available').length
   const label=available?`${available}个时段`:slots.some(s=>availability(s)==='booked')?'已预约':slots.some(s=>availability(s)==='full')?'已满额':slots.length?'已结束':'暂无时段'
@@ -59,6 +61,7 @@ function shiftRange(delta) {
   rangeStart.value=next<props.today?props.today:next
 }
 function reset() { if(requestedDoctor.value||routeQuery.value.hospital||routeQuery.value.type||routeQuery.value.schedule)navigate('appointments');hospital.value='';examType.value='';availableOnly.value=false;selectedId.value='';rangeStart.value=props.today;nearest() }
+// 功能模块 · 学生在线体检预约功能开发
 function choose(slot) { if(availability(slot)==='available')selectedId.value=slot.id }
 function book() { if(canBook.value)emit('book',selected.value) }
 function statusText(slot) { return {available:`余 ${remaining(slot)} 个名额`,booked:'已预约',full:'已满额',ended:'已结束',closed:'已关闭'}[availability(slot)] }

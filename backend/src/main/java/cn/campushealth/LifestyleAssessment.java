@@ -27,7 +27,9 @@ public class LifestyleAssessment {
         }
         require(dimensions.containsAll(KEYS),"四维评估需覆盖睡眠、活动、饮食、压力恢复四个维度。");
     }
+    // 功能模块 · 健康等级评定与风险提示开发
     public String level(Integer score){return score==null?"资料待补充":score>=80?"习惯较稳定":score>=60?"建议调整":"优先关注";}
+    // 功能模块 · 健康评估计分逻辑实现
     public Map<String,Object> calculate(List<Map<String,Object>> questions,Map<String,Object> answers){
         var dimensions=new ArrayList<Map<String,Object>>();double total=0;boolean complete=true;
         for(int d=0;d<KEYS.size();d++){

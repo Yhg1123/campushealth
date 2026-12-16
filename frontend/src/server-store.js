@@ -10,6 +10,7 @@ export const state=reactive(empty()),currentUser=ref(null),role=ref(''),authRead
 export const storageStatus=reactive({error:'',lastSaved:'',blocked:false}),pendingRequests=ref(0)
 export const roleNames={student:'高校学生',doctor:'医生',admin:'管理员'}
 export const roleDisplay=reactive({student:'',doctor:'',admin:''})
+// 功能模块 · 学生端、医生端与管理员端工作台开发
 export const menus={
  student:[['overview','健康首页','grid'],['doctors','找医生','hospital'],['appointments','体检预约','calendar'],['consultations','健康问诊','chat'],['records','健康档案','folder'],['surveys','健康问卷','clipboard'],['assessments','评级与风险提示','chart'],['profile','个人资料','user']],
  doctor:[['overview','医生工作台','grid'],['attendance','签到与签退','clock'],['consultations','问诊处理','chat'],['review','问卷审核','clipboard'],['results','体检结果录入','pulse'],['records','授权健康档案','folder']],

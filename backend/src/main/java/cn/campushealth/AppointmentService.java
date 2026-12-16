@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static cn.campushealth.Database.*;
 import static cn.campushealth.ApiException.*;
 
+// 功能模块 · 体检预约模块基础开发
 @Service
 public class AppointmentService {
     final Database db;final AuthService auth;final CheckupGuide guides;
@@ -14,6 +15,8 @@ public class AppointmentService {
     void version(Map<String,Object> row,Map<String,Object> request){require(request.get("version") instanceof Number,"缺少记录版本，请刷新后重试。");conflict(((Number)row.get("version")).intValue()==((Number)request.get("version")).intValue(),"记录已发生变化，请刷新后重试。");}
     Map<String,Object> schedule(String id){return db.one("SELECT s.*,h.enabled AS hospital_enabled,h.service_kind,t.enabled AS type_enabled,d.enabled AS doctor_enabled,d.hospital_id AS doctor_hospital FROM exam_schedules s JOIN hospitals h ON h.id=s.hospital_id JOIN exam_types t ON t.id=s.type_id LEFT JOIN sys_users d ON d.id=s.doctor_id WHERE s.id=? FOR UPDATE",id);}
     void open(Map<String,Object> s){conflict(str(s,"service_kind").equals("campus"),"院外机构不开放直接预约，请先接受校医院医生检查。");if(s.get("doctor_id")!=null)conflict(bool(s.get("doctor_enabled"))&&str(s,"hospital_id").equals(str(s,"doctor_hospital")),"负责医生当前无法接诊，请联系管理员调整排班。");conflict(str(s,"status").equals("开放")&&bool(s.get("hospital_enabled"))&&bool(s.get("type_enabled")),"排班或关联服务已关闭。");LocalDate date=LocalDate.parse(str(s,"exam_date"));conflict(!date.isBefore(today()),"该排班已过期。");if(date.equals(today()))conflict(LocalTime.now(ZONE).isBefore(LocalTime.parse(str(s,"end_time"))),"该体检时段已结束。");}
+    // 功能模块 · 学生在线体检预约功能开发
+    // 功能模块 · 数据库事务与数据一致性完善
     @Transactional public Object book(Actor actor,Map<String,Object> request){
         actor.require("student");String scheduleId=text(request,"scheduleId",48);var s=schedule(scheduleId);open(s);
         conflict(db.count("SELECT COUNT(*) FROM appointment_slots WHERE student_id=? AND schedule_id=?",actor.id(),scheduleId)==0,"你已预约该时段。");
@@ -22,6 +25,7 @@ public class AppointmentService {
         db.insert("appointment_slots",map("student_id",actor.id(),"schedule_id",scheduleId,"appointment_id",id));auth.audit(actor,"提交体检预约",id);return Map.of("id",id);
     }
     Map<String,Object> lockAppointment(String id){var lookup=db.one("SELECT schedule_id FROM appointments WHERE id=?",id);schedule(str(lookup,"schedule_id"));return db.one("SELECT * FROM appointments WHERE id=? FOR UPDATE",id);}
+    // 功能模块 · 预约状态流转与名额管理功能开发
     @Transactional public void confirm(Actor actor,String id,Map<String,Object> request){actor.require("admin");var a=lockAppointment(id);version(a,request);conflict(str(a,"status").equals("待确认"),"该预约当前不可确认。");open(schedule(str(a,"schedule_id")));db.update("UPDATE appointments SET status='已确认',version=version+1 WHERE id=?",id);auth.audit(actor,"确认体检预约",id);}
     @Transactional public void cancel(Actor actor,String id,Map<String,Object> request){
         actor.require("student","admin");var a=lockAppointment(id);if(actor.role().equals("student")&&!actor.id().equals(str(a,"student_id")))throw new ApiException(403,"只能取消本人的预约。");version(a,request);
@@ -32,6 +36,7 @@ public class AppointmentService {
         db.update("UPDATE appointments SET status='已取消',reason=?,version=version+1 WHERE id=?",reason,id);auth.audit(actor,"取消体检预约",id);
     }
     double measure(Map<String,Object> request,String key,double min,double max){try{double n=Double.parseDouble(str(request,key));require(Double.isFinite(n)&&n>=min&&n<=max,key+" 超出允许范围。");return n;}catch(NumberFormatException e){throw new ApiException(400,key+" 必须为有效数值。");}}
+    // 功能模块 · 体检结果录入与健康档案管理开发
     @Transactional public void result(Actor actor,String id,Map<String,Object> request){
         actor.require("doctor");var a=lockAppointment(id);var s=schedule(str(a,"schedule_id"));if(!actor.hospitalId().equals(str(s,"hospital_id"))||(s.get("doctor_id")!=null&&!actor.id().equals(str(s,"doctor_id"))))throw new ApiException(403,"只能录入分配给本人或本院未分配医生的体检结果。");version(a,request);conflict(str(a,"status").equals("已确认"),"只有已确认且尚未录入结果的预约可以归档。");
         LocalDate date=LocalDate.parse(text(request,"date",10));require(!date.isAfter(today())&&!date.isBefore(LocalDate.parse(str(s,"exam_date"))),"测量日期不能晚于今天或早于预约体检日期。");

@@ -9,6 +9,7 @@ const HealthProfile3D=defineAsyncComponent(()=>import('./HealthProfile3D.vue'))
 const emit=defineEmits(['consult'])
 const historyKind=ref('all'),selectedId=ref(''),activeDimensionId=ref('')
 const entries=computed(()=>state.assessments.filter(a=>a.studentId===currentUser.value.id).sort((a,b)=>Number(!!a.isSimulated)-Number(!!b.isSimulated)||b.date.localeCompare(a.date)||(b.reviewedAt||'').localeCompare(a.reviewedAt||'')||b.id.localeCompare(a.id)))
+// 功能模块 · 健康等级评定与风险提示开发
 const selected=computed(()=>routeQuery.value.assessment?entries.value.find(a=>a.id===routeQuery.value.assessment):entries.value.find(a=>a.id===selectedId.value)||entries.value[0])
 const history=computed(()=>entries.value.filter(a=>historyKind.value==='all'||(historyKind.value==='simulated'?a.isSimulated:!a.isSimulated)))
 const mySubmissions=computed(()=>state.submissions.filter(s=>s.studentId===currentUser.value.id))

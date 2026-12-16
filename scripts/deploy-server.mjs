@@ -23,6 +23,7 @@ export function initialBusinessSql(sql){
 async function command(file,args,{input='',capture=false}={}){
  return new Promise((done,reject)=>{let output='';const child=spawn(file,args,{cwd:root,windowsHide:true,stdio:['pipe',capture?'pipe':'inherit',capture?'pipe':'inherit']});if(capture){child.stdout.on('data',b=>output+=b);child.stderr.on('data',b=>output+=b)}child.on('error',reject);child.on('close',code=>code===0?done(output.trim()):reject(Error(`${file} 执行失败（${code}）${capture?'：'+output.slice(-1500):''}`)));child.stdin.on('error',()=>{});child.stdin.end(input)})
 }
+// 检查入口 · 服务器部署与运行环境验证
 export async function deployServer(){
  const configPath=process.env.CAMPUS_DEPLOY_CONFIG||join(root,'.runtime','deploy-target.json')
  const target=deploymentTarget(JSON.parse(await readFile(configPath,'utf8')));await stat(target.keyFile)

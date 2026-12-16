@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static cn.campushealth.Database.*;
 import static cn.campushealth.ApiException.*;
 
+// 功能模块 · DeepSeek辅助问诊与转诊功能完善
 @Service
 public class ReferralService {
     final Database db;final AuthService auth;

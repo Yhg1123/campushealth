@@ -7,6 +7,7 @@ async function openServiceSettings(page) {
 }
 
 
+// 验收入口 · 在线问诊与健康档案验收
 module.exports=async({pages,setPage,nav,dialog,fill,snapshot,output,mark})=>{
  let page=pages.doctor;setPage(page)
  await nav('问诊处理');await page.getByRole('button',{name:/^已结束/}).click();await page.locator('[data-consultation-id="CDLG_S001_0"]').click();await openServiceSettings(page);await page.getByText('这条案例资料用于参考，属于系统整理的示例。',{exact:true}).waitFor();assert.equal(await page.locator('.message.ai').count(),2);assert.doesNotMatch(await page.locator('.consultation-workspace').innerText(),/课程模拟|课程示例/)

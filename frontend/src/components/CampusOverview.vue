@@ -11,6 +11,7 @@ const assessments=computed(()=>state.assessments.filter(a=>known.value.has(a.stu
 const source=computed(()=>sourceChoice.value||(assessments.value.some(a=>!a.isSimulated)?'real':'simulated'))
 const latest=computed(()=>{const map=new Map();for(const a of assessments.value.filter(a=>!!a.isSimulated===(source.value==='simulated')).sort((a,b)=>b.date.localeCompare(a.date)||(b.reviewedAt||'').localeCompare(a.reviewedAt||'')))if(!map.has(a.studentId))map.set(a.studentId,a);return map})
 const levels=['习惯较稳定','建议调整','优先关注','尚无评估']
+// 功能模块 · 健康数据统计与可视化功能开发
 const distribution=computed(()=>levels.map(label=>({label,count:students.value.filter(s=>(latest.value.get(s.id)?.level||'尚无评估')===label).length})))
 const dimensions=computed(()=>['sleep','activity','nutrition','recovery'].map((id,i)=>{const values=[...latest.value.values()].map(a=>a.dimensions.find(d=>d.id===id)?.score).filter(v=>v!=null);return{id,label:['睡眠与作息','活动与久坐','饮食与规律','压力与恢复'][i],score:values.length?Math.round(values.reduce((s,n)=>s+n,0)/values.length):null,count:values.length}}))
 const shown=computed(()=>students.value.filter(s=>(!search.value||[s.name,s.number,s.department].join(' ').includes(search.value))&&(!levelFilter.value||(latest.value.get(s.id)?.level||'尚无评估')===levelFilter.value)))

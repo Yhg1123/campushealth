@@ -16,6 +16,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.annotation.Transactional;
 import static cn.campushealth.Database.*;
 
+// 功能模块 · 用户认证模块基础开发
 @Service
 public class AuthService {
     public static final String COOKIE="campus_health_session";
@@ -87,5 +88,6 @@ public class AuthService {
     public void passwordPolicy(String value){ApiException.require(value.length()>=10&&value.length()<=72&&value.chars().anyMatch(Character::isLetter)&&value.chars().anyMatch(Character::isDigit),"密码需为 10–72 位，且同时包含字母和数字。");}
     @Scheduled(fixedDelay=300000,initialDelay=300000)
     public void purgeExpiredSessions(){db.update("DELETE FROM auth_sessions WHERE expires_at<CURRENT_TIMESTAMP LIMIT 1000");}
+    // 功能模块 · 系统管理与操作日志功能完善
     public void audit(Actor actor,String action,String target){db.insert("operation_logs",map("actor_id",actor==null?null:actor.id(),"operator_name",actor==null?"系统初始化":actor.name(),"action",action,"target",target,"result","成功","occurred_at",now()));}
 }
