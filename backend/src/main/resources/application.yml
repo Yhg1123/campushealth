@@ -1,0 +1,86 @@
+server:
+  port: 8088
+  servlet:
+    context-path: /api
+
+spring:
+  application:
+    name: health-management
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/health_management?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    # 改成你本机 MySQL 的账号密码；也可用环境变量 MYSQL_USER / MYSQL_PASSWORD 覆盖
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:123456}
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 50MB
+
+  # ---------- Redis 缓存（看板统计、轮播图、字典数据） ----------
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+          max-wait: 2000ms
+  cache:
+    type: redis
+    redis:
+      # 统一 key 前缀，便于在 redis-cli 中按业务查看
+      key-prefix: "health:cache:"
+      use-key-prefix: true
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    # 调试时可放开下面一行，在控制台打印 SQL
+    # log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+  mapper-locations: classpath*:/mapper/**/*.xml
+
+# 业务自定义配置
+health:
+  jwt:
+    # 生产环境请改为环境变量
+    secret: campus-health-management-system-jwt-secret-key-2024
+    expire-hours: 12
+
+  # 文件存储：minio（默认，对象存储）/ local（本地磁盘，MinIO 不可用时降级）
+  storage:
+    type: ${STORAGE_TYPE:minio}
+    # 对外访问前缀：Nginx 把 /files/ 反代到 MinIO 的 health 桶
+    public-prefix: ${STORAGE_PUBLIC_PREFIX:/files/}
+    minio:
+      endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}
+      access-key: ${MINIO_ACCESS_KEY:minioadmin}
+      secret-key: ${MINIO_SECRET_KEY:Minio@2026}
+      bucket: ${MINIO_BUCKET:health}
+    local:
+      path: ./upload/
+      url-prefix: /upload/
+
+  # 并发编程：业务线程池（看板并行聚合、异步日志）
+  async:
+    core-pool-size: 4
+    max-pool-size: 16
+    queue-capacity: 200
+    keep-alive-seconds: 60
+
+logging:
+  level:
+    com.campus.health: debug
+    io.minio: warn
