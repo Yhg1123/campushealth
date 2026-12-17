@@ -1,0 +1,28 @@
+[Unit]
+Description=Campus Health Management Backend (Spring Boot)
+Documentation=https://spring.io/projects/spring-boot
+After=network.target mysql.service
+Wants=mysql.service
+
+[Service]
+Type=simple
+User=health
+Group=health
+WorkingDirectory=/opt/health
+Environment="MYSQL_USER=health"
+Environment="MYSQL_PASSWORD=Health@2026"
+Environment="HEALTH_UPLOAD_PATH=/opt/health/upload/"
+# 生产环境请替换为随机长字符串
+Environment="HEALTH_JWT_SECRET=campus-health-management-system-jwt-secret-key-2024"
+ExecStart=/usr/lib/jvm/java-21-openjdk-amd64/bin/java -Xms256m -Xmx512m \
+          -Duser.timezone=Asia/Shanghai \
+          -jar /opt/health/backend/health-management-1.0.0.jar
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65535
+StandardOutput=append:/opt/health/logs/app.log
+StandardError=append:/opt/health/logs/app.err.log
+
+[Install]
+WantedBy=multi-user.target
