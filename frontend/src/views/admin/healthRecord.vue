@@ -21,13 +21,15 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import CrudView from '@/components/CrudView.vue'
+import { useConfirm } from '@/composables/useConfirm'
 import { recordPage, recordRegenerate, recordRemove, recordSave, recordUpdate } from '@/api/health'
 import { studentPage } from '@/api/user'
 import { hospitalList } from '@/api/basic'
 
 const crud = ref()
+const { confirm, confirmDelete } = useConfirm()
 const studentOptions = ref([])
 const hospitalOptions = ref([])
 const today = new Date().toISOString().slice(0, 10)
@@ -77,16 +79,33 @@ const fields = [
 const api = { page: recordPage, save: recordSave, update: recordUpdate, remove: recordRemove }
 
 async function regenerate(row) {
-  await recordRegenerate(row.id)
-  ElMessage.success('评级已重新计算')
-  crud.value.loadData()
+  const ok = await confirm(`重新计算「${row.studentName}」${row.checkupDate} 的体检评级？`, {
+    title: '重新计算评级',
+    type: 'info',
+    confirmText: '重新计算'
+  })
+  if (!ok) return
+  try {
+    await recordRegenerate(row.id)
+    ElMessage.success('评级已重新计算')
+    crud.value.load()
+  } catch {
+    // 错误提示已统一处理
+  }
 }
 
 async function remove(row) {
-  await ElMessageBox.confirm('删除体检记录将同时删除对应评级，确定继续吗？', '提示', { type: 'warning' })
-  await recordRemove(row.id)
-  ElMessage.success('删除成功')
-  crud.value.loadData()
+  const ok = await confirmDelete(`${row.studentName} ${row.checkupDate}`, {
+    message: `删除「${row.studentName}」${row.checkupDate} 的体检记录将同时删除对应评级，确定继续吗？`
+  })
+  if (!ok) return
+  try {
+    await recordRemove(row.id)
+    ElMessage.success('删除成功')
+    crud.value.load()
+  } catch {
+    // 错误提示已统一处理
+  }
 }
 
 onMounted(async () => {

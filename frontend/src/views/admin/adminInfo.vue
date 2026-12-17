@@ -20,11 +20,13 @@
 
 <script setup>
 import { ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import CrudView from '@/components/CrudView.vue'
+import { useConfirm } from '@/composables/useConfirm'
 import { adminPage, adminRemove, adminResetPwd, adminSave, adminUpdate } from '@/api/user'
 
 const crud = ref()
+const { confirm, confirmDelete } = useConfirm()
 
 const columns = [
   { prop: 'username', label: '登录账号', width: 140 },
@@ -50,15 +52,28 @@ function edit(row) {
 }
 
 async function resetPwd(row) {
-  await ElMessageBox.confirm(`确定将「${row.name}」的密码重置为 123456 吗？`, '提示', { type: 'warning' })
-  await adminResetPwd(row.id)
-  ElMessage.success('密码已重置')
+  const ok = await confirm(`确定将「${row.name}」的登录密码重置为 123456 吗？`, {
+    title: '重置密码',
+    confirmText: '重置'
+  })
+  if (!ok) return
+  try {
+    await adminResetPwd(row.id)
+    ElMessage.success('密码已重置为 123456')
+  } catch {
+    // 错误提示已统一处理
+  }
 }
 
 async function remove(row) {
-  await ElMessageBox.confirm('删除后不可恢复，确定继续吗？', '提示', { type: 'warning' })
-  await adminRemove(row.id)
-  ElMessage.success('删除成功')
-  crud.value.loadData()
+  const ok = await confirmDelete(row.name)
+  if (!ok) return
+  try {
+    await adminRemove(row.id)
+    ElMessage.success('删除成功')
+    crud.value.load()
+  } catch {
+    // 错误提示已统一处理
+  }
 }
 </script>

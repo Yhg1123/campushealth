@@ -33,38 +33,60 @@
         <div>
           <div class="page-title">我的预约记录</div>
         </div>
-        <el-button :icon="Refresh" @click="loadData">刷新</el-button>
+        <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
       </div>
 
-      <el-table v-loading="loading" :data="list" border stripe>
-        <el-table-column prop="checkupTypeName" label="体检套餐" min-width="150" />
-        <el-table-column prop="hospitalName" label="医院" min-width="170" show-overflow-tooltip />
-        <el-table-column prop="appointmentDate" label="预约日期" width="120" />
-        <el-table-column prop="timeSlot" label="时段" width="130" />
-        <el-table-column prop="statusText" label="状态" width="100">
-          <template #default="{ row }">
-            <el-tag :type="['warning', 'success', 'danger', 'info', 'info'][row.status]" size="small">
-              {{ row.statusText }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="auditRemark" label="审核意见" min-width="160" show-overflow-tooltip />
-        <el-table-column prop="remark" label="我的备注" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="createTime" label="提交时间" width="170" />
-        <el-table-column label="操作" width="100" fixed="right">
-          <template #default="{ row }">
-            <el-button
-              v-if="row.status === 0 || row.status === 1"
-              link
-              type="warning"
-              @click="cancel(row)"
-            >
-              取消预约
-            </el-button>
-            <span v-else>-</span>
-          </template>
-        </el-table-column>
-      </el-table>
+      <DataTable
+        :loading="loading"
+        :error="error"
+        :row-count="list.length"
+        empty-text="还没有预约记录"
+        empty-hint="选择上方体检套餐即可发起第一次预约。"
+        @retry="load"
+      >
+        <el-table :data="list" stripe row-key="id">
+          <el-table-column prop="checkupTypeName" label="体检套餐" min-width="150" />
+          <el-table-column prop="hospitalName" label="医院" min-width="170" show-overflow-tooltip />
+          <el-table-column prop="appointmentDate" label="预约日期" width="120" />
+          <el-table-column prop="timeSlot" label="时段" width="130" />
+          <el-table-column prop="statusText" label="状态" width="100">
+            <template #default="{ row }">
+              <el-tag :type="['warning', 'success', 'danger', 'info', 'info'][row.status]" size="small" effect="light" round>
+                {{ row.statusText }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="auditRemark" label="审核意见" min-width="160" show-overflow-tooltip>
+            <template #default="{ row }">
+              <span :class="{ 'text-muted': !row.auditRemark }">{{ row.auditRemark || '-' }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="remark" label="我的备注" min-width="140" show-overflow-tooltip>
+            <template #default="{ row }">
+              <span :class="{ 'text-muted': !row.remark }">{{ row.remark || '-' }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="createTime" label="提交时间" width="170" />
+          <el-table-column label="操作" width="100" fixed="right">
+            <template #default="{ row }">
+              <el-button v-if="row.status === 0 || row.status === 1" link type="warning" @click="cancel(row)">
+                取消预约
+              </el-button>
+              <span v-else class="text-muted">-</span>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <template #footer>
+          <PaginationBar
+            v-model:page-num="query.pageNum"
+            v-model:page-size="query.pageSize"
+            :total="total"
+            :loading="loading"
+            @change="load"
+          />
+        </template>
+      </DataTable>
     </div>
 
     <el-dialog v-model="bookVisible" title="发起体检预约" width="560px">
@@ -84,8 +106,9 @@
             v-model="bookForm.appointmentDate"
             type="date"
             value-format="YYYY-MM-DD"
-            :disabled-date="disabledDate"
-            placeholder="请选择日期"
+            :shortcuts="futureShortcuts()"
+            :disabled-date="disabledPastDate"
+            placeholder="请选择日期（可点右侧快捷项）"
             style="width: 100%"
           />
         </el-form-item>
@@ -94,18 +117,28 @@
             <el-option v-for="slot in slots" :key="slot" :label="slot" :value="slot" />
           </el-select>
         </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="bookForm.remark" type="textarea" :rows="3" placeholder="如有特殊需求可在此说明" />
+        <el-form-item label="备注" prop="remark">
+          <el-input
+            v-model="bookForm.remark"
+            type="textarea"
+            :rows="3"
+            maxlength="100"
+            show-word-limit
+            placeholder="如有特殊需求可在此说明（选填）"
+          />
         </el-form-item>
       </el-form>
       <el-alert
         type="info"
         :closable="false"
+        show-icon
         title="体检前一天请清淡饮食，体检当天需空腹 8 小时以上，并携带学生证。"
       />
       <template #footer>
-        <el-button @click="bookVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="submit">提交预约</el-button>
+        <el-button :disabled="saving" @click="bookVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submit">
+          {{ saving ? '提交中…' : '提交预约' }}
+        </el-button>
       </template>
     </el-dialog>
   </div>
@@ -113,16 +146,26 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { checkupTypeList, hospitalList } from '@/api/basic'
 import { appointmentCancel, appointmentCreate, appointmentPage } from '@/api/service'
+import DataTable from '@/components/data/DataTable.vue'
+import PaginationBar from '@/components/data/PaginationBar.vue'
+import { useConfirm } from '@/composables/useConfirm'
+import { useTable } from '@/composables/useTable'
+import { disabledPastDate, futureShortcuts } from '@/utils/date'
 
-const loading = ref(false)
+const { confirm } = useConfirm()
+const { loading, error, list, total, query, load, afterRemove } = useTable({
+  fetcher: appointmentPage,
+  defaultQuery: {},
+  pageSize: 10
+})
+
 const saving = ref(false)
 const types = ref([])
 const hospitals = ref([])
-const list = ref([])
 const slots = ref([])
 const bookVisible = ref(false)
 const formRef = ref()
@@ -140,10 +183,6 @@ const rules = {
   hospitalId: [{ required: true, message: '请选择医院', trigger: 'change' }],
   appointmentDate: [{ required: true, message: '请选择预约日期', trigger: 'change' }],
   timeSlot: [{ required: true, message: '请选择预约时段', trigger: 'change' }]
-}
-
-function disabledDate(date) {
-  return date.getTime() < Date.now() - 86400000
 }
 
 function selectType(item) {
@@ -169,32 +208,39 @@ function openBook() {
 }
 
 async function submit() {
-  await formRef.value.validate()
+  try {
+    await formRef.value.validate()
+  } catch {
+    ElMessage.warning('请把带 * 的项目填写完整')
+    return
+  }
   saving.value = true
   try {
     await appointmentCreate({ ...bookForm })
     ElMessage.success('预约已提交，请等待审核')
     bookVisible.value = false
-    loadData()
+    load()
+  } catch {
+    // 错误提示已统一处理，弹窗保持打开便于修改
   } finally {
     saving.value = false
   }
 }
 
 async function cancel(row) {
-  await ElMessageBox.confirm('确定取消该体检预约吗？', '提示', { type: 'warning' })
-  await appointmentCancel(row.id)
-  ElMessage.success('已取消')
-  loadData()
-}
-
-async function loadData() {
-  loading.value = true
+  const ok = await confirm(`确定取消 ${row.appointmentDate} ${row.timeSlot} 的体检预约吗？`, {
+    title: '取消预约',
+    confirmText: '取消预约',
+    cancelText: '再想想',
+    danger: true
+  })
+  if (!ok) return
   try {
-    const res = await appointmentPage({ pageNum: 1, pageSize: 50 })
-    list.value = res.data?.records || []
-  } finally {
-    loading.value = false
+    await appointmentCancel(row.id)
+    ElMessage.success('已取消该预约')
+    afterRemove(1)
+  } catch {
+    // 错误提示已统一处理
   }
 }
 
@@ -206,7 +252,6 @@ onMounted(async () => {
     bookForm.hospitalId = hospitals.value[0].id
     onHospitalChange(bookForm.hospitalId)
   }
-  loadData()
 })
 </script>
 

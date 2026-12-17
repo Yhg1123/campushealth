@@ -24,15 +24,17 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import CrudView from '@/components/CrudView.vue'
+import { useConfirm } from '@/composables/useConfirm'
 import { hospitalList, doctorPage, doctorRemove, doctorResetPwd, doctorSave, doctorUpdate } from '@/api/basic'
 
 const crud = ref()
 const hospitalOptions = ref([])
+const { confirm, confirmDelete } = useConfirm()
 
 const columns = [
-  { prop: 'name', label: '姓名', width: 90 },
+  { prop: 'name', label: '姓名', width: 110 },
   { prop: 'username', label: '登录账号', width: 120 },
   { prop: 'gender', label: '性别', width: 70 },
   { prop: 'title', label: '职称', width: 120 },
@@ -78,16 +80,31 @@ const fields = [
 const api = { page: doctorPage, save: doctorSave, update: doctorUpdate, remove: doctorRemove }
 
 async function resetPwd(row) {
-  await ElMessageBox.confirm(`确定将「${row.name}」的密码重置为 123456 吗？`, '提示', { type: 'warning' })
-  await doctorResetPwd(row.id)
-  ElMessage.success('密码已重置')
+  const ok = await confirm(`确定将「${row.name}」的登录密码重置为 123456 吗？`, {
+    title: '重置密码',
+    confirmText: '重置'
+  })
+  if (!ok) return
+  try {
+    await doctorResetPwd(row.id)
+    ElMessage.success('密码已重置为 123456')
+  } catch {
+    // 错误提示已统一处理
+  }
 }
 
 async function remove(row) {
-  await ElMessageBox.confirm('确定删除该医生账号吗？', '提示', { type: 'warning' })
-  await doctorRemove(row.id)
-  ElMessage.success('删除成功')
-  crud.value.loadData()
+  const ok = await confirmDelete(row.name, {
+    message: `删除医生「${row.name}」后，其历史问诊记录将保留但无法再登录，确定继续吗？`
+  })
+  if (!ok) return
+  try {
+    await doctorRemove(row.id)
+    ElMessage.success('删除成功')
+    crud.value.load()
+  } catch {
+    // 错误提示已统一处理
+  }
 }
 
 onMounted(async () => {

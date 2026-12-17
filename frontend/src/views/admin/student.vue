@@ -24,15 +24,17 @@
 
 <script setup>
 import { ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import CrudView from '@/components/CrudView.vue'
+import { useConfirm } from '@/composables/useConfirm'
 import { studentPage, studentRemove, studentResetPwd, studentSave, studentUpdate } from '@/api/user'
 
 const crud = ref()
+const { confirm, confirmDelete } = useConfirm()
 
 const columns = [
   { prop: 'studentNo', label: '学号', width: 120 },
-  { prop: 'name', label: '姓名', width: 90 },
+  { prop: 'name', label: '姓名', width: 120 },
   { prop: 'gender', label: '性别', width: 70 },
   { prop: 'college', label: '学院', width: 140 },
   { prop: 'major', label: '专业', width: 130 },
@@ -70,17 +72,30 @@ const fields = [
 const api = { page: studentPage, save: studentSave, update: studentUpdate, remove: studentRemove }
 
 async function resetPwd(row) {
-  await ElMessageBox.confirm(`确定将「${row.name}」的密码重置为 123456 吗？`, '提示', { type: 'warning' })
-  await studentResetPwd(row.id)
-  ElMessage.success('密码已重置')
+  const ok = await confirm(`确定将「${row.name}」的登录密码重置为 123456 吗？`, {
+    title: '重置密码',
+    confirmText: '重置'
+  })
+  if (!ok) return
+  try {
+    await studentResetPwd(row.id)
+    ElMessage.success('密码已重置为 123456')
+  } catch {
+    // 错误提示已统一处理
+  }
 }
 
 async function remove(row) {
-  await ElMessageBox.confirm('删除学生后，其健康档案与问诊记录将无法关联，确定继续吗？', '提示', {
-    type: 'warning'
+  const ok = await confirmDelete(row.name, {
+    message: `删除「${row.name}」后，其健康档案与问诊记录将无法关联，确定继续吗？`
   })
-  await studentRemove(row.id)
-  ElMessage.success('删除成功')
-  crud.value.loadData()
+  if (!ok) return
+  try {
+    await studentRemove(row.id)
+    ElMessage.success('删除成功')
+    crud.value.load()
+  } catch {
+    // 错误提示已统一处理
+  }
 }
 </script>

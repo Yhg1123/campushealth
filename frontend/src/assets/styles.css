@@ -479,3 +479,125 @@ a {
 .num {
   font-variant-numeric: tabular-nums;
 }
+
+/* ============================ 数据展示统一 ============================ */
+/* 二次确认弹窗：危险操作用红色主按钮 */
+.el-message-box__btns .el-button.is-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+.el-message-box__btns .el-button.is-danger:hover {
+  background: #d24a4a;
+  border-color: #d24a4a;
+}
+
+.el-message-box {
+  padding: 20px 22px 16px;
+}
+
+.el-message-box__title {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.el-message-box__message p {
+  color: var(--text-2);
+  line-height: 1.7;
+  font-size: 13.5px;
+}
+
+/* 消息提示：统一圆角与阴影，长文案自动换行 */
+.el-message {
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(20, 44, 82, 0.12);
+  max-width: 460px;
+}
+
+.el-message .el-message__content {
+  line-height: 1.6;
+}
+
+/* 表单：统一标签与错误提示位置 */
+.el-form-item__label {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.el-form-item__error {
+  font-size: 12px;
+  padding-top: 3px;
+  line-height: 1.5;
+}
+
+.el-form-item.is-error .el-input__wrapper,
+.el-form-item.is-error .el-textarea__inner,
+.el-form-item.is-error .el-select__wrapper {
+  box-shadow: 0 0 0 1px var(--danger) inset;
+}
+
+/* 表格：行悬浮反馈与操作列对齐 */
+.el-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.el-table .el-table__cell {
+  padding: 8px 0;
+}
+
+.el-table .cell {
+  line-height: 1.55;
+}
+
+.el-table .el-button.is-link {
+  padding: 2px 4px;
+}
+
+/* 分页：容器间距统一 */
+.table-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.el-pagination.is-background .el-pager li {
+  background: #f3f6fb;
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.el-pagination.is-background .el-pager li.is-active {
+  background: var(--brand-500);
+  color: #fff;
+}
+
+.el-pagination.is-background .btn-prev,
+.el-pagination.is-background .btn-next {
+  background: #f3f6fb;
+}
+
+/* 日期选择器：快捷项与面板圆角 */
+.el-picker__popper.el-popper {
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+}
+
+.el-date-picker__shortcut {
+  color: var(--text-2);
+  border-radius: 6px;
+}
+
+.el-date-picker__shortcut:hover {
+  color: var(--brand-600);
+  background: var(--brand-100);
+}
+
+/* 描述列表：详情弹窗里的信息密度 */
+.el-descriptions__label.el-descriptions__cell.is-bordered-label {
+  color: var(--text-3);
+  font-weight: 500;
+  background: #f8fafd;
+}
+

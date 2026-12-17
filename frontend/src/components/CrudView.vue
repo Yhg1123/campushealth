@@ -10,111 +10,116 @@
         <div class="crud-head-actions">
           <span class="record-count">共 <b>{{ total }}</b> 条记录</span>
           <el-tooltip content="刷新数据" placement="top">
-            <el-button :icon="Refresh" circle @click="loadData" />
+            <el-button :icon="Refresh" circle :loading="loading" @click="load" />
           </el-tooltip>
           <el-button v-if="!hideAdd" type="primary" :icon="Plus" @click="openCreate">新增</el-button>
         </div>
       </div>
 
       <!-- 查询区 -->
-      <div class="search-bar">
-        <el-input
-          v-model="query.keyword"
-          :placeholder="keywordPlaceholder"
-          clearable
-          class="keyword-input"
-          :prefix-icon="Search"
-          @keyup.enter="handleSearch"
-          @clear="handleSearch"
-        />
+      <SearchToolbar
+        v-model:keyword="query.keyword"
+        :placeholder="keywordPlaceholder"
+        :loading="loading"
+        @search="search"
+        @reset="resetQuery"
+      >
         <el-select
           v-if="showStatusFilter"
           v-model="query.status"
           placeholder="全部状态"
           clearable
-          style="width: 150px"
-          @change="handleSearch"
+          class="status-select"
+          @change="search"
         >
           <el-option :label="statusOnText" :value="1" />
           <el-option :label="statusOffText" :value="0" />
         </el-select>
-        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-        <el-button :icon="RefreshLeft" @click="resetQuery">重置</el-button>
         <slot name="filters" />
-      </div>
+        <template #actions>
+          <slot name="toolbar-actions" />
+        </template>
+      </SearchToolbar>
 
       <!-- 数据表 -->
-      <el-table v-loading="loading" :data="list" stripe row-key="id">
-        <el-table-column v-if="showIndex" type="index" label="#" width="56" align="center" :index="indexMethod" />
-        <el-table-column
-          v-for="col in columns"
-          :key="col.prop"
-          :prop="col.prop"
-          :label="col.label"
-          :width="col.width"
-          :min-width="col.minWidth"
-          :align="col.align || 'left'"
-          :show-overflow-tooltip="col.tooltip !== false"
-        >
-          <template #default="{ row }">
-            <slot :name="'col-' + col.prop" :row="row">
-              <template v-if="col.type === 'tag'">
-                <el-tag :type="tagType(col, row[col.prop])" size="small" effect="light" round disable-transitions>
-                  {{ optionText(col, row[col.prop]) }}
-                </el-tag>
-              </template>
-              <template v-else-if="col.type === 'switch'">
-                <el-tag :type="row[col.prop] === 1 ? 'success' : 'info'" size="small" effect="light" round disable-transitions>
-                  {{ row[col.prop] === 1 ? statusOnText : statusOffText }}
-                </el-tag>
-              </template>
-              <template v-else-if="col.type === 'image'">
-                <el-image
-                  v-if="row[col.prop]"
-                  :src="row[col.prop]"
-                  style="width: 52px; height: 36px; border-radius: 6px"
-                  fit="cover"
-                  :preview-src-list="[row[col.prop]]"
-                  preview-teleported
-                />
-                <span v-else class="text-muted">-</span>
-              </template>
-              <template v-else-if="col.type === 'option'">
-                {{ optionText(col, row[col.prop]) }}
-              </template>
-              <template v-else>
-                <span :class="{ 'text-muted': row[col.prop] === null || row[col.prop] === undefined || row[col.prop] === '' }">
-                  {{ row[col.prop] ?? '-' }}
-                </span>
-              </template>
-            </slot>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" :width="actionWidth" fixed="right" align="center">
-          <template #default="{ row }">
-            <slot name="actions" :row="row">
-              <el-button v-if="!hideEdit" link type="primary" @click="openEdit(row)">编辑</el-button>
-              <el-button v-if="!hideDelete" link type="danger" @click="handleDelete(row)">删除</el-button>
-            </slot>
-          </template>
-        </el-table-column>
-        <template #empty>
-          <el-empty description="没有找到符合条件的数据" :image-size="96" />
+      <DataTable
+        :loading="loading"
+        :error="error"
+        :row-count="list.length"
+        :filtered="hasFilter"
+        :empty-text="`还没有${title}数据`"
+        @retry="load"
+      >
+        <template #empty-action>
+          <el-button v-if="!hideAdd" type="primary" plain size="small" @click="openCreate">新增第一条</el-button>
         </template>
-      </el-table>
 
-      <div class="table-pagination">
-        <el-pagination
-          v-model:current-page="query.pageNum"
-          v-model:page-size="query.pageSize"
-          :total="total"
-          :page-sizes="[10, 20, 50]"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="loadData"
-          @current-change="loadData"
-        />
-      </div>
+        <el-table :data="list" stripe row-key="id">
+          <el-table-column v-if="showIndex" type="index" label="#" width="56" align="center" :index="indexMethod" />
+          <el-table-column
+            v-for="col in columns"
+            :key="col.prop"
+            :prop="col.prop"
+            :label="col.label"
+            :width="col.width"
+            :min-width="col.minWidth"
+            :align="col.align || 'left'"
+            :show-overflow-tooltip="col.tooltip !== false"
+          >
+            <template #default="{ row }">
+              <slot :name="'col-' + col.prop" :row="row">
+                <template v-if="col.type === 'tag'">
+                  <el-tag :type="tagType(col, row[col.prop])" size="small" effect="light" round disable-transitions>
+                    {{ optionText(col, row[col.prop]) }}
+                  </el-tag>
+                </template>
+                <template v-else-if="col.type === 'switch'">
+                  <el-tag :type="row[col.prop] === 1 ? 'success' : 'info'" size="small" effect="light" round disable-transitions>
+                    {{ row[col.prop] === 1 ? statusOnText : statusOffText }}
+                  </el-tag>
+                </template>
+                <template v-else-if="col.type === 'image'">
+                  <el-image
+                    v-if="row[col.prop]"
+                    :src="row[col.prop]"
+                    style="width: 52px; height: 36px; border-radius: 6px"
+                    fit="cover"
+                    :preview-src-list="[row[col.prop]]"
+                    preview-teleported
+                  />
+                  <span v-else class="text-muted">-</span>
+                </template>
+                <template v-else-if="col.type === 'option'">
+                  {{ optionText(col, row[col.prop]) }}
+                </template>
+                <template v-else>
+                  <span :class="{ 'text-muted': isEmpty(row[col.prop]) }">
+                    {{ isEmpty(row[col.prop]) ? '-' : row[col.prop] }}
+                  </span>
+                </template>
+              </slot>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" :width="actionWidth" fixed="right" align="center">
+            <template #default="{ row }">
+              <slot name="actions" :row="row">
+                <el-button v-if="!hideEdit" link type="primary" @click="openEdit(row)">编辑</el-button>
+                <el-button v-if="!hideDelete" link type="danger" @click="handleDelete(row)">删除</el-button>
+              </slot>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <template #footer>
+          <PaginationBar
+            v-model:page-num="query.pageNum"
+            v-model:page-size="query.pageSize"
+            :total="total"
+            :loading="loading"
+            @change="load"
+          />
+        </template>
+      </DataTable>
     </div>
 
     <!-- 新增 / 编辑 -->
@@ -126,7 +131,15 @@
       align-center
       :close-on-click-modal="false"
     >
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="104px" class="crud-form">
+      <el-form
+        ref="formRef"
+        :model="form"
+        :rules="rules"
+        label-width="104px"
+        class="crud-form"
+        scroll-to-error
+        :validate-on-rule-change="false"
+      >
         <el-row :gutter="18">
           <el-col v-for="field in fields" :key="field.prop" :span="field.span || 24">
             <el-form-item :label="field.label" :prop="field.prop">
@@ -134,6 +147,8 @@
                 v-if="!field.type || field.type === 'input'"
                 v-model="form[field.prop]"
                 :placeholder="field.placeholder || `请输入${field.label}`"
+                :maxlength="field.maxlength"
+                show-word-limit
                 clearable
               />
               <el-input
@@ -147,7 +162,9 @@
                 v-else-if="field.type === 'textarea'"
                 v-model="form[field.prop]"
                 type="textarea"
-                :rows="4"
+                :rows="field.rows || 4"
+                :maxlength="field.maxlength || 200"
+                show-word-limit
                 :placeholder="field.placeholder || `请输入${field.label}`"
               />
               <el-input-number
@@ -165,6 +182,7 @@
                 v-model="form[field.prop]"
                 :placeholder="`请选择${field.label}`"
                 clearable
+                filterable
                 style="width: 100%"
               >
                 <el-option v-for="opt in field.options || []" :key="opt.value" :label="opt.label" :value="opt.value" />
@@ -188,6 +206,9 @@
                 type="date"
                 value-format="YYYY-MM-DD"
                 placeholder="请选择日期"
+                :shortcuts="field.shortcuts ? futureShortcuts() : undefined"
+                :disabled-date="field.disabledPast ? disabledPastDate : undefined"
+                :clearable="field.clearable !== false"
                 style="width: 100%"
               />
               <el-date-picker
@@ -210,23 +231,32 @@
                   <span>上传图片</span>
                 </div>
               </el-upload>
+              <div v-if="field.tip" class="field-tip">{{ field.tip }}</div>
             </el-form-item>
           </el-col>
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="submit">保存</el-button>
+        <el-button :disabled="saving" @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submit">
+          {{ saving ? '保存中…' : '保存' }}
+        </el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Refresh, RefreshLeft, Search, Upload } from '@element-plus/icons-vue'
+import { computed, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { Plus, Refresh, Upload } from '@element-plus/icons-vue'
 import { uploadFile } from '@/api/auth'
+import DataTable from '@/components/data/DataTable.vue'
+import PaginationBar from '@/components/data/PaginationBar.vue'
+import SearchToolbar from '@/components/data/SearchToolbar.vue'
+import { useConfirm } from '@/composables/useConfirm'
+import { useTable } from '@/composables/useTable'
+import { disabledPastDate, futureShortcuts } from '@/utils/date'
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -246,19 +276,29 @@ const props = defineProps({
   showIndex: { type: Boolean, default: true },
   actionWidth: { type: [String, Number], default: 150 },
   dialogWidth: { type: String, default: '680px' },
-  useUpdateApi: { type: Boolean, default: true }
+  useUpdateApi: { type: Boolean, default: true },
+  /** 删除确认里展示的记录名称字段 */
+  nameProp: { type: String, default: 'name' }
 })
 
 const emit = defineEmits(['saved'])
 
-const loading = ref(false)
+const { confirmDelete } = useConfirm()
+
 const saving = ref(false)
-const list = ref([])
-const total = ref(0)
 const dialogVisible = ref(false)
 const formRef = ref()
-const query = reactive({ pageNum: 1, pageSize: 10, keyword: '', status: null })
 const form = ref({})
+
+const { loading, error, list, total, query, load, search, reset, afterRemove } = useTable({
+  fetcher: (params) => props.api.page({ ...props.extraQuery, ...params }),
+  defaultQuery: { keyword: '', status: null }
+})
+
+const hasFilter = computed(() => {
+  const keyword = String(query.keyword || '').trim()
+  return Boolean(keyword) || query.status !== null
+})
 
 const rules = computed(() => {
   const result = {}
@@ -266,11 +306,15 @@ const rules = computed(() => {
     if (field.rules) {
       result[field.prop] = field.rules
     } else if (field.required) {
-      result[field.prop] = [{ required: true, message: `请填写${field.label}`, trigger: 'blur' }]
+      result[field.prop] = [{ required: true, message: `请填写${field.label}`, trigger: field.type === 'input' || !field.type ? 'blur' : 'change' }]
     }
   })
   return result
 })
+
+function isEmpty(value) {
+  return value === null || value === undefined || value === ''
+}
 
 function indexMethod(index) {
   return (query.pageNum - 1) * query.pageSize + index + 1
@@ -286,34 +330,8 @@ function tagType(col, value) {
   return opt?.type || 'info'
 }
 
-async function loadData() {
-  loading.value = true
-  try {
-    const params = { ...props.extraQuery }
-    Object.keys(query).forEach((key) => {
-      const value = query[key]
-      if (value !== '' && value !== null && value !== undefined) {
-        params[key] = value
-      }
-    })
-    const res = await props.api.page(params)
-    list.value = res.data?.records || []
-    total.value = res.data?.total || 0
-  } finally {
-    loading.value = false
-  }
-}
-
-function handleSearch() {
-  query.pageNum = 1
-  loadData()
-}
-
 function resetQuery() {
-  query.keyword = ''
-  query.status = null
-  query.pageNum = 1
-  loadData()
+  reset({ keyword: '', status: null })
 }
 
 function openCreate() {
@@ -327,46 +345,57 @@ function openEdit(row) {
 }
 
 async function submit() {
-  await formRef.value.validate()
+  if (!formRef.value) return
+  try {
+    await formRef.value.validate()
+  } catch {
+    ElMessage.warning('请检查表单中标红的必填项')
+    return
+  }
+
   saving.value = true
   try {
-    if (form.value.id) {
-      await (props.useUpdateApi ? props.api.update(form.value) : props.api.save(form.value))
-      ElMessage.success('修改成功')
-    } else {
-      await props.api.save(form.value)
-      ElMessage.success('新增成功')
-    }
+    await (form.value.id
+      ? props.useUpdateApi
+        ? props.api.update(form.value)
+        : props.api.save(form.value)
+      : props.api.save(form.value))
+    ElMessage.success(form.value.id ? '修改成功' : '新增成功')
     dialogVisible.value = false
-    loadData()
+    load()
     emit('saved')
+  } catch {
+    // 错误提示已由请求层统一弹出，这里只保证弹窗不关闭、数据不丢
   } finally {
     saving.value = false
   }
 }
 
 async function handleDelete(row) {
-  await ElMessageBox.confirm('删除后不可恢复，确定继续吗？', '删除确认', {
-    type: 'warning',
-    confirmButtonText: '删除',
-    cancelButtonText: '取消'
-  })
-  await props.api.remove(row.id)
-  ElMessage.success('删除成功')
-  if (list.value.length === 1 && query.pageNum > 1) query.pageNum -= 1
-  loadData()
-  emit('saved')
+  const name = row[props.nameProp] || row.name || row.title
+  const ok = await confirmDelete(name)
+  if (!ok) return
+  try {
+    await props.api.remove(row.id)
+    ElMessage.success('删除成功')
+    afterRemove(1)
+    emit('saved')
+  } catch {
+    // 已统一提示
+  }
 }
 
 async function handleUpload(options, prop) {
-  const res = await uploadFile(options.file)
-  form.value[prop] = res.data.url
-  ElMessage.success('上传成功')
+  try {
+    const res = await uploadFile(options.file)
+    form.value[prop] = res.data.url
+    ElMessage.success('图片上传成功')
+  } catch {
+    // 已统一提示
+  }
 }
 
-onMounted(loadData)
-
-defineExpose({ loadData, openEdit, openCreate })
+defineExpose({ load, loadData: load, openEdit, openCreate })
 </script>
 
 <style scoped>
@@ -396,12 +425,19 @@ defineExpose({ loadData, openEdit, openCreate })
   font-variant-numeric: tabular-nums;
 }
 
-.keyword-input {
-  width: 240px;
+.status-select {
+  width: 150px;
 }
 
 .crud-form :deep(.el-form-item__label) {
   color: var(--text-2);
+}
+
+.field-tip {
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.6;
+  margin-top: 2px;
 }
 
 .upload-preview {
@@ -436,12 +472,12 @@ defineExpose({ loadData, openEdit, openCreate })
 }
 
 @media (max-width: 768px) {
-  .keyword-input {
-    width: 100%;
-  }
-
   .crud-head {
     flex-direction: column;
+  }
+
+  .status-select {
+    width: 100%;
   }
 }
 </style>
