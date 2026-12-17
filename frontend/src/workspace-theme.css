@@ -134,6 +134,8 @@
 .survey-intro h2 { font-size: 22px; color: #24344b; }
 .survey-intro p { font-size: 13px; color: #64748b; line-height: 1.9; }
 .question { margin-bottom: 26px; }
+.question.question-invalid { border-left: 3px solid #d96f66; padding-left: 14px; }
+.question-required-error { margin-top: 10px; padding: 8px 10px; border-radius: 5px; background: #fff2f0; color: #b35a54; font-size: 12px; line-height: 1.7; }
 .content .question-title { font-size: 15px; color: #334155; line-height: 1.9; }
 .content .choice { min-height: 44px; padding: 11px 15px; font-size: 14px; line-height: 1.7; border-radius: 8px; color: #475569; }
 .question-editor { padding: 22px; border-color: #e4eaf2; border-radius: 10px; background: #fbfcfe; }

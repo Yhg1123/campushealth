@@ -52,7 +52,7 @@ export async function acceptConsultation(c){await mutation(`/consultations/${c.i
 export async function sendMessage(c,content){await mutation(`/consultations/${c.id}/messages`,{content})}
 export async function endConsultation(c,summary){await mutation(`/consultations/${c.id}/close`,{summary});notify('问诊已结束，病历已归档。')}
 export async function withdrawConsultation(c){await mutation(`/consultations/${c.id}/withdraw`);notify('问诊已撤销。')}
-export async function submitSurveyApi(s,answers){await mutation(`/surveys/${s.id}/submissions`,{version:s.version,answers});notify('问卷已保存，等待审核。')}
+export async function submitSurveyApi(s,answers){const result=await mutation(`/surveys/${s.id}/submissions`,{version:s.version,answers});notify(result?.id?`问卷已提交，提交编号 ${result.id}，等待审核。`:'问卷已提交，等待审核。');return result}
 export async function reviewSubmissionApi(s,approve,comment){await mutation(`/submissions/${s.id}/review`,{approve,comment});notify(approve?'审核通过，评估与档案已生成。':'问卷已退回。')}
 export async function saveExamResult(ap,values){await mutation(`/appointments/${ap.id}/result`,{...values,version:ap.version});notify('体检结果与健康档案已保存。')}
 export async function reviewRegistration(user,approve,note=''){await mutation(`/admin/users/${user.id}/registration-review`,{approve,note,version:user.version});notify(approve?'注册申请已通过。':'注册申请已退回。')}
