@@ -1,6 +1,6 @@
 # 高校学生健康管理系统
 
-第七组课程项目，已接通 **Vue 3 + Spring Boot 3.5 + MySQL 8 + DeepSeek**。学生、医生、管理员共 28 个工作页面使用真实服务端接口，业务资料保存在 MySQL。项目仓库：[wengziheng/campushealth](https://gitee.com/wengziheng/campushealth)。
+第七组课程项目，已接通 **Vue 3 + Spring Boot 3.5 + MySQL 8 + DeepSeek**。学生、医生、管理员共 28 个工作页面使用真实服务端接口，业务资料保存在 MySQL。项目仓库为 [Yhg1123/campushealth](https://github.com/Yhg1123/campushealth)。
 
 [查看项目更新记录](docs/项目更新记录.md)。
 
@@ -36,7 +36,7 @@
 | 部署到服务器.bat | 构建并发布前后端运行文件，保留服务器业务库 |
 | 停止项目.bat | 停掉旧的本机开发环境，线上系统继续运行 |
 | 构建项目.bat | 本机构建前后端，不启动业务数据库 |
-| 同步到Gitee.bat | 检查暂存文件、提交并推送到指定私有仓库 |
+| 同步到GitHub.bat | 在 `main` 分支暂存全部改动，检查后提交并推送至 GitHub 私有仓库 |
 
 BAT文件、源码、开发依赖和本机历史备份始终留在本机。普通使用者只需要浏览器；服务器维护BAT使用本机已有的SSH密钥与连接配置，密钥不进入仓库或发布包。本机旧数据库保留为迁移前存档，后续新增业务均在服务器维护。
 
