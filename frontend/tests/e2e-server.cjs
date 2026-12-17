@@ -81,8 +81,28 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  await page.goto(base+'#/admin/audit');await page.locator('.app-shell[data-page="audit"]').waitFor();assert.equal(await page.locator('[data-nav-group="settings"] .nav-group-toggle').getAttribute('aria-expanded'),'true');await nav('人员与账号');await page.reload();await page.locator('.app-shell[data-page="users"]').waitFor();await page.locator('.sidebar').screenshot({path:path.join(output,'server-sidebar-groups.png')})
  await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'打开导航',exact:true}).click();await page.locator('[data-nav-group="assessment"] .nav-group-toggle').click();assert.equal(await page.getByRole('navigation').getByRole('button',{name:'问卷管理',exact:true}).isVisible(),true);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:path.join(output,'server-sidebar-groups-mobile.png'),fullPage:false});await nav('问卷管理');assert.equal(await page.locator('.sidebar').evaluate(el=>el.classList.contains('expanded')),false);await page.setViewportSize({width:1440,height:1000})
  mark('侧栏按业务下拉分组、键盘展开收起、刷新与直达定位、手机导航及紧凑图标模式')
+ async function checkSearchSpacing(page,label){
+  const fields=await page.locator('.search-input:visible, .finder-tools label:visible').evaluateAll(wrappers=>wrappers.map(wrapper=>{
+   const icon=wrapper.querySelector('svg').getBoundingClientRect()
+   const input=wrapper.querySelector('input'),box=input.getBoundingClientRect()
+   const style=getComputedStyle(input)
+   const textLeft=box.left+parseFloat(style.borderLeftWidth)+parseFloat(style.paddingLeft)
+   return {gap:textLeft-icon.right,offset:Math.abs(icon.top+icon.height/2-box.top-box.height/2)}
+  }))
+  if(label.includes('学生找医生'))assert.ok(fields.length,'找医生页缺少搜索框')
+  for(const {gap,offset} of fields){
+   assert.ok(gap>=8,`${label}搜索文字与图标间距仅 ${gap}px`)
+   assert.ok(offset<=1,`${label}搜索图标偏离输入框中心 ${offset}px`)
+  }
+ }
  const menus={student:['健康首页','找医生','体检预约','健康问诊','健康档案','健康问卷','评级与风险提示','个人资料'],doctor:['医生工作台','签到与签退','问诊处理','问卷审核','体检结果录入','授权健康档案'],admin:['管理概览','人员与账号','医生管理','校医院科室','体检类型','体检排班','预约管理','问诊管理','健康档案','问卷管理','评估规则','评级与风险记录','活动与海报','操作日志']}
- for(const role of Object.keys(menus)){page=pages[role];await page.setViewportSize({width:1440,height:1024});for(const name of menus[role]){await nav(name);assert.ok((await page.locator('.content').innerText()).length>25);const screenId=await page.locator('.app-shell').getAttribute('data-page');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${role}/${name}桌面横向溢出`);await page.screenshot({path:path.join(output,`server-page-${role}-${screenId}.png`),fullPage:true});if(name===menus[role][0])await page.screenshot({path:path.join(output,`server-${role}-overview.png`),fullPage:true});await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${role}/${name}手机横向溢出`);if(role==='doctor'&&name==='问诊处理'){assert.equal(await page.getByRole('button',{name:'发送回复',exact:true}).evaluate(button=>button.getBoundingClientRect().bottom<=button.closest('.consultation-workspace').getBoundingClientRect().bottom+1),true,'手机回复按钮不得被问诊面板裁切')}await page.screenshot({path:path.join(output,`server-mobile-${role}-${screenId}.png`),fullPage:true});await page.setViewportSize({width:1440,height:1024})}}
+ for(const role of Object.keys(menus)){page=pages[role];await page.setViewportSize({width:1440,height:1024});for(const name of menus[role]){await nav(name);assert.ok((await page.locator('.content').innerText()).length>25);const screenId=await page.locator('.app-shell').getAttribute('data-page');
+ const pageLabel=(role==='student'?'学生':role)+name
+ await checkSearchSpacing(page,pageLabel+'桌面')
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${role}/${name}桌面横向溢出`);await page.screenshot({path:path.join(output,`server-page-${role}-${screenId}.png`),fullPage:true});if(name===menus[role][0])await page.screenshot({path:path.join(output,`server-${role}-overview.png`),fullPage:true});await page.setViewportSize({width:390,height:844});
+ await checkSearchSpacing(page,pageLabel+'手机')
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${role}/${name}手机横向溢出`);if(role==='doctor'&&name==='问诊处理'){assert.equal(await page.getByRole('button',{name:'发送回复',exact:true}).evaluate(button=>button.getBoundingClientRect().bottom<=button.closest('.consultation-workspace').getBoundingClientRect().bottom+1),true,'手机回复按钮不得被问诊面板裁切')}await page.screenshot({path:path.join(output,`server-mobile-${role}-${screenId}.png`),fullPage:true});await page.setViewportSize({width:1440,height:1024})}}
+ mark('三端搜索框的放大镜垂直居中，与提示和输入文字保持间距')
  mark('数据库驱动的三类角色28个工作页面均可访问');mark('28页桌面与390像素手机布局无整页横向溢出并逐页保存截图')
  await require('./student-h5-flow.cjs')({browser,login,output,mark})
  page=pages.student;await nav('个人资料')

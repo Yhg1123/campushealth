@@ -52,6 +52,8 @@
 .filters { padding: 20px 24px; gap: 14px; align-items: flex-end; background: #fff; border-radius: 12px 12px 0 0; }
 .filter-field { min-width: 160px; font-size: 12px; color: #64748b; gap: 7px; }
 .filter-field input, .filter-field select, .content .filter-field input, .content .filter-field select { min-height: 40px; border-radius: 7px; font-size: 13px; padding: 9px 12px; color: #334155; background: #fff; }
+.filter-field .search-input > input { padding-left: 38px; min-width: 0; }
+.search-input > svg { left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
 .table-wrap { border-radius: 0 0 12px 12px; }
 .content th { background: #f7f9fc; color: #64748b; font-size: 13px; font-weight: 550; padding: 15px 19px; white-space: nowrap; }
 .content td { padding: 17px 19px; font-size: 14px; line-height: 1.65; color: #3f5069; border-color: #edf1f6; font-variant-numeric: tabular-nums; }
