@@ -1,5 +1,5 @@
 <template>
-  <div class="page-container">
+  <div class="page-container home">
     <!-- 问候区 -->
     <section class="hero">
       <div class="hero-deco deco-1"></div>
@@ -47,52 +47,72 @@
       <StatCard label="问卷作答" :value="stat.answerCount || 0" unit="份" icon="Notebook" tone="warning" hint="查看医生点评结果" to="/student/my-survey" />
     </div>
 
-    <el-row :gutter="16">
+    <!-- 轮播 + 服务入口 -->
+    <el-row :gutter="16" class="row-block">
       <el-col :xs="24" :lg="16">
-        <div class="banner-card">
-          <el-carousel v-if="banners.length" height="100%" :interval="5000" arrow="hover">
-            <el-carousel-item v-for="item in banners" :key="item.id">
-              <div class="banner-item" @click="goBanner(item)">
-                <img v-if="item.imageUrl" :src="item.imageUrl" class="banner-img" />
-                <div class="banner-mask">
-                  <div class="banner-tag">健康校园</div>
-                  <div class="banner-title">{{ item.title }}</div>
-                  <div class="banner-remark">{{ item.remark }}</div>
-                </div>
-              </div>
-            </el-carousel-item>
-          </el-carousel>
-          <div v-else class="banner-placeholder">
-            <el-icon :size="30"><Picture /></el-icon>
-            <span>暂无轮播内容</span>
-          </div>
-        </div>
+        <HeroCarousel :items="slides" />
       </el-col>
       <el-col :xs="24" :lg="8">
-        <div class="advice-card">
-          <div class="advice-head">
-            <div class="advice-title">健康建议</div>
-            <span class="advice-badge" :style="{ background: rating ? levelSoft(rating.level) : '#eef2f7' }">
-              {{ rating ? `${rating.level} 级` : '待评级' }}
-            </span>
-          </div>
-          <p v-if="rating?.suggestion" class="advice-text">{{ rating.suggestion }}</p>
-          <p v-else class="advice-text muted">完成体检后，校医院会依据体检指标生成健康评级与改善建议。</p>
+        <ServiceGrid :items="serviceEntries" />
+      </el-col>
+    </el-row>
 
-          <ul class="advice-tips">
-            <li><i>01</i>每周累计 150 分钟中等强度运动，久坐每小时起身活动 5 分钟。</li>
-            <li><i>02</i>保证 23:00 前入睡，睡眠时长 7–8 小时，睡前减少屏幕使用。</li>
-            <li><i>03</i>情绪持续低落超过两周，建议预约心理科医生做一次评估。</li>
-          </ul>
-          <div class="advice-foot">
-            <span>评级时间：{{ rating?.createTime || '—' }}</span>
-            <el-button link type="primary" @click="$router.push('/student/health-record')">查看档案</el-button>
+    <!-- 校园健康活动 + 健康建议 / 我的预约 -->
+    <el-row :gutter="16" class="row-block">
+      <el-col :xs="24" :lg="16">
+        <ActivityCards
+          :items="activities"
+          :signed="signed"
+          :loading-id="joiningId"
+          @join="signup"
+          @detail="openActivity"
+        />
+      </el-col>
+      <el-col :xs="24" :lg="8">
+        <div class="side-stack">
+          <div class="advice-card">
+            <div class="advice-head">
+              <div class="advice-title">健康建议</div>
+              <span class="advice-badge" :style="{ background: rating ? levelSoft(rating.level) : '#eef2f7' }">
+                {{ rating ? `${rating.level} 级` : '待评级' }}
+              </span>
+            </div>
+            <p v-if="rating?.suggestion" class="advice-text">{{ rating.suggestion }}</p>
+            <p v-else class="advice-text muted">完成体检后，校医院会依据体检指标生成健康评级与改善建议。</p>
+
+            <ul class="advice-tips">
+              <li><i>01</i>每周累计 150 分钟中等强度运动，久坐每小时起身活动 5 分钟。</li>
+              <li><i>02</i>保证 23:00 前入睡，睡眠时长 7–8 小时，睡前减少屏幕使用。</li>
+              <li><i>03</i>情绪持续低落超过两周，建议预约心理科医生做一次评估。</li>
+            </ul>
+            <div class="advice-foot">
+              <span>评级时间：{{ rating?.createTime || '—' }}</span>
+              <el-button link type="primary" @click="$router.push('/student/health-record')">查看档案</el-button>
+            </div>
+          </div>
+
+          <div class="appoint-card">
+            <div class="quick-title">我的预约</div>
+            <div v-if="appointments.length" class="appoint-list">
+              <div v-for="item in appointments" :key="item.id" class="appoint-item" @click="$router.push('/student/appointment')">
+                <div class="appoint-main">
+                  <div class="appoint-name">{{ item.checkupTypeName || '体检套餐' }}</div>
+                  <div class="appoint-meta">{{ item.appointmentDate }} · {{ item.timeSlot || '待安排' }}</div>
+                </div>
+                <StatusTag kind="appointment" :value="item.status" />
+              </div>
+            </div>
+            <div v-else class="appoint-empty">
+              <span>还没有预约记录</span>
+              <el-button link type="primary" @click="$router.push('/student/appointment')">去预约</el-button>
+            </div>
           </div>
         </div>
       </el-col>
     </el-row>
 
-    <el-row :gutter="16">
+    <!-- 最近体检指标 + 快捷入口 -->
+    <el-row :gutter="16" class="row-block">
       <el-col :xs="24" :lg="16">
         <div class="metrics-card">
           <div class="page-header">
@@ -121,7 +141,7 @@
               <div class="metric-range">参考范围 {{ m.range }}</div>
             </div>
           </div>
-          <el-empty v-else description="还没有体检记录，预约一次体检即可生成指标" :image-size="86" />
+          <el-empty v-else description="还没有体检记录，预约一次体检即可生成指标" :image-size="76" />
 
           <div v-if="latestRecord" class="metric-extra">
             <span><i>血压</i>{{ latestRecord.bloodPressure || '—' }}</span>
@@ -132,49 +152,86 @@
       </el-col>
 
       <el-col :xs="24" :lg="8">
-        <div class="side-stack">
-          <div class="quick-card">
-            <div class="quick-title">快捷入口</div>
-            <div class="quick-grid">
-              <div v-for="item in quicks" :key="item.title" class="quick-item" @click="$router.push(item.path)">
-                <span class="quick-icon" :style="{ background: item.bg, color: item.color }">
-                  <el-icon :size="18"><component :is="item.icon" /></el-icon>
-                </span>
-                <span>{{ item.title }}</span>
-              </div>
+        <div class="quick-card">
+          <div class="quick-title">常用快捷操作</div>
+          <div class="quick-grid">
+            <div v-for="item in quicks" :key="item.title" class="quick-item" @click="$router.push(item.path)">
+              <span class="quick-icon" :style="{ background: item.bg, color: item.color }">
+                <el-icon :size="17"><component :is="item.icon" /></el-icon>
+              </span>
+              <span>{{ item.title }}</span>
             </div>
           </div>
-
-          <div class="appoint-card">
-            <div class="quick-title">我的预约</div>
-            <div v-if="appointments.length" class="appoint-list">
-              <div v-for="item in appointments" :key="item.id" class="appoint-item" @click="$router.push('/student/appointment')">
-                <div class="appoint-main">
-                  <div class="appoint-name">{{ item.checkupTypeName || '体检套餐' }}</div>
-                  <div class="appoint-meta">{{ item.appointmentDate }} · {{ item.timeSlot || '待安排' }}</div>
-                </div>
-                <StatusTag kind="appointment" :value="item.status" />
-              </div>
-            </div>
-            <div v-else class="appoint-empty">
-              <span>还没有预约记录</span>
-              <el-button link type="primary" @click="$router.push('/student/appointment')">去预约</el-button>
-            </div>
+          <div class="quick-tip">
+            <el-icon :size="14"><InfoFilled /></el-icon>
+            <span>体检前一天清淡饮食、避免熬夜，当日空腹 8 小时以上。</span>
           </div>
         </div>
       </el-col>
     </el-row>
 
+    <!-- 健康宣传 -->
+    <ArticleWall :items="articles" @select="openArticle" />
+
     <div class="tips-bar">
       <el-icon :size="15"><InfoFilled /></el-icon>
       <span>体检前请空腹 8 小时以上并携带学生证；问卷提交后由医生审核，结果可在「我的问卷」查看；出现高热、剧烈疼痛等症状请直接前往校医院就诊。</span>
     </div>
+
+    <!-- 活动详情 -->
+    <el-dialog v-model="activityVisible" :title="currentActivity?.title || '活动详情'" width="520px" align-center>
+      <div v-if="currentActivity" class="act-detail">
+        <div class="act-detail-head">
+          <span class="act-tag" :style="{ color: activityTone.color, background: activityTone.bg }">{{ currentActivity.tag }}</span>
+          <span v-if="currentActivity.hot" class="act-hot">报名火热</span>
+          <span class="act-detail-quota">已报名 {{ currentActivity.joined }} / {{ currentActivity.capacity }}</span>
+        </div>
+        <el-descriptions :column="1" border size="small">
+          <el-descriptions-item label="活动时间">
+            {{ currentActivity.date }} {{ currentActivity.time }}
+          </el-descriptions-item>
+          <el-descriptions-item label="活动地点">{{ currentActivity.place }}</el-descriptions-item>
+          <el-descriptions-item label="活动说明">{{ currentActivity.desc }}</el-descriptions-item>
+        </el-descriptions>
+        <p class="act-detail-tip">报名后请留意校医院短信与站内通知，如无法参加请提前一天取消。</p>
+      </div>
+      <template #footer>
+        <el-button @click="activityVisible = false">关闭</el-button>
+        <el-button
+          type="primary"
+          :disabled="currentActivity && signed.includes(currentActivity.id)"
+          :loading="joiningId === currentActivity?.id"
+          @click="signup(currentActivity)"
+        >
+          {{ currentActivity && signed.includes(currentActivity.id) ? '已报名' : '我要报名' }}
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 宣传详情 -->
+    <el-dialog v-model="articleVisible" :title="currentArticle?.category || '健康宣传'" width="600px" align-center>
+      <div v-if="currentArticle" class="article-detail">
+        <h3 class="article-detail-title">{{ currentArticle.title }}</h3>
+        <div class="article-detail-meta">{{ currentArticle.minutes }} 分钟读完 · 校医院健康科普</div>
+        <p v-for="(para, index) in currentArticle.content" :key="index" class="article-para">{{ para }}</p>
+        <div class="article-tips">
+          <div class="article-tips-title">可以立刻做的三件小事</div>
+          <ul>
+            <li v-for="(tip, index) in currentArticle.tips" :key="index">{{ tip }}</li>
+          </ul>
+        </div>
+      </div>
+      <template #footer>
+        <el-button type="primary" @click="articleVisible = false">知道了</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { Calendar, FirstAidKit } from '@element-plus/icons-vue'
 import { bannerList } from '@/api/basic'
 import { latestRating, myRecords } from '@/api/health'
@@ -184,6 +241,11 @@ import { getProfile } from '@/api/user'
 import { getUser } from '@/utils/auth'
 import StatCard from '@/components/StatCard.vue'
 import StatusTag from '@/components/StatusTag.vue'
+import HeroCarousel from '@/components/campus/HeroCarousel.vue'
+import ServiceGrid from '@/components/campus/ServiceGrid.vue'
+import ActivityCards from '@/components/campus/ActivityCards.vue'
+import ArticleWall from '@/components/campus/ArticleWall.vue'
+import { activities, articles, fallbackSlides, serviceEntries, toneMap } from '@/data/campus'
 
 const router = useRouter()
 const user = getUser()
@@ -193,6 +255,15 @@ const rating = ref(null)
 const latestRecord = ref(null)
 const appointments = ref([])
 const stat = ref({})
+
+const signed = ref([])
+const joiningId = ref('')
+const activityVisible = ref(false)
+const currentActivity = ref(null)
+const articleVisible = ref(false)
+const currentArticle = ref(null)
+
+const SIGNED_KEY = 'campus_signed_activities'
 
 const today = computed(() => {
   const d = new Date()
@@ -209,12 +280,21 @@ const greeting = computed(() => {
   return '晚上好'
 })
 
+/** 接口有数据用接口，否则用本地兜底轮播，保证首页始终有内容 */
+const slides = computed(() => {
+  const list = (banners.value || []).filter((item) => item && item.imageUrl)
+  if (list.length) return list.slice(0, 5)
+  return fallbackSlides
+})
+
 const quicks = [
   { title: '预约体检', path: '/student/appointment', icon: 'Calendar', color: '#2f7ae5', bg: '#eaf2fe' },
   { title: '在线问诊', path: '/student/consultation', icon: 'ChatDotRound', color: '#7a63f1', bg: '#f0edfe' },
   { title: '查看档案', path: '/student/health-record', icon: 'Document', color: '#17a673', bg: '#e7f7f1' },
   { title: '填写问卷', path: '/student/survey', icon: 'EditPen', color: '#d78912', bg: '#fdf3e3' }
 ]
+
+const activityTone = computed(() => toneMap[currentActivity.value?.tone] || toneMap.primary)
 
 function levelColor(level) {
   return (
@@ -257,33 +337,67 @@ const metrics = computed(() => {
     })
 })
 
-function goBanner(item) {
-  if (item.linkUrl) router.push(item.linkUrl)
+function openActivity(item) {
+  currentActivity.value = item
+  activityVisible.value = true
+}
+
+function openArticle(item) {
+  currentArticle.value = item
+  articleVisible.value = true
+}
+
+async function signup(item) {
+  if (!item || signed.value.includes(item.id)) return
+  joiningId.value = item.id
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 520))
+    signed.value = [...signed.value, item.id]
+    localStorage.setItem(SIGNED_KEY, JSON.stringify(signed.value))
+    ElMessage.success(`已提交「${item.title}」报名，请留意校医院通知`)
+    activityVisible.value = false
+  } finally {
+    joiningId.value = ''
+  }
 }
 
 onMounted(async () => {
+  try {
+    signed.value = JSON.parse(localStorage.getItem(SIGNED_KEY) || '[]')
+  } catch {
+    signed.value = []
+  }
+
   getProfile()
     .then((res) => {
       profile.value = res.data || {}
     })
     .catch(() => {})
 
-  const [b, r, records, s, ap] = await Promise.all([
-    bannerList(),
-    latestRating(),
-    myRecords(),
-    studentDashboard(),
-    appointmentPage({ pageNum: 1, pageSize: 5 })
-  ])
-  banners.value = b.data || []
-  rating.value = r.data
-  latestRecord.value = (records.data || [])[0] || null
-  stat.value = s.data || {}
-  appointments.value = (ap.data?.records || []).slice(0, 3)
+  try {
+    const [b, r, records, s, ap] = await Promise.all([
+      bannerList(),
+      latestRating(),
+      myRecords(),
+      studentDashboard(),
+      appointmentPage({ pageNum: 1, pageSize: 5 })
+    ])
+    banners.value = b.data || []
+    rating.value = r.data
+    latestRecord.value = (records.data || [])[0] || null
+    stat.value = s.data || {}
+    appointments.value = (ap.data?.records || []).slice(0, 3)
+  } catch {
+    // 单个接口异常时页面仍可用：轮播回退本地素材，其余区块显示空态
+  }
 })
 </script>
 
 <style scoped>
+.row-block {
+  margin-bottom: 0;
+}
+
 /* ---------------- 问候区 ---------------- */
 .hero {
   position: relative;
@@ -437,94 +551,26 @@ onMounted(async () => {
   color: rgba(255, 255, 255, 0.86);
 }
 
-/* ---------------- 轮播 ---------------- */
-.banner-card {
-  border-radius: var(--radius);
-  overflow: hidden;
-  box-shadow: var(--shadow-sm);
+/* ---------------- 右侧栏卡片 ---------------- */
+.side-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+}
+
+.advice-card,
+.appoint-card,
+.quick-card {
   background: #fff;
   border: 1px solid var(--line);
-  height: 100%;
-  min-height: 240px;
-  display: flex;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 16px 18px;
 }
 
-.banner-card :deep(.el-carousel) {
-  flex: 1;
-  min-height: 240px;
-}
-
-.banner-item {
-  position: relative;
-  height: 100%;
-  cursor: pointer;
-  background: linear-gradient(120deg, #2f7fd1, #67c23a);
-}
-
-.banner-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.banner-mask {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(8, 26, 48, 0.72) 0%, rgba(8, 26, 48, 0.32) 46%, rgba(8, 26, 48, 0.02) 100%);
-  color: #fff;
-  padding: 0 30px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.banner-tag {
-  display: inline-block;
-  align-self: flex-start;
-  font-size: 11px;
-  letter-spacing: 1px;
-  padding: 3px 9px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  margin-bottom: 10px;
-}
-
-.banner-title {
-  font-size: 21px;
-  font-weight: 600;
-  letter-spacing: 0.4px;
-}
-
-.banner-remark {
-  font-size: 13px;
-  opacity: 0.88;
-  margin-top: 8px;
-  max-width: 70%;
-  line-height: 1.6;
-}
-
-.banner-placeholder {
-  height: 236px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: var(--text-3);
-  background: #f7f9fd;
-}
-
-/* ---------------- 健康建议 ---------------- */
 .advice-card {
-  height: 100%;
-  min-height: 270px;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
-  padding: 18px 20px;
+  flex: 1;
   display: flex;
   flex-direction: column;
 }
@@ -545,12 +591,13 @@ onMounted(async () => {
   gap: 8px;
 }
 
-.advice-title::before {
+.advice-title::before,
+.quick-title::before {
   content: '';
   width: 3px;
   height: 13px;
   border-radius: 3px;
-  background: linear-gradient(180deg, #4a95f2, #1d5fbe);
+  background: linear-gradient(180deg, var(--brand-400), var(--brand-700));
 }
 
 .advice-badge {
@@ -594,7 +641,7 @@ onMounted(async () => {
   font-style: normal;
   flex: none;
   font-size: 10.5px;
-  color: var(--brand-500);
+  color: var(--brand-600);
   background: var(--brand-100);
   border-radius: 5px;
   height: 18px;
@@ -616,13 +663,131 @@ onMounted(async () => {
   color: var(--text-3);
 }
 
+.quick-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-1);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.appoint-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.appoint-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafd;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.appoint-item:hover {
+  background: #f2f7ff;
+}
+
+.appoint-main {
+  min-width: 0;
+}
+
+.appoint-name {
+  font-size: 13px;
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 150px;
+}
+
+.appoint-meta {
+  font-size: 11.5px;
+  color: var(--text-3);
+  margin-top: 3px;
+}
+
+.appoint-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--text-3);
+  padding: 6px 2px;
+}
+
+/* ---------------- 快捷入口 ---------------- */
+.quick-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.quick-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px;
+  border-radius: 11px;
+  background: #f8fafd;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-2);
+  transition: all 0.18s ease;
+  border: 1px solid transparent;
+}
+
+.quick-item:hover {
+  background: #f2f7ff;
+  border-color: #dbe8fa;
+  color: var(--brand-600);
+  transform: translateY(-1px);
+}
+
+.quick-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.quick-tip {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f0f6ff;
+  border: 1px solid #dceafc;
+  color: #4a6b96;
+  font-size: 12px;
+  line-height: 1.7;
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+}
+
 /* ---------------- 体检指标 ---------------- */
 .metrics-card {
   background: #fff;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
-  padding: 18px 20px;
+  padding: 16px 18px;
   height: 100%;
 }
 
@@ -703,128 +868,6 @@ onMounted(async () => {
   margin-right: 7px;
 }
 
-/* ---------------- 右侧栏 ---------------- */
-.side-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  height: 100%;
-}
-
-.quick-card,
-.appoint-card {
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
-  padding: 16px 18px;
-}
-
-.quick-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-1);
-  margin-bottom: 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.quick-title::before {
-  content: '';
-  width: 3px;
-  height: 12px;
-  border-radius: 3px;
-  background: linear-gradient(180deg, #4a95f2, #1d5fbe);
-}
-
-.quick-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-}
-
-.quick-item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 12px;
-  border-radius: 10px;
-  background: #f8fafd;
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--text-2);
-  transition: all 0.18s ease;
-  border: 1px solid transparent;
-}
-
-.quick-item:hover {
-  background: #f2f7ff;
-  border-color: #dbe8fa;
-  color: var(--brand-600);
-  transform: translateY(-1px);
-}
-
-.quick-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-}
-
-.appoint-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.appoint-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 9px;
-  background: #f8fafd;
-  cursor: pointer;
-  transition: background 0.18s ease;
-}
-
-.appoint-item:hover {
-  background: #f2f7ff;
-}
-
-.appoint-main {
-  min-width: 0;
-}
-
-.appoint-name {
-  font-size: 13px;
-  color: var(--text-1);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 150px;
-}
-
-.appoint-meta {
-  font-size: 11.5px;
-  color: var(--text-3);
-  margin-top: 3px;
-}
-
-.appoint-empty {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12.5px;
-  color: var(--text-3);
-  padding: 6px 2px;
-}
-
 /* ---------------- 底部提示 ---------------- */
 .tips-bar {
   display: flex;
@@ -837,6 +880,84 @@ onMounted(async () => {
   color: #4a6b96;
   font-size: 12.5px;
   line-height: 1.75;
+}
+
+/* ---------------- 弹窗 ---------------- */
+.act-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.act-tag {
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 20px;
+}
+
+.act-hot {
+  font-size: 11.5px;
+  color: #d78912;
+  background: #fdf3e3;
+  border-radius: 20px;
+  padding: 3px 9px;
+}
+
+.act-detail-quota {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.act-detail-tip {
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.7;
+}
+
+.article-detail-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-1);
+  line-height: 1.45;
+}
+
+.article-detail-meta {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.article-para {
+  margin: 14px 0 0;
+  font-size: 13.5px;
+  line-height: 1.9;
+  color: var(--text-2);
+}
+
+.article-tips {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: #f4f9ff;
+  border: 1px solid #dceafc;
+}
+
+.article-tips-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand-700);
+}
+
+.article-tips ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.9;
 }
 
 @media (max-width: 992px) {
@@ -852,6 +973,16 @@ onMounted(async () => {
 
   .metric-list {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .hero-greet {
+    font-size: 19px;
+  }
+
+  .quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>
