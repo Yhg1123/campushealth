@@ -15,5 +15,5 @@
 - 线上服务器为用户授权的阿里云 Ubuntu 22.04，公网 IP `123.56.236.57`，SSH 使用 `2222` 端口，用户 `root`，本机密钥 `C:/Users/86178/.ssh/_fjccampus.pem`。连接配置保存在忽略的 `.runtime/deploy-target.json`，密钥内容不得进入源码、日志或发布包。
 - 日常修改推送至 GitHub 后即完成。用户另行要求上线时，使用 `node scripts/deploy-server.mjs` 更新服务器并检查部署结果。`--bootstrap-data` 仅限首次部署到空数据库，不得重复全量导入覆盖服务器业务数据。
 - 部署后线上 MySQL 是服务器实际业务的数据源。线上账号、口令、角色、预约和健康资料不得用本地初始化数据重置；业务数据修改应针对用户正在使用的数据库核实。
-- 线上目录为 `/opt/campus-health/current`，运行服务为 `campus-health.service`，环境与密钥在 `/etc/campus-health/service.env`，数据库备份在 `/var/backups/campus-health`。Nginx 使用公网80端口，Java8080与MySQL3306仅监听本机；HTTPS待域名或证书配置后启用。
+- 线上目录为 `/opt/campus-health/current`，运行服务为 `campus-health.service`，环境与密钥在 `/etc/campus-health/service.env`，数据库备份在 `/var/backups/campus-health`。校园健康入口为 `https://123.56.236.57:8443/`，由 Nginx 的 `campus-health-https` 配置提供。80 端口保留证书续签、本机健康检查和跳转。443 属于另一套系统。Java 8080 与 MySQL 3306 仅监听本机。
 - BAT、源码、node_modules、本机缓存及本机备份留在本机，不进入服务器发布包。服务器只保留运行产物、必要运维配置及素材；发布成功后仅保留当前版和上一版代码，清理已用上传包，保留按策略生成的数据库备份。

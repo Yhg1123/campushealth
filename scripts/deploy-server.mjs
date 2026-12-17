@@ -6,6 +6,7 @@ import {gzipSync} from 'node:zlib'
 import {fileURLToPath} from 'node:url'
 import {root,buildBackend,buildFrontend,jar} from './build.mjs'
 import {backupDatabase} from './database.mjs'
+import {defaultServerUrl} from './server-tools.mjs'
 import {localSettings} from './backend.mjs'
 import {projectId} from '../frontend/scripts/serve.mjs'
 
@@ -58,7 +59,8 @@ export async function deployServer(){
   await command('scp',[...options,'-P',String(target.port),relative(root,file),host+':/opt/campus-health/incoming/'+release+'.sql.gz'])
  }
  await ssh(['bash',`/opt/campus-health/releases/${release}/deploy/activate.sh`,release,...(process.argv.includes('--bootstrap-data')?['bootstrap']:[])])
- await writeFile(join(root,'.runtime','deployment.json'),JSON.stringify({host:target.host,release,revision,url:'http://'+target.host+'/',deployedAt:new Date().toISOString()},null,2))
- console.log(`服务器内部检查通过，公网访问地址：http://${target.host}/`)
+ const url=defaultServerUrl(target.host)
+ await writeFile(join(root,'.runtime','deployment.json'),JSON.stringify({host:target.host,release,revision,url,deployedAt:new Date().toISOString()},null,2))
+ console.log(`服务器内部检查通过，公网访问地址：${url}`)
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))deployServer().catch(e=>{console.error(e.message);process.exitCode=1})
