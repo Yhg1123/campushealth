@@ -5,6 +5,7 @@ import TableAction from './TableAction.vue'
 import StatusTag from './StatusTag.vue'
 import HealthyRecipes from './HealthyRecipes.vue'
 import {state,currentUser,routeQuery,navigate,userName,aiStatus,explainAssessment,openForm,confirmAction} from '../store'
+import {comparableHistory,scoreChange} from '../assessment-history.mjs'
 const HealthProfile3D=defineAsyncComponent(()=>import('./HealthProfile3D.vue'))
 const emit=defineEmits(['consult'])
 const historyKind=ref('all'),selectedId=ref(''),activeDimensionId=ref('')
@@ -19,8 +20,9 @@ const available=computed(()=>state.surveys.find(s=>s.status==='已发布'&&s.ass
 const dimensions=computed(()=>selected.value?.dimensions||[])
 const incomplete=computed(()=>selected.value?.score==null||dimensions.value.some(d=>d.score==null))
 const priorities=computed(()=>dimensions.value.filter(d=>d.score==null||d.score<80).sort((a,b)=>(a.score??-1)-(b.score??-1)))
-const seriesKey=a=>`${a.surveySnapshot?.seriesCode||a.surveySnapshot?.title||a.rule}:${a.ruleSnapshot?.scoringMethod||'legacy'}:${JSON.stringify((a.questionSnapshot||[]).filter(q=>q.scoring).map(q=>[q.id,q.options,q.scoring]))}`
-const trend=computed(()=>selected.value?entries.value.filter(a=>!!a.isSimulated===!!selected.value.isSimulated&&seriesKey(a)===seriesKey(selected.value)&&a.score!=null).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)).slice(-8):[])
+const comparable=computed(()=>comparableHistory(entries.value,selected.value))
+const trend=computed(()=>comparable.value.slice(-8))
+const change=computed(()=>scoreChange(comparable.value,selected.value))
 const scoreColor=computed(()=>selected.value?.score==null?'#91a1b9':selected.value.score>=80?'#279b83':selected.value.score>=60?'#3475ef':'#d69931')
 const source=computed(()=>mySubmissions.value.find(s=>s.id===selected.value?.submissionId))
 function choose(a){selectedId.value=a.id;navigate('assessments',{assessment:a.id})}
@@ -36,6 +38,12 @@ function aiExplain(){const a=selected.value;if(!a)return;confirmAction('智能�
   <div v-if="returned" class="assessment-pending"><UiIcon name="info"/><div><strong>有一份问卷需要补充</strong><p>{{returned.comment}}</p></div><button class="btn btn-small" @click="navigate('surveys',{submission:returned.id})">查看修改意见</button></div>
   <template v-if="selected">
    <div v-if="selected.isSimulated" class="simulation-banner"><UiIcon name="info" :size="20"/><p><strong>系统预置评估记录，不代表你的真实健康情况</strong>这条记录用于展示维度、建议和历史变化。你可填写自己的问卷，经医生审核后查看个人结果。</p><button v-if="available" class="btn btn-small" @click="fillSurvey">填写我的问卷</button></div>
+   <section class="panel risk-summary" aria-label="病情预测与风险提示">
+    <header><h2>病情预测与风险提示</h2><StatusTag :value="selected.level"/></header>
+    <p v-if="change">{{change}}</p>
+    <p>{{selected.risk||'暂无可用的风险提示'}}</p>
+    <small>基于{{selected.isSimulated?'预置问卷':'已审核问卷'}}的生活习惯评估，仅供健康管理参考，不能据此判断疾病或发病概率。</small>
+   </section>
    <section class="panel assessment-hero" aria-label="生活习惯评估概览"><div class="assessment-score"><div class="assessment-ring" :style="{background:`conic-gradient(${scoreColor} ${selected.score??0}%,#eaf0f9 0)`}"><div><strong>{{selected.score??'—'}}</strong><span>生活习惯参考分</span></div></div><p>0–100分 · 分值越高习惯越稳定</p></div><div class="assessment-summary"><div class="assessment-heading"><span class="guide-eyebrow">生活习惯评估</span><StatusTag :value="selected.isSimulated?'预置记录':selected.status"/></div><h2>{{selected.level}}</h2><p>{{incomplete?'部分资料尚未补充完整，未生成综合分值。建议先补齐问卷信息，再与医生沟通。':dimensions.length?(priorities.length?`本次建议优先关注${priorities.slice(0,2).map(d=>d.label).join('、')}，从适合自己的一项小调整开始。`:'本次填写反映的生活习惯较稳定，可以继续保持并定期回顾。'):selected.risk}}</p><div class="assessment-source"><span><UiIcon name="calendar" :size="15"/>{{selected.date}}</span><span>{{selected.surveySnapshot?.title||'历史健康问卷'}} · V{{selected.surveySnapshot?.version||'—'}}</span><span>{{selected.isSimulated?'系统预置记录':'审核医生：'+userName(selected.reviewerId)}}</span></div><div class="assessment-actions"><button class="btn btn-primary" @click="navigate('surveys',{submission:selected.submissionId})">查看原始问卷<UiIcon name="arrow" :size="15"/></button><button class="btn" @click="consult">咨询医生</button><TableAction v-if="aiStatus.configured" @click="aiExplain" icon="sparkles" tone="neutral">智能辅助解读</TableAction></div></div><HealthProfile3D v-if="dimensions.length" :key="state.profile.gender" :gender="state.profile.gender" :dimensions="dimensions" :concern="state.profile.currentConcern" :followups="state.healthFollowups" :active-dimension="activeDimensionId" @focus-dimension="focusDimension" /></section>
    <section v-if="dimensions.length" class="dimension-grid" aria-label="四维生活习惯评估"><article v-for="d in dimensions" :id="'dimension-'+d.id" :key="d.id" class="panel dimension-card" :class="{highlighted:activeDimensionId===d.id}" :data-dimension="d.id"><div><span class="soft-icon" :class="d.score>=80?'':d.score>=60?'blue':'amber'"><UiIcon :name="{sleep:'clock',activity:'pulse',nutrition:'leaf',recovery:'heart'}[d.id]" :size="20"/></span><StatusTag :value="d.level"/></div><h3>{{d.label}}</h3><strong>{{d.score??'—'}}<small>/100</small></strong><div class="dimension-track"><span :style="{width:(d.score??0)+'%',background:d.score>=80?'#279b83':d.score>=60?'#3475ef':'#d69931'}"></span></div><p>{{d.advice}}</p><details><summary>查看评分依据</summary><div v-for="e in d.evidence" :key="e.questionId" class="dimension-evidence"><strong>{{e.title}}</strong><p>{{e.answer}} · {{e.score}}分</p></div></details></article></section>
    <div v-else class="notice"><UiIcon name="info" :size="17"/><p>这条历史评估未保存四维指标，保留原有分值与说明。填写新的四维问卷后可查看各维度结果。</p></div>

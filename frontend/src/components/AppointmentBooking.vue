@@ -10,6 +10,7 @@ import { buildBookingBoard } from '../booking-board.mjs'
 const props = defineProps({ schedules: {type:Array,default:()=>[]}, appointments: {type:Array,default:()=>[]}, today: String, mobile: Boolean })
 const emit = defineEmits(['book'])
 const hospital = ref(''), examType = ref(''), selectedDate = ref(''), selectedId = ref(''), rangeStart = ref(props.today)
+const requestedMissing=ref(false)
 const preferredView = ref(''), availableOnly = ref(false)
 const view = computed(() => preferredView.value || (props.mobile ? 'cards' : 'overview'))
 // 功能模块 · 体检项目与医生排班查询功能实现
@@ -59,29 +60,51 @@ function nearest() { if(firstDate.value) selectDate(firstDate.value) }
 function shiftRange(delta) {
   const next=addDays(rangeStart.value,delta)
   rangeStart.value=next<props.today?props.today:next
+  if(props.mobile)selectDate((days.value.find(d=>d.available)||days.value.find(d=>d.slots.length)||days.value[0]).date)
 }
 function reset() { if(requestedDoctor.value||routeQuery.value.hospital||routeQuery.value.type||routeQuery.value.schedule)navigate('appointments');hospital.value='';examType.value='';availableOnly.value=false;selectedId.value='';rangeStart.value=props.today;nearest() }
 // 功能模块 · 学生在线体检预约功能开发
-function choose(slot) { if(availability(slot)==='available')selectedId.value=slot.id }
+function choose(slot) { if(availability(slot)==='available'){selectedId.value=slot.id;requestedMissing.value=false} }
 function book() { if(canBook.value)emit('book',selected.value) }
 function statusText(slot) { return {available:`余 ${remaining(slot)} 个名额`,booked:'已预约',full:'已满额',ended:'已结束',closed:'已关闭'}[availability(slot)] }
 watch([hospital,examType],()=>{selectedId.value='';rangeStart.value=props.today;selectedDate.value='';nearest()})
 watch(availableTypes,types=>{if(examType.value&&!types.some(t=>t.id===examType.value))examType.value=''}, {deep:true})
 watch([filtered,()=>props.appointments,()=>state.serverTime],()=>{
   if(!selectedDate.value)nearest()
-  if(selectedId.value&&(!selected.value||availability(selected.value)!=='available'))selectedId.value=''
+  if(selectedId.value&&(!selected.value||availability(selected.value)!=='available')){
+    requestedMissing.value=!selected.value
+    selectedId.value=''
+  }
 },{deep:true,immediate:true})
 watch(()=>props.today,()=>{rangeStart.value=props.today;selectedDate.value='';selectedId.value='';nearest()})
-watch(()=>[routeQuery.value.doctor,routeQuery.value.hospital,routeQuery.value.schedule,routeQuery.value.type],async([doctor,department,schedule,type])=>{if(doctor||department||type||schedule){hospital.value=department||'';examType.value=type||''}selectedId.value='';selectedDate.value='';rangeStart.value=props.today;await nextTick();if(doctor!==routeQuery.value.doctor||schedule!==routeQuery.value.schedule)return;nearest();const target=filtered.value.find(s=>s.id===schedule);if(target){selectDate(target.date);choose(target)}},{immediate:true})
+watch(()=>routeQuery.value,async ({hospital:department,schedule,type},_,onCleanup)=>{
+  let stale=false
+  onCleanup(()=>{stale=true})
+  hospital.value=department||''
+  examType.value=type||''
+  requestedMissing.value=false
+  selectedId.value=''
+  selectedDate.value=''
+  rangeStart.value=props.today
+  await nextTick()
+  if(stale)return
+  nearest()
+  if(!schedule)return
+  const target=filtered.value.find(s=>s.id===schedule)
+  if(!target){requestedMissing.value=true;return}
+  selectDate(target.date)
+  choose(target)
+},{immediate:true})
 </script>
 
 <template>
   <div class="appointment-booking" :class="{'has-selection':canBook}">
+    <p v-if="mobile&&requestedMissing" class="notice" role="status">原时段已不再开放，请重新选择。</p>
     <div v-if="requestedDoctor" class="booking-doctor-context" aria-label="当前医生排班筛选"><UiIcon name="user" :size="16"/><span>正在查看 {{userName(requestedDoctor)}} 的体检排班</span><DoctorVisitStatus :doctor-id="requestedDoctor"/><button class="link-button" @click="reset">查看全部医生</button></div>
     <div class="booking-service-filters">
-      <label class="filter-field">校内科室<select v-model="hospital" aria-label="校内科室"><option value="">全部科室</option><option v-for="h in state.hospitals.filter(h=>h.enabled&&h.kind==='campus')" :key="h.id" :value="h.id">{{h.name}}</option></select></label>
+      <label v-if="!mobile||!requestedDoctor" class="filter-field">校内科室<select v-model="hospital" aria-label="校内科室"><option value="">全部科室</option><option v-for="h in state.hospitals.filter(h=>h.enabled&&h.kind==='campus')" :key="h.id" :value="h.id">{{h.name}}</option></select></label>
       <label class="filter-field">体检类型<select v-model="examType" aria-label="体检类型"><option value="">全部体检类型</option><option v-for="t in availableTypes" :key="t.id" :value="t.id">{{t.name}}</option></select></label>
-      <button class="btn" type="button" @click="reset">重置选择</button>
+      <button v-if="!mobile" class="btn" type="button" @click="reset">重置选择</button>
       <p class="booking-filter-hint"><UiIcon name="shield" :size="16"/>仅展示已开放的体检安排</p>
     </div>
 
@@ -89,7 +112,7 @@ watch(()=>[routeQuery.value.doctor,routeQuery.value.hospital,routeQuery.value.sc
       <div class="booking-section-heading"><div class="booking-step-title"><span class="booking-step-number">1</span><div><h2 id="booking-date-title">选择日期</h2><p>先选一天，再比较不同科室、项目的空余时段。</p></div></div><label class="booking-date-input"><span>更多日期</span><input type="date" :value="selectedDate" :min="today" aria-label="体检日期" @change="dateChanged"/></label></div>
       <div class="booking-date-toolbar"><span>{{rangeLabel}}</span><div><button type="button" class="link-button" :disabled="!firstDate" @click="nearest">最近可约</button><button type="button" class="icon-button" aria-label="前七天" :disabled="rangeStart<=today" @click="shiftRange(-7)"><UiIcon name="chevron" :size="16" style="transform:rotate(180deg)"/></button><button type="button" class="icon-button" aria-label="后七天" :disabled="addDays(rangeStart,6)>=lastDate" @click="shiftRange(7)"><UiIcon name="chevron" :size="16"/></button></div></div>
       <div class="booking-date-grid" role="group" aria-label="选择预约日期">
-        <button v-for="day in days" :key="day.date" type="button" class="booking-date-card" :class="{selected:selectedDate===day.date,unavailable:day.full}" :data-date="day.date" :aria-label="`选择日期 ${day.date}，${day.label}`" :aria-pressed="selectedDate===day.date" :disabled="!day.slots.length" @click="selectDate(day.date)"><span class="booking-day-week">{{day.week}}</span><strong>{{day.day}}</strong><span class="booking-day-month">{{Number(day.date.slice(5,7))}}月</span><span class="booking-day-status">{{day.label}}</span></button>
+        <button v-for="day in days" :key="day.date" type="button" class="booking-date-card" :class="{selected:selectedDate===day.date,unavailable:day.full}" :data-date="day.date" :aria-label="`选择日期 ${day.date}，${day.label}`" :aria-pressed="selectedDate===day.date" :disabled="!day.slots.length" @click="selectDate(day.date)"><span class="booking-day-week">{{day.week}}</span><strong>{{day.day}}</strong><span class="booking-day-month">{{Number(day.date.slice(5,7))}}月</span><span class="booking-day-status">{{mobile?(day.available?'可约':day.label==='已预约'?'已约':day.label==='已满额'?'已满':'—'):day.label}}</span></button>
       </div>
     </section>
 
@@ -133,6 +156,6 @@ watch(()=>[routeQuery.value.doctor,routeQuery.value.hospital,routeQuery.value.sc
       </aside>
     </div>
     <details v-if="canBook" class="booking-guide-preview"><summary>查看完整地点、准备要求与体检流程</summary><CheckupGuide :schedule="selected" preview/></details>
-    <div v-if="canBook" class="booking-mobile-confirm" aria-label="手机预约核对"><div><strong>{{dateLabel(selected.date)}} {{selected.start.slice(0,5)}}–{{selected.end.slice(0,5)}}</strong><span>{{typeName(selected.typeId)}}</span></div><button class="btn btn-primary" type="button" @click="book">核对预约<UiIcon name="arrow" :size="14"/></button></div>
+    <div v-if="canBook" class="booking-mobile-confirm" aria-label="手机预约核对"><div><strong>{{dateLabel(selected.date)}} {{selected.start.slice(0,5)}}–{{selected.end.slice(0,5)}}</strong><span>{{typeName(selected.typeId)}}{{selected.doctorId?' · '+userName(selected.doctorId):''}}</span></div><button class="btn btn-primary" type="button" @click="book">核对预约<UiIcon name="arrow" :size="14"/></button></div>
   </div>
 </template>

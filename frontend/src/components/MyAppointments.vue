@@ -8,7 +8,7 @@ import {checkupGuide} from '../checkup-guide.mjs'
 import {appointmentWindow} from '../appointment-utils.mjs'
 import {dateLabel,weekday} from '../booking-utils.mjs'
 
-const props=defineProps({appointments:{type:Array,default:()=>[]},appointmentId:String})
+const props=defineProps({appointments:{type:Array,default:()=>[]},appointmentId:String,mobile:Boolean})
 const emit=defineEmits(['select','book','cancel'])
 const filter=ref('all'),search=ref(''),selectedId=ref(''),detailArea=ref(null),listArea=ref(null)
 const entries=computed(()=>props.appointments.map(appointment=>{
@@ -37,6 +37,12 @@ const phone=computed(()=>{
 })
 watch(()=>props.appointmentId,id=>{if(id&&id!==selectedId.value){filter.value='all';search.value='';selectedId.value=id}},{immediate:true})
 function chooseFilter(id){filter.value=id;selectedId.value=''}
+// 手机从首页、提交成功页或外部链接进入时，直接定位到对应的到场指引。
+watch(()=>props.appointmentId,async id=>{
+ if(!props.mobile||!id||missingLink.value)return
+ await nextTick()
+ detailArea.value?.scrollIntoView({block:'start'})
+},{immediate:true})
 async function select(entry){
  selectedId.value=entry.appointment.id;emit('select',entry.appointment.id)
  await nextTick()

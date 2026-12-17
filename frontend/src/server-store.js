@@ -45,7 +45,7 @@ export const uniqueId=prefix=>prefix+crypto.randomUUID().replaceAll('-','').slic
 export const nowText=()=>`${dayText()} ${new Date().toLocaleTimeString('zh-CN',{hour12:false}).slice(0,5)}`
 export function log(){}
 export async function mutation(path,body,method='POST'){pendingRequests.value++;try{const result=await api(path,{method,body});await refreshWorkspace();return result}finally{pendingRequests.value--}}
-export async function bookSchedule(id){const result=await mutation('/appointments',{scheduleId:id});notify('预约已保存到数据库，等待管理员确认。');return state.appointments.find(a=>a.id===result.id)}
+export async function bookSchedule(id){const result=await mutation('/appointments',{scheduleId:id});notify('预约已提交，等待管理员确认。');return state.appointments.find(a=>a.id===result.id)}
 export async function cancelAppointment(ap,reason){await mutation(`/appointments/${ap.id}/cancel`,{reason,version:ap.version});notify('预约已取消，名额已释放。')}
 export async function confirmAppointmentApi(ap){await mutation(`/appointments/${ap.id}/confirm`,{version:ap.version});notify('预约已确认。')}
 export async function createConsultation(values){const result=await mutation('/consultations',values);notify('问诊已提交。');return state.consultations.find(c=>c.id===result.id)}

@@ -1,4 +1,5 @@
 <script setup>
+import StudentHome from '../mobile/StudentHome.vue'
 import {computed,ref} from 'vue'
 import UiIcon from './UiIcon.vue'
 import TableAction from './TableAction.vue'
@@ -8,7 +9,7 @@ import PosterDetails from './PosterDetails.vue'
 import {state,currentUser,navigate,DEMO_DAY,userName} from '../store'
 import {checkupGuide} from '../checkup-guide.mjs'
 
-defineProps({banner:Object,bannerCount:Number,bannerIndex:Number})
+defineProps({mobile:Boolean,banner:Object,bannerCount:Number,bannerIndex:Number})
 const emit=defineEmits(['appointments','surveys','survey','consult','followup','poster'])
 const detail=ref(null)
 function posterAction(poster){detail.value=null;if(poster.kind==='notice')detail.value=poster;else emit('poster',poster)}
@@ -43,7 +44,14 @@ const shortcuts=computed(()=>[
 </script>
 
 <template>
- <div class="student-home" aria-label="个人健康工作台">
+ <StudentHome v-if="mobile" :student-name="state.profile.name" :duty="state.doctorAvailability.filter(d=>d.onDuty).length"
+  :doctor-name="nextConsultation?.doctorId?userName(nextConsultation.doctorId):''" :today="today" :appointment="nextAppointment" :guide="nextGuide" :conversation="nextConsultation"
+  :survey="nextSurvey" :pending="pendingSurveys.length" @appointments="emit('appointments',$event)" @consult="openConversation"
+  @survey="emit('survey',$event)" @followup="emit('followup')">
+   <ActivityPoster v-if="bannerCount" :banner="banner" class="welcome-hero home-banner" :data-banner-count="bannerCount" :data-banner-index="bannerIndex" @action="posterAction" @details="detail=$event"/>
+   <PosterDetails v-if="detail" :poster="detail" @close="detail=null" @action="posterAction"/>
+ </StudentHome>
+ <div v-else class="student-home" aria-label="个人健康工作台">
   <div class="home-top-grid">
    <ActivityPoster :banner="banner" class="welcome-hero home-banner" :data-banner-count="bannerCount" :data-banner-index="bannerIndex" @action="posterAction" @details="detail=$event"/>
    <PosterDetails v-if="detail" :poster="detail" @close="detail=null" @action="posterAction"/>

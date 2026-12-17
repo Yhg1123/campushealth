@@ -21,3 +21,13 @@ export function slotState(schedule, appointments, today, time = '') {
   if (schedule.date < today || (schedule.date === today && time && schedule.end.slice(0,5) <= time.slice(0,5))) return 'ended'
   return remaining(schedule) ? 'available' : 'full'
 }
+
+// 功能模块 · 校内体检排班。移动端找医生和体检日历共用开放范围与排序规则。
+export function openCampusSchedules({schedules,hospitals,examTypes,users},today) {
+  const departments=new Set(hospitals.filter(h=>h.enabled&&h.kind!=='external').map(h=>h.id))
+  const types=new Set(examTypes.filter(t=>t.enabled).map(t=>t.id))
+  const members=new Map(users.filter(u=>u.enabled).map(u=>[u.id,u.hospitalId]))
+  return schedules.filter(s=>s.status==='开放'&&s.date>=today&&departments.has(s.hospitalId)&&types.has(s.typeId)
+    &&(!s.doctorId||members.get(s.doctorId)===s.hospitalId))
+    .sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start))
+}
