@@ -1,0 +1,29 @@
+# ---- Java / Maven ----
+backend/target/
+*.class
+*.jar.original
+*.log
+
+# ---- Node / Vite ----
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+
+# ---- IDE ----
+.idea/
+*.iml
+.vscode/
+.trae/
+.settings/
+.classpath
+.project
+
+# ---- 运行期产物 ----
+backend/upload/
+upload/
+*.pid
+
+# ---- 系统 ----
+.DS_Store
+Thumbs.db
