@@ -42,7 +42,9 @@ public class AppointmentService {
         LocalDate date=LocalDate.parse(text(request,"date",10));require(!date.isAfter(today())&&!date.isBefore(LocalDate.parse(str(s,"exam_date"))),"测量日期不能晚于今天或早于预约体检日期。");
         double height=measure(request,"height",50,250),weight=measure(request,"weight",10,300),systolic=measure(request,"systolic",40,260),diastolic=measure(request,"diastolic",20,200);require(systolic>diastolic,"收缩压必须大于舒张压。");String summary=text(request,"summary",4000);
         db.insert("exam_results",map("appointment_id",id,"doctor_id",actor.id(),"measured_on",date.toString(),"height",height,"weight",weight,"systolic",systolic,"diastolic",diastolic,"summary",summary,"created_at",now()));
-        db.insert("health_records",map("id",id("JK"),"student_id",a.get("student_id"),"type","体检结果","title",(a.get("guide_snapshot")==null?db.one("SELECT name FROM exam_types WHERE id=?",s.get("type_id")).get("name"):db.object(db.decode(a.get("guide_snapshot"))).get("typeName")),"record_date",date.toString(),"source_id",id,"operator_name",actor.name(),"summary",summary,"values_json",db.encode(map("height",height,"weight",weight,"systolic",systolic,"diastolic",diastolic))));
+        var metrics=map("height",height,"weight",weight,"systolic",systolic,"diastolic",diastolic);
+        if(bool(request.get("recommendConsultation")))metrics.put("recommendConsultation",true);
+        db.insert("health_records",map("id",id("JK"),"student_id",a.get("student_id"),"type","体检结果","title",(a.get("guide_snapshot")==null?db.one("SELECT name FROM exam_types WHERE id=?",s.get("type_id")).get("name"):db.object(db.decode(a.get("guide_snapshot"))).get("typeName")),"record_date",date.toString(),"source_id",id,"operator_name",actor.name(),"summary",summary,"values_json",db.encode(metrics)));
         db.update("UPDATE appointments SET status='已完成',exam_date=?,version=version+1 WHERE id=?",date.toString(),id);
         // A completed appointment keeps its historical consumption but is no longer an active duplicate lock.
         db.update("DELETE FROM appointment_slots WHERE appointment_id=?",id);auth.audit(actor,"录入体检结果并归档",id);

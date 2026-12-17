@@ -121,9 +121,35 @@ try{
  const originalType=serviceWorkspace.examTypes.find(t=>t.id===serviceType.id);await admin.put('/admin/types/'+serviceType.id,{...originalType,name:'新版服务名称',preparation:'新版检查准备。',serviceFlow:'新版流程说明'})
  serviceAppointment=(await serviceStudent.get()).appointments.find(a=>a.id===serviceBooking.id);assert.equal(serviceAppointment.guide.typeName,'服务关联验证');assert.equal(serviceAppointment.guide.preparation,'携带身份凭证。')
  assert.ok((await d1.get()).appointments.some(a=>a.id===serviceBooking.id));assert.ok(!(await d2.get()).appointments.some(a=>a.id===serviceBooking.id),'同院未分配医生不可获取该预约')
- const serviceValues={version:serviceAppointment.version,date:initial.serverDate,height:170.5,weight:60.2,systolic:115,diastolic:75,summary:'隔离库服务关联验证。'}
+ const reportRequest={subject:'体检报告咨询',content:'请帮忙解读这份报告。',examAppointmentId:serviceBooking.id}
+ await serviceStudent.post('/consultations',reportRequest,400)
+ const serviceValues={recommendConsultation:true,version:serviceAppointment.version,date:initial.serverDate,height:170.5,weight:60.2,systolic:115,diastolic:75,summary:'隔离库服务关联验证。'}
  await d2.post('/appointments/'+serviceBooking.id+'/result',serviceValues,403);await d1.post('/appointments/'+serviceBooking.id+'/result',serviceValues)
  const completedService=await serviceStudent.get();assert.equal(completedService.appointments.find(a=>a.id===serviceBooking.id).status,'已完成');assert.equal(completedService.records.find(r=>r.sourceId===serviceBooking.id).title,'服务关联验证')
+ const serviceReport=completedService.records.find(r=>r.sourceId===serviceBooking.id)
+ assert.ok(serviceReport.reportedAt>0)
+ assert.equal(serviceReport.values.recommendConsultation,true)
+ assert.ok(!completedService.consultations.some(c=>c.examAppointmentId===serviceBooking.id))
+ await s1.post('/consultations',reportRequest,400)
+ const referralRequest={sourceType:'exam',sourceId:serviceBooking.id,hospitalId:'H002',reason:'服务验证',instructions:'服务验证'}
+ await d1.post('/referrals',referralRequest,400)
+ const attempts=await Promise.all([1,2].map(async()=>{try{return await serviceStudent.post('/consultations',reportRequest)}catch(e){assert.match(e.message,/409/);return null}}))
+ assert.equal(attempts.filter(Boolean).length,1)
+ const pendingId=attempts.find(Boolean).id
+ assert.equal((await d2.get()).consultations.find(c=>c.id===pendingId).examAppointmentId,undefined)
+ await serviceStudent.post('/consultations/'+pendingId+'/withdraw',{})
+ const reportVisit=await serviceStudent.post('/consultations',reportRequest)
+ await d1.post('/consultations/'+reportVisit.id+'/accept',{})
+ const accepted=(await d1.get()).consultations.find(c=>c.id===reportVisit.id)
+ assert.equal(accepted.examAppointmentId,serviceBooking.id)
+ assert.deepEqual(accepted.messages.map(m=>m.content),[reportRequest.content])
+ await serviceStudent.post('/consultations',reportRequest,409)
+ const fromVisit={...referralRequest,sourceType:'consultation',sourceId:reportVisit.id}
+ await d1.post('/referrals',fromVisit,404)
+ await d1.post('/consultations/'+reportVisit.id+'/close',{summary:'归档报告问诊。'})
+ const visitReferral=await d1.post('/referrals',fromVisit)
+ assert.ok((await serviceStudent.get()).referrals.some(r=>r.id===visitReferral.id&&r.sourceId===reportVisit.id))
+ mark('体检先出报告，学生自主发起问诊，限制跨人关联、重复提交及未归档转诊')
  const currentD2=(await admin.get()).users.find(u=>u.id==='D002');await admin.put('/admin/users/D002',{...currentD2,hospitalId:originalD2.hospitalId})
  mark('预约指引快照保留、同院医生分工权限、指定医生录入及原服务名称归档')
 
@@ -139,7 +165,7 @@ try{
  await s1.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H002',reason:'越权',instructions:'越权'},403);await other.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H002',reason:'越权',instructions:'越权'},403)
  await owner.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H001',reason:'机构类型校验',instructions:'不能把校内科室作为院外转诊'},404)
  const referral=await owner.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H002',reason:'隔离测试：归档后进一步服务建议。',instructions:'隔离测试：向目标机构确认后续安排。',isSimulated:true});const referralView=(await s1.get()).referrals.find(r=>r.id===referral.id);assert.equal(referralView.isSimulated,false);assert.equal(referralView.sourceId,c.id);assert.equal(referralView.hospitalSnapshot.id,'H002');assert.ok(!(await s2.get()).referrals.some(r=>r.id===referral.id));assert.equal((await s1.get()).records.find(r=>r.sourceId===referral.id).type,'转诊建议')
- await d1.post('/referrals',{sourceType:'exam',sourceId:'YY20261201001',hospitalId:'H002',reason:'未完成结果',instructions:'未完成结果'},404)
+ await d1.post('/referrals',{sourceType:'exam',sourceId:'YY20261201001',hospitalId:'H002',reason:'未完成结果',instructions:'未完成结果'},400)
  mark('院外转诊必须来自本人已归档诊疗、患者隔离和档案关联，客户端不能伪造来源标识')
 
  // 测试入口 · 健康问卷完整性与审核流程测试

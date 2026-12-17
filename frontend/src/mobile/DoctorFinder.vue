@@ -44,7 +44,7 @@ async function refresh(){
    </button>
    <p v-if="!slots.length" class="no-slots">暂无可约时段，可查看其他医生的排班。</p>
    <footer>
-    <button class="btn" @click="emit('consult',{subject:d.hospitalName+'检查咨询'})">普通问诊</button>
+    <button class="btn" @click="emit('consult')">普通问诊</button>
     <button v-if="slots.length" class="btn btn-primary" @click="navigate('appointments',bookingQuery(d))">查看全部排班</button>
     <button v-else class="btn btn-soft" @click="navigate('appointments',{hospital:d.hospitalId})">本科室排班</button>
    </footer>

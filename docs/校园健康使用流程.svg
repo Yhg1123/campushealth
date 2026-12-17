@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 1080" width="1480" height="1080" role="img" aria-labelledby="title desc">
+  <title id="title">校园健康使用流程与系统架构</title>
+  <desc id="desc">体检结束后，学生查看已归档报告，可选择带报告问诊或只保留档案。日常不适可直接问诊。接诊医生结束问诊并归档病历后，才能按需提供院外转诊建议。</desc>
+  <defs>
+    <marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#2861CB"/></marker>
+    <marker id="teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#00776F"/></marker>
+    <style>text{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+  </defs>
+  <rect x="0" y="0" width="1480" height="1080" fill="#F8FAFE" stroke="none" rx="0"/>
+  <rect x="48" y="35" width="64" height="64" fill="#2F6FED" stroke="none" rx="16"/>
+  <path d="M59 68H70L77 49L86 84L92 68H102" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="135" y="81" font-size="38" fill="#122F50" font-weight="700" text-anchor="start">校园健康使用流程与系统架构</text>
+  <text x="1432" y="76" font-size="21" fill="#49617B" font-weight="400" text-anchor="end">学生与医生可用手机或电脑，管理员使用网页端</text>
+
+  <rect x="46" y="136" width="1388" height="316" fill="#EDF4FF" stroke="#D8E7FF" rx="24"/>
+  <g><rect x="76" y="161" width="46" height="38" fill="#2861CB" stroke="none" rx="11"/><text x="99" y="189" font-size="21" fill="#FFFFFF" font-weight="700" text-anchor="middle">01</text><text x="138" y="189" font-size="26" fill="#122F50" font-weight="700" text-anchor="start">体检预约与报告</text><text x="1403" y="189" font-size="19" fill="#49617B" font-weight="400" text-anchor="end">体检医生可以在报告中注明“建议问诊”，由学生决定是否发起</text></g>
+  <g><rect x="76" y="216" width="277" height="100" fill="#FFFFFF" stroke="#CFDCF1" rx="16"/><text x="214.5" y="257" font-size="23" fill="#122F50" font-weight="700" text-anchor="middle">学生预约体检</text><text x="214.5" y="292" font-size="18" fill="#49617B" font-weight="400" text-anchor="middle">选择项目、医生与时段</text></g>
+  <path d="M363 266H406" fill="none" stroke="#2861CB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blue)"/>
+  <g><rect x="416" y="216" width="270" height="100" fill="#FFFFFF" stroke="#CFDCF1" rx="16"/><text x="551" y="257" font-size="23" fill="#122F50" font-weight="700" text-anchor="middle">管理员确认预约</text><text x="551" y="292" font-size="18" fill="#49617B" font-weight="400" text-anchor="middle">学生按指引到场检查</text></g>
+  <path d="M696 266H739" fill="none" stroke="#2861CB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blue)"/>
+  <g><rect x="749" y="216" width="290" height="100" fill="#FFFFFF" stroke="#CFDCF1" rx="16"/><text x="894" y="257" font-size="23" fill="#122F50" font-weight="700" text-anchor="middle">体检医生归档结果</text><text x="894" y="292" font-size="18" fill="#49617B" font-weight="400" text-anchor="middle">录入测量值和检查摘要</text></g>
+  <path d="M1049 266H1092" fill="none" stroke="#2861CB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blue)"/>
+  <g><rect x="1102" y="216" width="302" height="100" fill="#FFFFFF" stroke="#89B2F7" rx="16"/><text x="1253" y="257" font-size="23" fill="#2861CB" font-weight="700" text-anchor="middle">学生查看体检报告</text><text x="1253" y="292" font-size="18" fill="#49617B" font-weight="400" text-anchor="middle">从预约或健康档案进入</text></g>
+  <path d="M1253 317V363" fill="none" stroke="#2861CB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blue)"/>
+  <path d="M1253 341H718Q704 341 704 355V363" fill="none" stroke="#2861CB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blue)"/>
+  <rect x="1102" y="372" width="302" height="56" fill="#FFFFFF" stroke="#CADBF4" rx="13"/>
+  <text x="1253" y="408" font-size="21" fill="#49617B" font-weight="600" text-anchor="middle">无需咨询，保留报告</text>
+  <rect x="460" y="372" width="488" height="56" fill="#2861CB" stroke="none" rx="13"/>
+  <text x="704" y="408" font-size="22" fill="white" font-weight="700" text-anchor="middle">有疑问，选择“带报告问诊”</text>
+  <text x="76" y="409" font-size="20" fill="#2861CB" font-weight="600" text-anchor="start">报告归档后，体检预约即完成。</text>
+
+  <rect x="46" y="482" width="1388" height="275" fill="#EBF8F6" stroke="#CEEAE5" rx="24"/>
+  <g><rect x="76" y="509" width="46" height="38" fill="#00776F" stroke="none" rx="11"/><text x="99" y="537" font-size="21" fill="#FFFFFF" font-weight="700" text-anchor="middle">02</text><text x="138" y="537" font-size="26" fill="#122F50" font-weight="700" text-anchor="start">健康问诊与后续就医</text><text x="1403" y="537" font-size="19" fill="#49617B" font-weight="400" text-anchor="end">医生接诊后，可在会话中查看学生主动关联的报告</text></g>
+  <path d="M704 429V562" fill="none" stroke="#2861CB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blue)"/>
+  <g><rect x="76" y="572" width="286" height="100" fill="#FFFFFF" stroke="#8BCFC5" rx="16"/><text x="219" y="613" font-size="23" fill="#00776F" font-weight="700" text-anchor="middle">日常不适，直接问诊</text><text x="219" y="648" font-size="18" fill="#49617B" font-weight="400" text-anchor="middle">无需体检或等待报告</text></g>
+  <path d="M372 622H426" fill="none" stroke="#00776F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#teal)"/>
+  <g><rect x="436" y="572" width="344" height="100" fill="#FFFFFF" stroke="#8BCFC5" rx="16"/><text x="608" y="613" font-size="23" fill="#00776F" font-weight="700" text-anchor="middle">学生提交问诊</text><text x="608" y="648" font-size="18" fill="#49617B" font-weight="400" text-anchor="middle">描述问题，按需确认关联报告</text></g>
+  <path d="M790 622H842" fill="none" stroke="#00776F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#teal)"/>
+  <g><rect x="852" y="572" width="256" height="100" fill="#FFFFFF" stroke="#BBDCD7" rx="16"/><text x="980" y="613" font-size="23" fill="#122F50" font-weight="700" text-anchor="middle">医生接诊并沟通</text><text x="980" y="648" font-size="18" fill="#49617B" font-weight="400" text-anchor="middle">结束问诊，归档病历</text></g>
+  <path d="M1118 622H1164" fill="none" stroke="#00776F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#teal)"/>
+  <g><rect x="1174" y="572" width="230" height="100" fill="#FFFFFF" stroke="#BBDCD7" rx="16"/><text x="1289" y="613" font-size="23" fill="#122F50" font-weight="700" text-anchor="middle">按需建议转诊</text><text x="1289" y="648" font-size="18" fill="#49617B" font-weight="400" text-anchor="middle">学生自行联系院外机构</text></g>
+  <text x="78" y="724" font-size="20" fill="#00776F" font-weight="500" text-anchor="start">候诊时可自愿开启智能助手。体检报告、问诊病历和转诊建议分别存入健康档案，学生可随时回看。</text>
+
+  <g><rect x="76" y="800" width="46" height="38" fill="#49617B" stroke="none" rx="11"/><text x="99" y="828" font-size="21" fill="#FFFFFF" font-weight="700" text-anchor="middle">03</text><text x="138" y="828" font-size="26" fill="#122F50" font-weight="700" text-anchor="start">日常管理与系统支撑</text><text x="1403" y="828" font-size="19" fill="#49617B" font-weight="400" text-anchor="end">个人资料和健康问卷可独立使用，不影响体检预约或问诊</text></g>
+  <g><rect x="76" y="856" width="417" height="100" fill="#FFFFFF" stroke="#CFDCF1" rx="16"/><text x="284.5" y="897" font-size="23" fill="#122F50" font-weight="700" text-anchor="middle">学生服务</text><text x="284.5" y="932" font-size="18" fill="#49617B" font-weight="400" text-anchor="middle">完善资料、填写问卷、查阅档案</text></g>
+  <g><rect x="531" y="856" width="417" height="100" fill="#FFFFFF" stroke="#CFDCF1" rx="16"/><text x="739.5" y="897" font-size="23" fill="#122F50" font-weight="700" text-anchor="middle">医生工作台</text><text x="739.5" y="932" font-size="18" fill="#49617B" font-weight="400" text-anchor="middle">签到签退、审核问卷、记录评估意见</text></g>
+  <g><rect x="986" y="856" width="418" height="100" fill="#FFFFFF" stroke="#CFDCF1" rx="16"/><text x="1195" y="897" font-size="23" fill="#122F50" font-weight="700" text-anchor="middle">管理后台</text><text x="1195" y="932" font-size="18" fill="#49617B" font-weight="400" text-anchor="middle">维护账号、科室、排班、活动和评估规则</text></g>
+  <rect x="46" y="981" width="1388" height="73" fill="#142F50" stroke="none" rx="16"/>
+  <text x="740" y="1026" font-size="22" fill="#FFFFFF" font-weight="600" text-anchor="middle">手机与网页界面（Vue）　 ⇄　 业务接口与权限校验（Spring Boot）　 ⇄　 业务数据库（MySQL）</text>
+</svg>

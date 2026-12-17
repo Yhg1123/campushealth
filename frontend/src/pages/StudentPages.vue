@@ -57,7 +57,24 @@ const completedQuestions=computed(()=>chosenSurvey.value?.questions.filter(q=>Ar
 watch(currentPage,()=>{surveyError.value='';chatError.value=''})
 function book(s){openForm({title:'确认体检预约',description:`${hospitalName(s.hospitalId)} · ${typeName(s.typeId)}\n${s.date} ${s.start}–${s.end}。\n负责医生：${s.doctorId?userName(s.doctorId):'本院体检医生协作接待'}\n报到地点：${s.checkinLocation||state.hospitals.find(h=>h.id===s.hospitalId)?.address||'请联系服务科室确认'}\n请核对安排，提交后等待管理员确认。`,submitText:'提交预约',onSubmit:async()=>{const a=await bookSchedule(s.id);navigate('appointments',{appointment:a.id})}})}
 function cancel(a){openForm({title:'取消体检预约',description:'取消后释放本次预约名额，历史记录会保留。',fields:[{key:'reason',label:'取消原因',type:'textarea',required:true,wide:true}],submitText:'确认取消',onSubmit:v=>cancelAppointment(a,v.reason)})}
-function newConsultation(prefill){const values={aiEnabled:false,...(prefill?.subject?prefill:{})};openForm({values,title:'发起健康问诊',description:(props.mobile?'问诊由在线医生接诊，不指定体检医生。':'')+'请先检查并调整要分享的内容；提交后负责医生可见。只有主动勾选智能候诊，相关文字才会脱敏后发送至深度求索。智能助手用于收集信息与一般健康沟通，不替代医生。',fields:[{key:'subject',label:'问诊标题',required:true,wide:true,placeholder:'请简要描述你想咨询的问题'},{key:'content',label:'问题描述',type:'textarea',required:true,wide:true,rows:6,placeholder:'请描述相关情况、持续时间及希望获得的帮助'},...(aiStatus.configured?[{key:'aiEnabled',label:'启用智能候诊助手',type:'checkbox',wide:true,hint:'医生未接诊或暂时离开时，将脱敏后的本次问诊文字发送至深度求索，自动回复并整理医生交接摘要；可随时关闭。'}]:[])],submitText:'提交问诊',onSubmit:async v=>{const c=await createConsultation(v);conversationId.value=c.id;navigate('consultations',{consultation:c.id})}})}
+function newConsultation(prefill,report){
+ const values={aiEnabled:false,...(prefill?.subject?prefill:{})}
+ const description=report
+  ? '将关联 '+report.date+' 的《'+report.title+'》。接诊医生可查阅这份报告，报告不会自动发给智能助手。'
+  : '日常不适可直接发起问诊，无需预约体检。问诊由在线医生接诊，不指定体检医生。'
+ openForm({values,title:report?'带报告问诊':'发起健康问诊',description:description+' 请在提交前核对要分享的内容。',
+  fields:[
+   {key:'subject',label:'问诊标题',required:true,wide:true,maxlength:160,placeholder:'请简要描述你想咨询的问题'},
+   {key:'content',label:'问题描述',type:'textarea',required:true,wide:true,rows:5,maxlength:4000,placeholder:report?'想了解报告中的哪一项？可以补充自己的疑问和近况。':'请描述相关情况、持续时间及希望获得的帮助'},
+   ...(aiStatus.configured?[{key:'aiEnabled',label:'启用智能候诊助手',type:'checkbox',wide:true,hint:'只有主动勾选智能候诊，问诊文字才会脱敏后发送至深度求索。医生未接诊或暂时离开时，助手可自动回复并整理交接摘要。可随时关闭，智能助手不能替代医生。'}]:[])
+  ],submitText:report?'关联报告并提交问诊':'提交问诊',
+  onSubmit:async v=>{
+   const c=await createConsultation(report?{...v,examAppointmentId:report.sourceId}:v)
+   conversationId.value=c.id
+   navigate('consultations',{consultation:c.id})
+  }
+ })
+}
 async function send(){chatError.value='';try{await sendMessage(conversation.value,reply.value);reply.value='';notify('消息已发送。')}catch(e){chatError.value=e.message}}
 function withdraw(c){confirmAction('撤销问诊','仅待接诊的问诊可以撤销，问诊历史会保留。',()=>withdrawConsultation(c),'确认撤销')}
 // 功能模块 · 问卷发布与学生在线填写开发
@@ -108,7 +125,7 @@ watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.
   </section>
   <div class="notice"><UiIcon name="info" :size="16"/><p>健康问诊用于沟通健康服务和一般健康问题。持续或明显不适请及时寻求线下专业帮助。</p></div>
  </template>
- <HealthRecords v-else-if="currentPage==='records'"/>
+ <HealthRecords v-else-if="currentPage==='records'" @consult-report="newConsultation({subject:'体检报告咨询'},$event)"/>
  <template v-else-if="currentPage==='surveys'"><template v-if="submissionDetail"><div class="appointment-guide-tools"><button class="btn" @click="navigate('surveys',{view:'mine'})">返回提交列表</button></div><SurveySubmissionDetail :submission="submissionDetail"/></template><section v-else-if="chosenSurvey" class="panel"><div class="survey-intro"><h2>{{chosenSurvey.title}}</h2><p>{{chosenSurvey.description}}　版本 V{{chosenSurvey.version}}<br>带 * 的题目为必答题。填写内容将在提交后由指定医生审核。</p></div><form class="survey-form" @submit.prevent="submitSurvey"><div v-for="(q,i) in chosenSurvey.questions" :key="q.id" class="question"><div class="question-title">{{i+1}}. {{q.title}}<b v-if="q.required" class="required"> *</b><small>{{q.type}}</small></div><textarea v-if="q.type==='文本'" v-model="answers[q.id]" :aria-label="q.title" placeholder="请输入你的想法（选填）" maxlength="500"></textarea><label v-for="o in q.options" v-else :key="o" class="choice"><input v-model="answers[q.id]" :type="q.type==='多选'?'checkbox':'radio'" :name="q.id" :value="o"/>{{o}}</label></div><p v-if="surveyError" class="form-error" role="alert">{{surveyError}}</p><div class="survey-footer"><span class="survey-completion">已填写 {{completedQuestions}} / {{chosenSurvey.questions.length}} 题 · 回答保留当前版本</span><button type="submit" class="btn btn-primary">提交问卷</button></div></form></section><section v-else class="panel"><div class="tabs"><button :class="{active:surveyTab==='available'}" @click="openOverviewSurveys()">可填写问卷<span class="count-pill">{{activeSurveys.length}}</span></button><button :class="{active:surveyTab==='mine'}" @click="navigate('surveys',{view:'mine'})">我的提交<span class="count-pill">{{mySubmissions.length}}</span></button></div><div v-if="surveyTab==='available'" class="panel-body content-list"><article v-for="s in activeSurveys" :key="s.id" class="panel list-card"><span class="soft-icon"><UiIcon name="clipboard" :size="24"/></span><div class="list-card-main"><h3>{{s.title}}</h3><p>{{s.description}}</p><div class="list-card-meta"><span>版本 V{{s.version}}</span><span>{{s.questions.length}} 道题目</span><span>截止 {{s.end}}</span><span>预计 {{Math.max(2,Math.ceil(s.questions.length*.35))}} 分钟</span><span>{{s.assessmentEnabled?'健康自评 · 审核后生成评估':'服务调查 · 不生成健康评分'}}</span></div></div><div class="list-card-side"><StatusTag :value="surveySubmitted(s)?'已提交':'已发布'"/><button class="btn btn-small" :class="surveySubmitted(s)?'':'btn-primary'" :disabled="surveySubmitted(s)" @click="openOverviewSurveys(s.id)">{{surveySubmitted(s)?'已提交':'填写问卷'}}</button></div></article><p v-if="!activeSurveys.length" class="empty-state">暂无开放的问卷</p></div>
    <AnswerList v-else-if="mobile" :items="mySubmissions" @open="navigate('surveys',{submission:$event.id})"/>
    <div v-else class="table-wrap"><table><thead><tr><th>提交编号</th><th>问卷名称</th><th>提交时间</th><th>审核状态</th><th>审核意见</th><th>操作</th></tr></thead><tbody><tr v-for="s in mySubmissions" :key="s.id"><td>{{s.id}}</td><td>{{state.surveys.find(q=>q.id===s.surveyId)?.title}}<small>版本 V{{s.version}}</small></td><td>{{s.createdAt}}</td><td><StatusTag :value="s.status"/></td><td>{{s.comment||'等待审核'}}<small v-if="s.isSimulated" class="simulation-pill">案例资料</small></td><td><TableAction @click="navigate('surveys',{submission:s.id})" icon="clipboard">查看回答</TableAction></td></tr></tbody></table><div v-if="!mySubmissions.length" class="empty-state"><p>你还没有提交过问卷。</p></div></div></section><div class="notice"><UiIcon name="shield" :size="17"/><p>问卷答案按版本保存。启用健康评估的问卷在医生审核后生成评估；服务反馈仅保存回答与审核结果。自编评估不作为医疗诊断。</p></div></template>

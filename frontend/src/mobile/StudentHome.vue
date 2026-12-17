@@ -4,7 +4,7 @@ import ClinicArtwork from './ClinicArtwork.vue'
 import {dateLabel,weekday} from '../booking-utils.mjs'
 import {navigate} from '../store'
 
-const props=defineProps({studentName:String,duty:Number,doctorName:String,today:String,appointment:Object,guide:Object,conversation:Object,survey:Object,pending:Number})
+const props=defineProps({studentName:String,report:Object,duty:Number,doctorName:String,today:String,appointment:Object,guide:Object,conversation:Object,survey:Object,pending:Number})
 const emit=defineEmits(['appointments','consult','survey','followup'])
 const services=[
   ['doctors','找医生','hospital'],['appointments','约体检','calendar'],
@@ -58,6 +58,9 @@ function visit(){
   <slot/>
   <section class="pocket-list">
    <header><h2>我的健康</h2><button @click="navigate('records')">全部档案<UiIcon name="chevron" :size="14"/></button></header>
+   <button v-if="report" class="pocket-row" @click="navigate('records',{source:report.sourceId})">
+    <UiIcon name="pulse"/><span><strong>最新体检报告</strong><small>{{report.date}} · {{report.values?.recommendConsultation?'医生建议问诊':'查看结果与检查摘要'}}</small></span><UiIcon name="chevron" :size="15"/>
+   </button>
    <button class="pocket-row" @click="navigate('assessments')"><UiIcon name="chart"/><span><strong>健康评级与风险提示</strong><small>查看问卷评估结果和历次变化</small></span><UiIcon name="chevron" :size="15"/></button>
    <button class="pocket-row" @click="navigate('surveys',{view:'mine'})"><UiIcon name="clipboard"/><span><strong>我的问卷回答</strong><small>查看提交记录与医生审核意见</small></span><UiIcon name="chevron" :size="15"/></button>
    <button class="pocket-row" @click="emit('followup')"><UiIcon name="edit"/><span><strong>记录今天的情况</strong><small>补充症状变化，继续跟进</small></span><UiIcon name="chevron" :size="15"/></button>

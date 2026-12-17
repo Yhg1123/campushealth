@@ -5,7 +5,7 @@ import StatusTag from './StatusTag.vue'
 import ConsultationAssistantPanel from './ConsultationAssistantPanel.vue'
 import AiReplyProgress from './AiReplyProgress.vue'
 import DoctorVisitStatus from './DoctorVisitStatus.vue'
-import { aiStatus,currentUser, userName } from '../store'
+import { aiStatus, currentUser, state, userName } from '../store'
 
 const props = defineProps({
   conversations: { type: Array, default: () => [] },
@@ -24,6 +24,12 @@ const mobileListOpen = ref(false), mobileBack = ref(null), conversationList = re
 const detailsOpen = ref(false)
 let previousOverflow, pagePosition, changingView = false
 let positionBeforeList = null
+const linkedReport = computed(() => {
+  const visit = props.conversation
+  if (!visit?.examAppointmentId) return null
+  return state.records.find(record => record.studentId === visit.studentId &&
+    record.type === '体检结果' && record.sourceId === visit.examAppointmentId)
+})
 const assistantFailed = computed(() => {
   const last = props.conversation?.messages?.at(-1)
   const assistant = props.conversation?.assistant
@@ -199,6 +205,16 @@ async function submit() {
       <div class="chat-history">
       <div ref="messageArea" class="messages" aria-label="沟通记录" tabindex="0" @scroll="onScroll">
         <div class="message-date"><span>{{ conversation.createdAt.slice(0,10) }}</span></div>
+        <details v-if="linkedReport" :key="conversation.id" class="linked-report" @toggle="onScroll">
+          <summary>查看体检报告 · {{ linkedReport.title }}（{{ linkedReport.date }}）</summary>
+          <p>{{ linkedReport.summary }}</p>
+          <div v-if="linkedReport.values" class="report-metrics">
+            <span>身高 {{ linkedReport.values.height }} cm</span>
+            <span>体重 {{ linkedReport.values.weight }} kg</span>
+            <span>血压 {{ linkedReport.values.systolic }}/{{ linkedReport.values.diastolic }} mmHg</span>
+          </div>
+          <small v-if="linkedReport.values?.recommendConsultation">体检医生建议问诊</small>
+        </details>
         <div v-for="(m,i) in conversation.messages" :key="m.id||i" class="message" :class="{self:self(m),ai:m.sender==='AI助手'}">
           <span class="avatar" :class="m.sender==='医生'?'doctor':''"><UiIcon v-if="m.sender==='AI助手'" name="sparkles" :size="15"/><template v-else>{{initial(self(m)?currentUser.name:identity)}}</template></span>
           <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><time>{{ m.at }}</time></div><p class="bubble">{{ displayMessage(m) }}</p><small v-if="m.sender==='AI助手'" class="ai-message-source">{{m.model==='local-example'?'案例参考回复 · 需医生核实':'智能生成 · 待医生核实'}}</small></div>
@@ -226,3 +242,11 @@ async function submit() {
   </div>
   </Teleport>
 </template>
+
+<style scoped>
+.linked-report{max-width:680px;margin:0 auto 18px;background:white;border:1px solid #cbdff8;border-radius:12px;color:#26496c;font-size:14px;line-height:1.7;overflow-wrap:anywhere}
+.linked-report summary{cursor:pointer;padding:12px 16px;font-weight:600;color:#205bb0}
+.linked-report p{margin:0 16px 12px;white-space:pre-wrap}
+.report-metrics{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 16px 12px;font-size:13px}
+.linked-report small{display:block;margin:0 16px 12px;color:#177568}
+</style>

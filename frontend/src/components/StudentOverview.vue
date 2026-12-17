@@ -1,4 +1,5 @@
 <script setup>
+import {isArchivedReport} from '../report-consultation.mjs'
 import StudentHome from '../mobile/StudentHome.vue'
 import {computed,ref} from 'vue'
 import UiIcon from './UiIcon.vue'
@@ -24,6 +25,9 @@ const liveConsultations=computed(()=>state.consultations.filter(item=>item.stude
 const submissions=computed(()=>state.submissions.filter(item=>item.studentId===currentUser.value.id&&!item.isSimulated))
 const pendingSurveys=computed(()=>state.surveys.filter(survey=>survey.status==='已发布'&&survey.start<=today.value&&survey.end>=today.value&&!submissions.value.some(item=>item.surveyId===survey.id&&item.version===survey.version&&['待审核','已通过'].includes(item.status))).sort((a,b)=>a.end.localeCompare(b.end)||a.id.localeCompare(b.id)))
 const records=computed(()=>state.records.filter(item=>item.studentId===currentUser.value.id).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id)))
+const latestReport=computed(()=>records.value
+ .filter(r=>isArchivedReport(r,state.appointments))
+ .sort((a,b)=>b.reportedAt-a.reportedAt)[0])
 const nextAppointment=computed(()=>upcoming.value[0])
 const nextConsultation=computed(()=>liveConsultations.value[0])
 const nextSurvey=computed(()=>pendingSurveys.value[0])
@@ -44,7 +48,7 @@ const shortcuts=computed(()=>[
 </script>
 
 <template>
- <StudentHome v-if="mobile" :student-name="state.profile.name" :duty="state.doctorAvailability.filter(d=>d.onDuty).length"
+ <StudentHome v-if="mobile" :report="latestReport" :student-name="state.profile.name" :duty="state.doctorAvailability.filter(d=>d.onDuty).length"
   :doctor-name="nextConsultation?.doctorId?userName(nextConsultation.doctorId):''" :today="today" :appointment="nextAppointment" :guide="nextGuide" :conversation="nextConsultation"
   :survey="nextSurvey" :pending="pendingSurveys.length" @appointments="emit('appointments',$event)" @consult="openConversation"
   @survey="emit('survey',$event)" @followup="emit('followup')">
@@ -68,7 +72,7 @@ const shortcuts=computed(()=>[
   </div>
   <div class="home-shortcuts" role="group" aria-label="可直接办理的健康服务"><button v-for="item in shortcuts" :key="item.id" type="button" class="panel home-shortcut" :data-home-action="item.id" :aria-label="item.action" @click="item.run"><div class="home-shortcut-head"><span class="home-task-icon" :class="item.color"><UiIcon :name="item.icon" :size="20"/></span><span>{{item.label}}</span><UiIcon name="arrow" :size="15"/></div><div class="home-shortcut-count"><strong>{{item.count}}</strong><span>{{item.unit}}</span></div><span class="home-shortcut-action">{{item.action}}</span></button></div>
   <div class="home-bottom-grid">
-   <section class="panel home-records" aria-label="最近健康记录"><div class="panel-head"><div><h2>最近健康记录</h2><p>点开一条记录，查看完整内容</p></div><TableAction @click="navigate('records')" tone="neutral">全部档案<UiIcon name="chevron" :size="14"/></TableAction></div><div class="home-records-list"><button v-for="record in records.slice(0,3)" :key="record.id" type="button" class="home-record" :data-home-record="record.id" @click="navigate('records',{source:record.sourceId})"><span class="home-task-icon" :class="record.type==='体检结果'?'blue':'teal'"><UiIcon :name="record.type==='体检结果'?'pulse':record.type==='健康问诊'?'chat':'clipboard'" :size="18"/></span><span class="home-task-copy"><strong>{{recordTitle(record)}}</strong><span>{{record.type}}<i>·</i>{{recordSource(record)}}</span></span><time>{{shortDate(record.date)}}</time><UiIcon name="chevron" :size="15"/></button><div v-if="!records.length" class="home-records-empty">完成体检、问诊或问卷审核后，记录会显示在这里。</div></div></section>
+   <section class="panel home-records" aria-label="最近健康记录"><div class="panel-head"><div><h2>最近健康记录</h2><p>点开一条记录，查看完整内容</p></div><TableAction @click="navigate('records')" tone="neutral">全部档案<UiIcon name="chevron" :size="14"/></TableAction></div><div class="home-records-list"><button v-for="record in records.slice(0,3)" :key="record.id" type="button" class="home-record" :data-home-record="record.id" @click="navigate('records',{source:record.sourceId})"><span class="home-task-icon" :class="record.type==='体检结果'?'blue':'teal'"><UiIcon :name="record.type==='体检结果'?'pulse':record.type==='健康问诊'?'chat':'clipboard'" :size="18"/></span><span class="home-task-copy"><strong>{{recordTitle(record)}}</strong><span>{{record.values?.recommendConsultation?'体检结果 · 医生建议问诊':record.type}}<i>·</i>{{recordSource(record)}}</span></span><time>{{shortDate(record.date)}}</time><UiIcon name="chevron" :size="15"/></button><div v-if="!records.length" class="home-records-empty">完成体检、问诊或问卷审核后，记录会显示在这里。</div></div></section>
    <section class="panel home-followup" aria-label="我的健康跟进"><div class="panel-head"><div><h2>继续关注自己</h2><p>把变化记下来，回顾自己的状态</p></div><UiIcon name="heart" :size="19"/></div><div class="home-followup-actions"><button type="button" @click="emit('followup')"><span class="home-task-icon teal"><UiIcon name="edit" :size="19"/></span><span><strong>记录今天的情况</strong><small>更新当前关注，补充一次健康跟进</small></span><UiIcon name="chevron" :size="16"/></button><button type="button" @click="navigate('assessments')"><span class="home-task-icon blue"><UiIcon name="chart" :size="19"/></span><span><strong>查看我的评估</strong><small>查看维度分数、历史变化与三餐食谱</small></span><UiIcon name="chevron" :size="16"/></button></div></section>
   </div>
  </div>

@@ -58,7 +58,16 @@ export async function reviewSubmissionApi(s,approve,comment){await mutation(`/su
 export async function saveExamResult(ap,values){await mutation(`/appointments/${ap.id}/result`,{...values,version:ap.version});notify('体检结果与健康档案已保存。')}
 export async function reviewRegistration(user,approve,note=''){await mutation(`/admin/users/${user.id}/registration-review`,{approve,note,version:user.version});notify(approve?'注册申请已通过。':'注册申请已退回。')}
 export async function createReferral(values){await mutation('/referrals',values);notify('转诊建议已保存到学生档案。')}
-export function referralForm(sourceType,sourceId){openForm({title:'院外转诊建议',description:'基于本次已归档的检查或问诊填写，保存到学生档案，供学生查看。',fields:[{key:'hospitalId',label:'建议就诊机构',type:'select',required:true,wide:true,options:state.hospitals.filter(h=>h.enabled&&h.kind==='external').map(h=>({value:h.id,label:h.name}))},{key:'reason',label:'转诊依据与原因',type:'textarea',required:true,wide:true,maxlength:1500},{key:'instructions',label:'后续就诊安排与准备',type:'textarea',required:true,wide:true,maxlength:1500}],submitText:'保存转诊建议',onSubmit:v=>createReferral({...v,sourceType,sourceId})})}
+export function referralForm(sourceId){
+ const options=state.hospitals.filter(h=>h.enabled&&h.kind==='external').map(h=>({value:h.id,label:h.name}))
+ if(!options.length)return notify('暂无可用的院外机构，请联系管理员。')
+ openForm({title:'院外转诊建议',description:'请依据已归档的问诊病历填写。建议将保存到学生健康档案，供学生自行联系院外机构。',values:{hospitalId:''},
+  fields:[
+   {key:'hospitalId',label:'建议就诊机构',type:'select',required:true,wide:true,options},
+   {key:'reason',label:'转诊依据与原因',type:'textarea',required:true,wide:true,maxlength:1500},
+   {key:'instructions',label:'后续就诊安排与准备',type:'textarea',required:true,wide:true,maxlength:1500}
+  ],submitText:'保存转诊建议',onSubmit:v=>createReferral({...v,sourceType:'consultation',sourceId})})
+}
 export async function saveProfileApi(values){await mutation('/profile',values,'PUT');notify('个人资料已保存。')}
 export async function saveHealthFollowup(trend,note){await mutation('/health-followups',{trend,note});notify('健康变化记录已保存。')}
 export async function checkInDoctor(values){await mutation('/doctor-attendance/check-in',values);notify('签到成功，接诊时间和地点已对学生展示。')}
