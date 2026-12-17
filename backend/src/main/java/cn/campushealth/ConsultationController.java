@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import static cn.campushealth.BusinessController.ok;
@@ -40,8 +41,10 @@ public class ConsultationController {
     }
 
     @GetMapping("/consultations/{id}/messages")
-    public Object messages(@RequestAttribute Actor actor, @PathVariable String id) {
-        return sessions.messages(actor, id);
+    public Object messages(@RequestAttribute Actor actor, @PathVariable String id,
+                           @RequestParam(required = false) Long beforeId,
+                           @RequestParam(required = false) Integer limit) {
+        return sessions.messages(actor, id, beforeId, limit);
     }
 
     @PostMapping("/consultations")

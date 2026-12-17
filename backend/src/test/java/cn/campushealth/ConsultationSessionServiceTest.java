@@ -84,4 +84,33 @@ class ConsultationSessionServiceTest {
         var missing = assertThrows(ApiException.class, () -> service.detail(student, "NOT_EXISTS"));
         assertEquals(404, missing.status);
     }
+
+    @Test
+    void messagesSupportHistoryPaginationAndLimit() {
+        var student = actor("DEMO-S001", "student");
+        var messages = List.of(
+                Map.<String, Object>of("id", 1L, "content", "第一条"),
+                Map.<String, Object>of("id", 2L, "content", "第二条"),
+                Map.<String, Object>of("id", 3L, "content", "医生回复"),
+                Map.<String, Object>of("id", 4L, "content", "学生补充"),
+                Map.<String, Object>of("id", 5L, "content", "最近消息"));
+        Map<String, Object> session = Map.of("id", "QZ1", "studentId", "DEMO-S001", "status", "进行中",
+                "messages", messages);
+        when(views.consultations(student, "WHERE c.id=? AND c.student_id=?", "QZ1", "DEMO-S001"))
+                .thenReturn(List.of(session));
+
+        assertEquals(List.of(messages.get(0), messages.get(1)), service.messages(student, "QZ1", 3L, 2));
+        assertEquals(List.of(messages.get(3), messages.get(4)), service.messages(student, "QZ1", null, 2));
+        assertEquals(messages, service.messages(student, "QZ1", null, 500));
+        assertEquals(messages, service.messages(student, "QZ1"));
+
+        var invalid = assertThrows(ApiException.class, () -> service.messages(student, "QZ1", null, 0));
+        assertEquals(400, invalid.status);
+
+        when(views.consultations(student, "WHERE c.id=? AND c.student_id=?", "OTHER", "DEMO-S001"))
+                .thenReturn(List.of());
+        when(db.count("SELECT COUNT(*) FROM consultations WHERE id=?", "OTHER")).thenReturn(1);
+        var forbidden = assertThrows(ApiException.class, () -> service.messages(student, "OTHER", null, 10));
+        assertEquals(403, forbidden.status);
+    }
 }

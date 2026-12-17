@@ -45,9 +45,42 @@ public class ConsultationSessionService {
         return rows.getFirst();
     }
 
-    @SuppressWarnings("unchecked")
     public List<Map<String, Object>> messages(Actor actor, String id) {
+        return messages(actor, id, null, null);
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> messages(Actor actor, String id, Long beforeId, Integer limit) {
+        if (limit != null && limit <= 0) {
+            throw new ApiException(400, "历史消息条数必须为正整数。");
+        }
         Object messages = detail(actor, id).get("messages");
-        return messages instanceof List<?> list ? (List<Map<String, Object>>) list : List.of();
+        if (!(messages instanceof List<?> list)) {
+            return List.of();
+        }
+        List<Map<String, Object>> history = (List<Map<String, Object>>) list;
+        if (beforeId != null) {
+            history = history.stream().filter(message -> {
+                Long messageId = messageId(message);
+                return messageId != null && messageId < beforeId;
+            }).toList();
+        }
+        Integer effectiveLimit = limit == null ? null : Math.min(limit, 200);
+        if (effectiveLimit != null && history.size() > effectiveLimit) {
+            history = history.subList(history.size() - effectiveLimit, history.size());
+        }
+        return history;
+    }
+
+    private static Long messageId(Map<String, Object> message) {
+        Object id = message.get("id");
+        if (id instanceof Number number) {
+            return number.longValue();
+        }
+        try {
+            return id == null ? null : Long.parseLong(id.toString());
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 }

@@ -116,6 +116,18 @@ const identity = computed(() => props.conversation ? otherName(props.conversatio
 const canReply = computed(() => props.conversation?.status === '进行中' || (!isDoctor.value && props.conversation?.status === '待接诊'))
 const self = message => message.sender === (isDoctor.value ? '医生' : '学生')
 const senderName = message => message.sender === 'AI助手' ? '智能候诊助手' : self(message) ? '我' : identity.value
+const messageDate = message => String(message?.at || props.conversation?.createdAt || '').slice(0, 10)
+function messageTime(message) {
+  const value = String(message?.at || '')
+  const match = value.match(/(\d{1,2}:\d{2})(?::\d{2})?/)
+  return match ? match[1] : value
+}
+function messageRole(message) {
+  const role = message?.senderRole || message?.sender
+  if (role === 'doctor' || role === '医生') return '医生'
+  if (role === 'student' || role === '学生') return '学生'
+  return message?.sender === 'AI助手' ? 'AI助手' : ''
+}
 const cleanPresetText = value => String(value||'').replace(/^课程模拟回答：\s*/,'').replace(/；不代表组员实际情况。$/,'').replace(/^课程模拟情景：\s*/,'').replace(/^课程模拟 · AI候诊示例（预置内容）\s*/,'').replace(/^课程模拟交接示例（预置内容，非实时AI生成）\s*/,'').replace(/^课程模拟记录，非真实诊疗。/,'系统整理的案例记录，不作为本人健康档案。').replace(/沟通主题：课程模拟 · /g,'沟通主题：')
 const displaySubject = item => item?.isSimulated ? String(item.subject||'').replace(/^课程模拟\s*·\s*/,'案例沟通 · ') : item?.subject
 const displaySummary = value => cleanPresetText(value)
@@ -196,11 +208,13 @@ async function submit() {
       <div v-if="expanded" class="chat-reading-tools"><span>{{conversation.messages?.length||0}} 条消息<span v-if="!isDoctor&&conversation.assistant?.enabled"> · 智能回复待医生核实</span></span><div><button type="button" @click="messageArea.scrollTop=0;onScroll()">查看开头</button><button type="button" @click="scrollToLatest">跳到最新<UiIcon name="down" :size="12"/></button></div></div>
       <div class="chat-history">
       <div ref="messageArea" class="messages" aria-label="沟通记录" tabindex="0" @scroll="onScroll">
-        <div class="message-date"><span>{{ conversation.createdAt.slice(0,10) }}</span></div>
-        <div v-for="(m,i) in conversation.messages" :key="m.id||i" class="message" :class="{self:self(m),ai:m.sender==='AI助手'}">
-          <span class="avatar" :class="m.sender==='医生'?'doctor':''"><UiIcon v-if="m.sender==='AI助手'" name="sparkles" :size="15"/><template v-else>{{initial(self(m)?currentUser.name:identity)}}</template></span>
-          <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><time>{{ m.at }}</time></div><p class="bubble">{{ displayMessage(m) }}</p><small v-if="m.sender==='AI助手'" class="ai-message-source">{{m.model==='local-example'?'案例参考回复 · 需医生核实':'智能生成 · 待医生核实'}}</small></div>
-        </div>
+        <template v-for="(m,i) in conversation.messages" :key="m.id||i">
+          <div v-if="i===0||messageDate(m)!==messageDate(conversation.messages[i-1])" class="message-date"><span>{{ messageDate(m) }}</span></div>
+          <div class="message" :class="{self:self(m),ai:m.sender==='AI助手'}">
+            <span class="avatar" :class="m.sender==='医生'?'doctor':''"><UiIcon v-if="m.sender==='AI助手'" name="sparkles" :size="15"/><template v-else>{{initial(self(m)?currentUser.name:identity)}}</template></span>
+            <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><span v-if="messageRole(m)" class="message-role">{{ messageRole(m) }}</span><time :datetime="m.at" :title="m.at">{{ messageTime(m) }}</time></div><p class="bubble">{{ displayMessage(m) }}</p><small v-if="m.sender==='AI助手'" class="ai-message-source">{{m.model==='local-example'?'案例参考回复 · 需医生核实':'智能生成 · 待医生核实'}}</small></div>
+          </div>
+        </template>
         <AiReplyProgress v-if="aiWaiting&&!isDoctor" :conversation="conversation" @content="progressContent"/>
         <div v-if="conversation.summary" class="consultation-summary"><strong>病历摘要</strong><p>{{ displaySummary(conversation.summary) }}</p></div>
       </div>

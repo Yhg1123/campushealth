@@ -52,6 +52,9 @@
 .consultation-workspace .message>.avatar{width:28px;height:28px;font-size:11px}
 .consultation-workspace .message-meta{gap:8px;margin-bottom:5px;font-size:10px}
 .consultation-workspace .message-meta strong{font-size:11px}
+.consultation-workspace .message-meta .message-role{font-size:9px;line-height:1.4;padding:1px 6px;border-radius:4px;background:#e8eff7;color:#5d7ea6;font-weight:500}
+.consultation-workspace .message.self .message-meta .message-role{background:#dcebe3;color:#4d8069}
+.consultation-workspace .message-meta time{white-space:nowrap}
 .consultation-workspace .bubble{font-size:14px;line-height:1.9;padding:12px 15px;border-radius:4px 14px 14px 14px}
 .consultation-workspace .message.self .bubble{border-radius:14px 4px 14px 14px}
 .chat-latest{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid #d6e3f8;border-radius:20px;background:#fff;color:#3974ca;font-size:11px;box-shadow:0 3px 12px #244a7c16;white-space:nowrap;cursor:pointer}
