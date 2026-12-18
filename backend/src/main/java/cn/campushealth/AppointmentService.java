@@ -49,6 +49,11 @@ public class AppointmentService {
     @Transactional public Object book(Actor actor,Map<String,Object> request){
         actor.require("student");String scheduleId=text(request,"scheduleId",48);requireOpen(lockSchedule(scheduleId));
         conflict(db.count("SELECT COUNT(*) FROM appointment_slots WHERE student_id=? AND schedule_id=?",actor.id(),scheduleId)==0,"你已预约该时段。");
+        // Completed visits keep their quota but no longer have an active slot row.
+        conflict(db.count("""
+                SELECT COUNT(*) FROM appointments
+                WHERE student_id=? AND schedule_id=? AND status='已完成' AND is_simulated=FALSE
+                """,actor.id(),scheduleId)==0,"你已完成该时段的体检，请选择其他时段。");
         conflict(db.update("UPDATE exam_schedules SET reserved=reserved+1,version=version+1 WHERE id=? AND reserved<capacity",scheduleId)==1,"该时段名额已满。");
         String id=id("YY");db.insert("appointments",map("id",id,"student_id",actor.id(),"schedule_id",scheduleId,"status","待确认","reason","","created_at",now(),"guide_snapshot",db.encode(guides.forSchedule(scheduleId))));
         db.insert("appointment_slots",map("student_id",actor.id(),"schedule_id",scheduleId,"appointment_id",id));auth.audit(actor,"提交体检预约",id);return Map.of("id",id);
@@ -58,12 +63,29 @@ public class AppointmentService {
         var schedule = lockSchedule(str(lookup,"schedule_id"));
         return new LockedAppointment(db.one("SELECT * FROM appointments WHERE id=? FOR UPDATE",id),schedule);
     }
-    @Transactional public void confirm(Actor actor,String id,Map<String,Object> request){actor.require("admin");var appointment=lockAppointment(id);var a=appointment.row();version(a,request);conflict(str(a,"status").equals("待确认"),"该预约当前不可确认。");requireOpen(appointment.schedule());db.update("UPDATE appointments SET status='已确认',version=version+1 WHERE id=?",id);auth.audit(actor,"确认体检预约",id);}
+    private void checkSlot(Map<String,Object> row, boolean release) {
+        String where = " FROM appointment_slots WHERE appointment_id=? AND schedule_id=? AND student_id=?";
+        Object[] args = {row.get("id"), row.get("schedule_id"), row.get("student_id")};
+        int matched = release ? db.update("DELETE"+where,args) : db.count("SELECT COUNT(*)"+where,args);
+        conflict(matched==1,"预约名额记录不一致，请联系管理员。");
+    }
+
+    @Transactional public void confirm(Actor actor,String id,Map<String,Object> request){
+        actor.require("admin");
+        var appointment=lockAppointment(id);
+        var row=appointment.row();
+        version(row,request);
+        conflict(str(row,"status").equals("待确认"),"该预约当前不可确认。");
+        requireOpen(appointment.schedule());
+        checkSlot(row,false);
+        db.update("UPDATE appointments SET status='已确认',version=version+1 WHERE id=?",id);
+        auth.audit(actor,"确认体检预约",id);
+    }
     @Transactional public void cancel(Actor actor,String id,Map<String,Object> request){
         actor.require("student","admin");var appointment=lockAppointment(id);var a=appointment.row();if(actor.role().equals("student")&&!actor.id().equals(str(a,"student_id")))throw new ApiException(403,"只能取消本人的预约。");version(a,request);
         conflict(Set.of("待确认","已确认").contains(str(a,"status")),"该预约当前不可取消。");String reason=text(request,"reason",1000);
         if(actor.role().equals("student")&&str(a,"status").equals("已确认")){LocalDateTime cutoff=appointment.schedule().date().minusDays(1).atTime(18,0);conflict(!LocalDateTime.now(ZONE).isAfter(cutoff),"该预约已超过取消截止时间，请联系管理员。");}
-        conflict(db.update("DELETE FROM appointment_slots WHERE appointment_id=?",id)==1,"预约名额记录不一致，请联系管理员。");
+        checkSlot(a,true);
         conflict(db.update("UPDATE exam_schedules SET reserved=reserved-1,version=version+1 WHERE id=? AND reserved>0",a.get("schedule_id"))==1,"排班名额记录不一致。");
         db.update("UPDATE appointments SET status='已取消',reason=?,version=version+1 WHERE id=?",reason,id);auth.audit(actor,"取消体检预约",id);
     }
@@ -76,6 +98,7 @@ public class AppointmentService {
         db.insert("health_records",map("id",id("JK"),"student_id",a.get("student_id"),"type","体检结果","title",(a.get("guide_snapshot")==null?db.one("SELECT name FROM exam_types WHERE id=?",schedule.typeId()).get("name"):db.object(db.decode(a.get("guide_snapshot"))).get("typeName")),"record_date",date.toString(),"source_id",id,"operator_name",actor.name(),"summary",summary,"values_json",db.encode(map("height",height,"weight",weight,"systolic",systolic,"diastolic",diastolic))));
         db.update("UPDATE appointments SET status='已完成',exam_date=?,version=version+1 WHERE id=?",date.toString(),id);
         // A completed appointment keeps its historical consumption but is no longer an active duplicate lock.
-        db.update("DELETE FROM appointment_slots WHERE appointment_id=?",id);auth.audit(actor,"录入体检结果并归档",id);
+        checkSlot(a,true);
+        auth.audit(actor,"录入体检结果并归档",id);
     }
 }

@@ -16,6 +16,8 @@ test('可选时段区分本人有效预约、取消后的可约状态与满额',
   assert.equal(slotState(slot,[],'2026-12-02'),'available')
   assert.equal(slotState(slot,[{scheduleId:'SLOT',status:'已确认'}],'2026-12-02'),'booked')
   assert.equal(slotState(slot,[{scheduleId:'SLOT',status:'已取消'}],'2026-12-02'),'available')
+  assert.equal(slotState(slot,[{scheduleId:'SLOT',status:'已完成'}],slot.date),'completed')
+  assert.equal(slotState(slot,[{scheduleId:'SLOT',status:'已完成',isSimulated:true}],slot.date),'available')
   assert.equal(slotState({...slot,reserved:20},[],'2026-12-02'),'full')
   assert.equal(remaining({...slot,reserved:21}),0)
 })

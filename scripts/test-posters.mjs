@@ -21,7 +21,11 @@ export async function testPosters({admin,student,other,port,mark}){
  await change({startsOn:day(-3),endsOn:day(-1)});assert.equal((await student.get()).banners.some(b=>b.id===id),false)
  await change({startsOn:today,endsOn:day(2)});const latest=(await admin.get()).banners.find(b=>b.id===id);await admin.post('/admin/banners/'+id+'/status',{enabled:false,version:latest.version});assert.equal((await student.get()).banners.some(b=>b.id===id),false)
  mark('活动海报保存、展示期限自动生效、停用同步与并发修改保护')
- const slot=ws.schedules.find(s=>s.date>today&&s.status==='开放'&&ws.hospitals.find(h=>h.id===s.hospitalId)?.kind==='campus')
+ const slot=ws.schedules.find(s=>s.date>today&&s.status==='开放'&&s.capacity>s.reserved
+   &&ws.hospitals.some(h=>h.id===s.hospitalId&&h.enabled&&h.kind==='campus')
+   &&ws.examTypes.some(t=>t.id===s.typeId&&t.enabled)
+   &&ws.users.some(u=>u.id===s.doctorId&&u.enabled&&u.role==='医生'&&u.hospitalId===s.hospitalId))
+ assert.ok(slot,'体检活动需要有名额且医生与科室匹配的开放排班')
  const booking=(await admin.post('/admin/banners',{...base,title:'专项体检活动',presentation:'cover',kind:'booking',scheduleId:slot.id})).id
  poster=(await student.get()).banners.find(b=>b.id===booking);assert.ok(poster);assert.equal(poster.scheduleId,slot.id);assert.equal(poster.hospitalId,slot.hospitalId);assert.equal(poster.typeId,slot.typeId)
  await admin.post('/admin/banners',{...base,kind:'booking',scheduleId:slot.id,hospitalId:'invalid'},400)

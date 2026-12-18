@@ -18,6 +18,7 @@ export function remaining(schedule) { return Math.max(0, schedule.capacity - sch
 export function slotState(schedule, appointments, today, time = '') {
   if (schedule.status !== '开放') return 'closed'
   if (appointments.some(a => a.scheduleId === schedule.id && ['待确认','已确认'].includes(a.status))) return 'booked'
+  if (appointments.some(a => a.scheduleId === schedule.id && a.status === '已完成' && !a.isSimulated)) return 'completed'
   if (schedule.date < today || (schedule.date === today && time && schedule.end.slice(0,5) <= time.slice(0,5))) return 'ended'
   return remaining(schedule) ? 'available' : 'full'
 }
