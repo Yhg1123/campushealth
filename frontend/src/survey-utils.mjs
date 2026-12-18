@@ -26,3 +26,26 @@ export function missingRequiredQuestions(questions, answers = {}) {
   }
   return questions.filter(question => question?.required && !isAnswered(answers?.[question.id]))
 }
+
+export function returnedSubmissionForVersion(submissions, surveyId, version) {
+  if (!Array.isArray(submissions)) {
+    return null
+  }
+  const latest = submissions
+    .filter(submission => submission && submission.surveyId === surveyId && submission.version === version && !submission.isSimulated)
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')) ||
+      String(b.id || '').localeCompare(String(a.id || '')))[0]
+  return latest?.status === '已退回' ? latest : null
+}
+
+export function answersForQuestions(questions, submission) {
+  const previous = submission?.answers || {}
+  const answers = {}
+  for (const question of questions || []) {
+    const value = previous[question.id]
+    answers[question.id] = question.type === '多选'
+      ? (Array.isArray(value) ? [...value] : [])
+      : (value == null ? '' : String(value))
+  }
+  return answers
+}

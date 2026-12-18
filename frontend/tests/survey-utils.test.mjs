@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { moveQuestion, isAnswered, missingRequiredQuestions } from '../src/survey-utils.mjs'
+import { moveQuestion, isAnswered, missingRequiredQuestions, returnedSubmissionForVersion, answersForQuestions } from '../src/survey-utils.mjs'
 
 test('题目上移和下移会改变顺序并保留题目内容', () => {
   const questions = [
@@ -55,4 +55,33 @@ test('必答完整性检查只返回未填写的必答题', () => {
     single: '选项A', multiple: ['选项A'], text: '补充说明'
   }), [])
   assert.deepEqual(missingRequiredQuestions(null, {}), [])
+})
+
+test('只把最新一次真实提交为已退回的记录作为可修改提交', () => {
+  const base = { surveyId: 'WJ1', version: 2 }
+  const returned = { ...base, id: 'TJ1', status: '已退回', createdAt: '2026-12-17 10:00' }
+  const pending = { ...base, id: 'TJ2', status: '待审核', createdAt: '2026-12-17 11:00' }
+
+  assert.equal(returnedSubmissionForVersion([returned, pending], 'WJ1', 2), null)
+  assert.equal(returnedSubmissionForVersion([returned], 'WJ1', 2)?.id, 'TJ1')
+
+  const laterReturned = { ...returned, id: 'TJ3', createdAt: '2026-12-17 12:00' }
+  assert.equal(returnedSubmissionForVersion([returned, laterReturned], 'WJ1', 2)?.id, 'TJ3')
+  assert.equal(returnedSubmissionForVersion([{ ...returned, isSimulated: true }], 'WJ1', 2), null)
+  assert.equal(returnedSubmissionForVersion([{ ...returned, version: 3 }], 'WJ1', 2), null)
+})
+
+test('退回问卷重新填写时带入上次答案并复制多选数组', () => {
+  const questions = [
+    { id: 'q1', type: '多选' },
+    { id: 'q2', type: '单选' },
+    { id: 'q3', type: '文本' }
+  ]
+  const previous = { id: 'TJ1', status: '已退回', answers: { q1: ['A', 'B'], q2: 'B' } }
+  const answers = answersForQuestions(questions, previous)
+
+  assert.deepEqual(answers, { q1: ['A', 'B'], q2: 'B', q3: '' })
+  answers.q1.push('C')
+  assert.deepEqual(previous.answers.q1, ['A', 'B'])
+  assert.deepEqual(answersForQuestions(questions, null), { q1: [], q2: '', q3: '' })
 })
