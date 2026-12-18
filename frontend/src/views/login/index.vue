@@ -82,13 +82,14 @@
 
 <script setup>
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Lock, User } from '@element-plus/icons-vue'
 import { login } from '@/api/auth'
 import { setToken } from '@/utils/auth'
 import { useUserStore } from '@/store/user'
 
+const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const formRef = ref()
@@ -126,7 +127,10 @@ async function submit() {
       avatar: res.data.avatar
     })
     ElMessage.success('登录成功')
-    router.push('/home')
+    // 登录失效跳转时带过来的回跳地址，登录成功后回到原页面
+    const redirect = route.query.redirect
+    const target = typeof redirect === 'string' && redirect.startsWith('/') ? redirect : '/home'
+    router.push(target)
   } finally {
     loading.value = false
   }

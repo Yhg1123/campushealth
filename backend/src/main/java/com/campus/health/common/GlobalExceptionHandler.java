@@ -99,8 +99,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Result<Void>> handleOther(Exception e) {
+        // 详细堆栈只进日志，不回传给前端，避免泄露内部实现细节
         log.error("系统异常", e);
-        String message = e.getMessage() == null ? "系统繁忙，请稍后再试" : "系统繁忙，请稍后再试：" + e.getMessage();
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, 500, message);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, 500, "系统繁忙，请稍后再试");
     }
 }

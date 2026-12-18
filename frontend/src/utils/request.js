@@ -66,12 +66,19 @@ service.interceptors.response.use(
       if (!silent) toast(res.message || '操作失败')
       const error = new Error(res.message || '操作失败')
       error.code = res.code
+      error.friendlyMessage = res.message || '操作失败'
       error.handled = true
       return Promise.reject(error)
     }
     return res
   },
   (error) => {
+    // 主动取消的请求（如快速切页、重复点击）不需要任何提示
+    if (axios.isCancel(error) || error.code === 'ERR_CANCELED') {
+      error.handled = true
+      return Promise.reject(error)
+    }
+
     const status = error.response?.status
     const silent = error.config?.silent
 
@@ -80,13 +87,17 @@ service.interceptors.response.use(
         redirecting = true
         if (!silent) toast('登录已过期，请重新登录')
         clearAuth()
-        const current = window.location.pathname
+        // 带上完整地址（含查询参数），登录后回到原页面
+        const current = window.location.pathname + window.location.search
         setTimeout(() => {
-          window.location.href = current.startsWith('/login') ? '/login' : `/login?redirect=${encodeURIComponent(current)}`
+          window.location.href = current.startsWith('/login')
+            ? '/login'
+            : `/login?redirect=${encodeURIComponent(current)}`
           redirecting = false
         }, 600)
       }
       error.handled = true
+      error.friendlyMessage = '登录状态已失效，请重新登录'
       return Promise.reject(error)
     }
 

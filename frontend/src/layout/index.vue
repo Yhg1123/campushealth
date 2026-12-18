@@ -111,7 +111,7 @@
         </div>
       </header>
 
-      <main class="main">
+      <main ref="mainRef" class="main">
         <router-view v-slot="{ Component }">
           <transition name="fade-slide" mode="out-in">
             <component :is="Component" :key="route.path + '-' + refreshTick" />
@@ -149,7 +149,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Lock, SwitchButton, User } from '@element-plus/icons-vue'
@@ -160,6 +160,20 @@ import { useUserStore } from '@/store/user'
 
 const route = useRoute()
 const router = useRouter()
+const mainRef = ref(null)
+
+/** 切换菜单后回到内容区顶部，否则会停留在上一页的滚动位置 */
+watch(
+  () => route.path,
+  () => {
+    const main = mainRef.value
+    if (main && typeof main.scrollTo === 'function') {
+      main.scrollTo({ top: 0 })
+    } else if (main) {
+      main.scrollTop = 0
+    }
+  }
+)
 const userStore = useUserStore()
 
 const collapse = ref(false)

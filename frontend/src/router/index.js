@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { getToken, getUser } from '@/utils/auth'
 
 /**
@@ -142,7 +143,9 @@ export const routes = [
   },
   {
     path: '/:pathMatch(.*)*',
-    redirect: '/home'
+    name: 'NotFound',
+    component: () => import('@/views/error/NotFound.vue'),
+    meta: { title: '页面不存在' }
   }
 ]
 
@@ -158,16 +161,34 @@ router.beforeEach((to, from, next) => {
     return
   }
   if (!token) {
-    next('/login')
+    // 记录原始地址，登录成功后回跳，避免用户丢失上下文
+    next({ path: '/login', query: to.path === '/' ? {} : { redirect: to.fullPath } })
     return
   }
   const user = getUser()
   const roles = to.meta?.roles
   if (roles && user && !roles.includes(user.role)) {
+    // 越权访问：回到本角色工作台，并说明原因，避免"点了没反应"
+    ElMessage.warning('当前账号无权访问该页面，已返回工作台')
     next('/home')
     return
   }
   next()
+})
+
+router.afterEach((to) => {
+  // 统一页面标题，方便多标签页区分
+  const title = to.meta?.title
+  document.title = title ? `${title} · 学生健康管理` : '学生健康管理'
+})
+
+router.onError((error) => {
+  // 版本更新后旧 chunk 失效会白屏，这里提示并自动重载一次
+  const message = error?.message || ''
+  if (/Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk/i.test(message)) {
+    ElMessage.error('页面资源已更新，正在重新加载…')
+    setTimeout(() => window.location.reload(), 800)
+  }
 })
 
 export default router
