@@ -1,5 +1,6 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { loginLock, waitSeconds } from '../account-security.mjs'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
 import UiIcon from './UiIcon.vue'
 import { loginAccount } from '../store'
 import { useCarousel } from '../use-carousel'
@@ -18,12 +19,27 @@ const updateMotion = event => { reducedMotion.value = event.matches }
 onMounted(() => motionPreference.addEventListener('change', updateMotion))
 onUnmounted(() => motionPreference.removeEventListener('change', updateMotion))
 const { index: scene } = useCarousel(() => scenes.length, { enabled: () => !reducedMotion.value })
+const lock = ref(null), clock = ref(Date.now())
+const remaining = computed(() => waitSeconds(lock.value, username.value, clock.value))
+let timer
+onUnmounted(() => clearInterval(timer))
 async function login() {
-  if (busy.value) return
-  busy.value = true; error.value = ''
-  try { await loginAccount(username.value.trim(), password.value) }
-  catch (failure) { error.value = failure.message }
-  finally { busy.value = false }
+  if (busy.value || remaining.value) return
+  const account = username.value.trim()
+  busy.value = true
+  error.value = ''
+  try { await loginAccount(account, password.value) }
+  catch (failure) {
+    const limit = loginLock(account, failure)
+    if (!limit) { error.value = failure.message; return }
+    lock.value = limit
+    clock.value = Date.now()
+    clearInterval(timer)
+    timer = setInterval(() => {
+      clock.value = Date.now()
+      if (clock.value >= limit.until) clearInterval(timer)
+    }, 1000)
+  } finally { busy.value = false }
 }
 </script>
 
@@ -53,8 +69,9 @@ async function login() {
         <div class="password-label"><label class="field" for="login-password">密码</label><button type="button" class="link-button" :aria-expanded="help" @click="help = !help">忘记密码？</button></div>
         <div class="login-input password-input"><UiIcon name="shield" :size="18" /><input id="login-password" v-model="password" name="password" aria-label="登录密码" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="请输入登录密码" required maxlength="128" /><button class="password-visibility" type="button" :aria-label="showPassword ? '隐藏密码' : '显示密码'" :aria-pressed="showPassword" @click="showPassword = !showPassword">{{ showPassword ? '隐藏' : '显示' }}</button></div>
         <p v-if="help" class="login-help" role="status">请联系系统管理员重置密码。重置后首次登录需要修改初始密码。</p>
-        <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-        <button class="btn btn-primary login-submit" type="submit" :disabled="busy"><span>{{ busy ? '正在登录…' : '登录平台' }}</span><UiIcon v-if="!busy" name="arrow" :size="18" /></button>
+        <p v-if="remaining" class="form-error" role="status">此账号登录尝试过多，请稍后再试。</p>
+        <p v-else-if="error" class="form-error" role="alert">{{ error }}</p>
+        <button class="btn btn-primary login-submit" type="submit" :disabled="busy || remaining > 0"><span>{{ remaining ? remaining+' 秒后可重试' : busy ? '正在登录…' : '登录平台' }}</span><UiIcon v-if="!busy && !remaining" name="arrow" :size="18" /></button>
         <p class="registration-switch">还没有账号？<button class="link-button" type="button" @click="registering = true">注册账号</button></p>
       </form>
     </section>

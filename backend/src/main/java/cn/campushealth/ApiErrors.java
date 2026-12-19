@@ -15,6 +15,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class ApiErrors {
     private static final Logger log = LoggerFactory.getLogger(ApiErrors.class);
+    @ExceptionHandler(LoginGuard.Throttled.class)
+    ResponseEntity<?> throttled(LoginGuard.Throttled e) {
+        return ResponseEntity.status(429).header("Retry-After", Long.toString(e.seconds))
+                .body(Map.of("code", 429, "message", e.getMessage(), "retryAfter", e.seconds));
+    }
     @ExceptionHandler(ApiException.class)
     ResponseEntity<?> business(ApiException e) { return error(e.status, e.getMessage()); }
     @ExceptionHandler({DataIntegrityViolationException.class, ConcurrencyFailureException.class})

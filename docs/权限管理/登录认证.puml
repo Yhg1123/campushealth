@@ -1,0 +1,39 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam DefaultFontName Microsoft YaHei
+skinparam DefaultFontSize 16
+skinparam dpi 175
+skinparam sequenceMessageAlign center
+skinparam ParticipantPadding 14
+skinparam BoxPadding 6
+skinparam backgroundColor white
+hide footbox
+participant "登录页面" as Page
+participant "认证服务" as Auth
+participant "登录保护" as Guard
+database "Redis" as Redis
+database "MySQL" as DB
+
+Page -> Auth : 提交账号和密码
+Auth -> Guard : 按来源地址与账号申请名额
+Guard -> Redis : 原子计数并设置到期时间
+Redis --> Guard : 返回剩余等待秒数
+alt 计数超过 8 次
+  Guard --> Auth : 返回等待时间
+  Auth --> Page : 429，显示倒计时
+else 窗口内仍有名额
+  Guard --> Auth : 允许验证
+  Auth -> DB : 按账号查询用户
+  DB --> Auth : 密码摘要、账号状态与角色
+  Auth -> Auth : 核对密码与账号状态
+  alt 验证通过
+    Auth -> Guard : 清除该账号的计数
+    Guard -> Redis : 删除对应键
+    Auth -> DB : 写入会话与登录日志
+    Auth --> Page : 设置会话，进入角色工作台
+  else 验证未通过
+    Auth --> Page : 登录失败或提示审核状态
+  end
+end
+@enduml

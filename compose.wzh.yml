@@ -1,0 +1,21 @@
+# 仅供个人开发和隔离验证，不连接线上数据库。
+services:
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "127.0.0.1:16379:6379"
+    environment:
+      REDIS_PASSWORD: ${SPRING_DATA_REDIS_PASSWORD:?请配置 Redis 口令}
+    command: ["sh", "-c", "exec redis-server --save '' --appendonly no --requirepass \"$$REDIS_PASSWORD\""]
+  minio:
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r0
+    ports:
+      - "127.0.0.1:19000:9000"
+    environment:
+      MINIO_ROOT_USER: ${CAMPUS_MINIO_ACCESS_KEY:?请配置本机 MinIO 账号}
+      MINIO_ROOT_PASSWORD: ${CAMPUS_MINIO_SECRET_KEY:?请配置本机 MinIO 口令}
+      MINIO_DEFAULT_BUCKETS: campus-audit:private
+    volumes:
+      - archives:/bitnami/minio/data
+volumes:
+  archives:

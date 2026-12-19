@@ -1,0 +1,39 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam DefaultFontName Microsoft YaHei
+skinparam DefaultFontSize 16
+skinparam dpi 175
+skinparam sequenceMessageAlign center
+skinparam ParticipantPadding 14
+skinparam BoxPadding 6
+skinparam backgroundColor white
+hide footbox
+participant "管理员页面" as UI
+participant "访问拦截器" as Gate
+participant "归档服务" as Audit
+database "MySQL" as DB
+database "MinIO" as Store
+
+UI -> Gate : 选择日期，提交归档请求
+Gate -> DB : 核验会话及账号状态
+Gate -> Gate : 校验请求防伪令牌
+Gate -> Audit : 传入当前登录身份与日期
+Audit -> Audit : 校验管理员权限和日期
+Audit -> DB : 按北京时间查询当日记录
+DB --> Audit : 返回限定字段
+alt 无记录或超过上限
+  Audit --> UI : 提示原因，不写入文件
+else 有效记录
+  Audit -> Audit : 转义字段并生成 CSV
+  Audit -> Store : 以日期和唯一编号保存文件
+  Store --> Audit : 确认保存成功
+  Audit -> DB : 记录归档操作
+  Audit --> UI : 返回归档编号与记录数
+end
+UI -> Gate : 按日期和编号申请下载
+Gate -> Audit : 传入已验证的登录身份
+Audit -> Audit : 再次核验角色与文件编号
+Audit -> Store : 读取指定归档
+Audit --> UI : 返回附件
+@enduml

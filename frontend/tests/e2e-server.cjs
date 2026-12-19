@@ -221,6 +221,41 @@ assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await
  mark('个人资料紧凑布局、既往病史持久化、自我跟进记录及AI候诊主动授权')
  page=pages.admin;await page.getByRole('button',{name:'数据与备份',exact:true}).click();await page.screenshot({path:path.join(output,'server-state-data-tools.png'),fullPage:true});const downloading=page.waitForEvent('download');await page.getByRole('button',{name:'导出业务 JSON',exact:true}).click();const file=path.join(output,'server-export.json');await(await downloading).saveAs(file);const exported=JSON.parse(await fs.readFile(file,'utf8'));assert.equal(exported.format,'campus-health-database-export');assert.ok(!JSON.stringify(exported).includes('password_hash'));await page.getByRole('button',{name:'关闭数据工具',exact:true}).click()
  mark('管理员业务导出和真实数据库备份入口')
+
+ await nav('操作日志')
+ const archive=page.getByRole('region',{name:'操作日志归档'})
+ if(process.env.CAMPUS_MINIO_ENABLED==='true'){
+  await archive.getByRole('button',{name:'生成归档'}).click()
+  await archive.getByText(/已归档 [0-9]+ 条操作记录/).waitFor()
+  await page.screenshot({path:path.join(output,'wzh-archive.png')})
+  const filePromise=page.waitForEvent('download')
+  await archive.getByRole('button',{name:'下载归档'}).first().click()
+  const archiveFile=await filePromise
+  assert.match(archiveFile.suggestedFilename(),/操作日志-.*\.csv$/)
+  assert.match(await fs.readFile(await archiveFile.path(),'utf8'),/日志编号,操作时间,操作人编号,操作类型,处理结果/)
+  mark('管理员按日归档操作日志并下载核对 MinIO 文件')
+ }else{
+  await archive.getByText(/尚未配置对象存储/).waitFor()
+  assert.ok(await archive.getByRole('button',{name:'生成归档'}).isDisabled())
+ }
+ const lockPage=await browser.newPage({viewport:{width:390,height:844}})
+ try{
+  const account='guard'+Date.now()
+  await lockPage.goto(base)
+  await lockPage.locator('.login-form').waitFor()
+  for(let i=0;i<8;i++){
+   const failed=await lockPage.request.post(base+'api/auth/login',{data:{username:account,password:'invalid'}})
+   assert.equal(failed.status(),401)
+  }
+  await lockPage.locator('[name="username"]').fill(account)
+  await lockPage.getByLabel('登录密码').fill('invalid')
+  await lockPage.locator('.login-submit').click()
+  await lockPage.getByText(/秒后可重试/).waitFor()
+  assert.ok(await lockPage.locator('.login-submit').isDisabled())
+  await lockPage.locator('[name="username"]').fill(account+'2')
+  assert.ok(await lockPage.locator('.login-submit').isEnabled())
+  mark('手机端登录超限倒计时与账号切换')
+ }finally{await lockPage.close()}
  for(const[role,names]of Object.entries({student:['健康首页','体检预约','个人资料'],doctor:['医生工作台','授权健康档案'],admin:['管理概览','体检排班']})){page=pages[role];await page.setViewportSize({width:390,height:844});for(const name of names){await nav(name);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${role}/${name} 横向溢出`)}await page.screenshot({path:path.join(output,`server-${role}-mobile.png`),fullPage:true})}
  mark('390像素移动端三角色关键页面与学生资料页布局')
  await require('./attendance-flow.cjs')({pages,base,snapshot,output,mark});assert.deepEqual(errors,[]);mark('浏览器无未处理脚本错误或服务端失败响应')

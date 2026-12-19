@@ -8,9 +8,11 @@ import net from 'node:net'
 import {projectId} from '../frontend/scripts/serve.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url)),runtime=join(root,'.runtime')
-const configFile=join(runtime,'database.json')
+// 集成测试可使用独立的 MySQL 进程，避免启动本机存档库。
+const isolated=process.env.CAMPUS_ISOLATED_MYSQL==='true'
+const configFile=join(runtime,isolated?'test-database.json':'database.json')
 // MySQL's Windows command-line parser cannot reliably handle CJK data paths.
-const dbRoot=join(process.env.LOCALAPPDATA||runtime,'CampusHealth',projectId,'mysql'),dataDir=join(dbRoot,'data')
+const dbRoot=join(process.env.LOCALAPPDATA||runtime,'CampusHealth',isolated?projectId+'-tests':projectId,'mysql'),dataDir=join(dbRoot,'data')
 const delay=ms=>new Promise(done=>setTimeout(done,ms))
 function executable(name){
  const suffix=process.platform==='win32'?'.exe':''

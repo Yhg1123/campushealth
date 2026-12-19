@@ -1,6 +1,8 @@
 # 高校学生健康管理系统
 
-第七组课程项目，已接通 **Vue 3 + Spring Boot 3.5 + MySQL 8 + DeepSeek**。学生、医生、管理员共 28 个工作页面使用真实服务端接口，业务资料保存在 MySQL。项目仓库：[wengziheng/campushealth](https://gitee.com/wengziheng/campushealth)。
+第七组课程项目，已接通 **Vue 3 + Spring Boot 3.5 + MySQL 8 + DeepSeek**。学生、医生、管理员共 28 个工作页面使用真实服务端接口，业务资料保存在 MySQL。项目仓库：[Yhg1123/campushealth](https://github.com/Yhg1123/campushealth)。
+
+[用户认证与权限管理](docs/权限管理/README.md)包含个人报告、前后端代码索引、登录与归档时序图、单元测试和 Redis、MinIO 隔离验证步骤。
 
 [查看项目更新记录](docs/项目更新记录.md)。
 

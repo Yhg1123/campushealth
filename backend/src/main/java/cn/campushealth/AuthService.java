@@ -23,11 +23,11 @@ public class AuthService {
     private final UserMapper users;
     final BCryptPasswordEncoder passwords=new BCryptPasswordEncoder(11);
     final SecureRandom random=new SecureRandom();
-    final Map<String,Attempt> attempts=new ConcurrentHashMap<>();
+    private final LoginGuard guard;
     final Map<String,Attempt> registrations=new ConcurrentHashMap<>();
     @Value("${campus.cookie-secure:false}") boolean secure;
     record Attempt(int count, long since){}
-    public AuthService(Database db,UserMapper users){this.db=db;this.users=users;}
+    public AuthService(Database db,UserMapper users,LoginGuard guard){this.db=db;this.users=users;this.guard=guard;}
     public String hashPassword(String value){return passwords.encode(value);}
     public String token(){byte[] bytes=new byte[32];random.nextBytes(bytes);return HexFormat.of().formatHex(bytes);}
     static String hash(String value){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));}catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
@@ -52,23 +52,22 @@ public class AuthService {
         if(automatic)db.insert("student_profiles",map("user_id",id));
         var actor=Actor.from(db.one("SELECT * FROM sys_users WHERE id=?",id));
         audit(actor,automatic?"注册学生账号":"提交账号注册申请",id);if(!automatic)return map("pendingApproval",true,"message","申请已提交，管理员审核通过后可登录。","username",username,"role",role);
-        attempts.remove(address+":"+username);
+        guard.clear(guard.key(address,username));
         return createSession(actor,request,response);
     }
     @Transactional
     public Map<String,Object> login(Map<String,Object> values,HttpServletRequest request,HttpServletResponse response){
-        String username=text(values,"username",64),password=text(values,"password",128),bucket=request.getRemoteAddr()+":"+username;
-        long now=System.currentTimeMillis();Attempt attempt=attempts.get(bucket);
-        if(attempt!=null&&now-attempt.since<60_000&&attempt.count>=8)throw new ApiException(429,"登录尝试过多，请一分钟后重试。");
-        if(attempts.size()>10000)attempts.entrySet().removeIf(e->now-e.getValue().since>60_000);
+        String username=text(values,"username",64),password=text(values,"password",128);
+        String bucket=guard.key(request.getRemoteAddr(),username);
+        guard.reserve(bucket);
         var row=users.findByUsername(username);
         var account=row==null?null:LoginAccount.fromRow(row);
         String fallback="$2a$11$yqGgG47MkiHcG6I1GZTJnu/C/mrS3JW3YhS9Si6a8AcjPZXi3Gg6a";
         boolean valid=passwords.matches(password,account==null?fallback:account.passwordHash());
         if(valid&&account!=null&&!account.enabled()&&Set.of("pending","rejected").contains(account.registrationStatus()))throw new ApiException(403,account.registrationStatus().equals("pending")?"注册申请正在等待管理员审核。":"注册申请未通过，请联系管理员了解原因。");
-        if(!valid||account==null||!account.enabled()){attempts.compute(bucket,(k,a)->a==null||now-a.since>60_000?new Attempt(1,now):new Attempt(a.count+1,a.since));throw new ApiException(401,"账号、密码不正确或账号已停用。");}
+        if(!valid||account==null||!account.enabled()){throw new ApiException(401,"账号、密码不正确或账号已停用。");}
         // Identity always comes from the verified database account, never from a caller-selected role.
-        attempts.remove(bucket);return createSession(account.actor(),request,response);
+        guard.clear(bucket);return createSession(account.actor(),request,response);
     }
     private Map<String,Object> createSession(Actor actor,HttpServletRequest request,HttpServletResponse response){
         String token=token(),csrf=token();
