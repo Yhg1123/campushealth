@@ -1,0 +1,11 @@
+﻿PS> .\mvnw.cmd test
+[INFO] Running com.example.questionnaire.QuestionnaireApiTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0 -- in com.example.questionnaire.QuestionnaireApiTest
+[INFO] Running com.example.questionnaire.QuestionnaireCacheServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 -- in com.example.questionnaire.QuestionnaireCacheServiceTest
+[INFO] Running com.example.questionnaire.QuestionnaireCoverServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 -- in com.example.questionnaire.QuestionnaireCoverServiceTest
+[INFO] Running com.example.questionnaire.QuestionnairePublishedCacheTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.example.questionnaire.QuestionnairePublishedCacheTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS

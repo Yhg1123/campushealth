@@ -57,6 +57,13 @@ public class QuestionnaireController {
         return Result.success(questionnaireService.detail(id));
     }
 
+    @GetMapping("/{id}/published")
+    @Operation(summary = "查询已发布问卷详情（Redis 缓存）",
+            description = "先读 Redis，未命中再查 MySQL 并回填；修改/发布/关闭/删除时清缓存")
+    public Result<QuestionnaireDetailVO> publishedDetail(@PathVariable Long id) {
+        return Result.success(questionnaireService.publishedDetail(id));
+    }
+
     @PutMapping("/{id}")
     @Operation(summary = "修改问卷基础信息")
     public Result<QuestionnaireDetailVO> update(@PathVariable Long id,

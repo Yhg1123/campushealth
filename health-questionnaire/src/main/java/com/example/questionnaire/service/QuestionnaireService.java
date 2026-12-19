@@ -43,6 +43,7 @@ public class QuestionnaireService {
     private final QuestionnaireMapper questionnaireMapper;
     private final QuestionMapper questionMapper;
     private final QuestionOptionMapper optionMapper;
+    private final QuestionnaireCacheService cache;
 
     // ==================== 问卷 ====================
 
@@ -91,6 +92,25 @@ public class QuestionnaireService {
         return toDetailVO(questionnaire);
     }
 
+    /**
+     * 已发布问卷详情：先读 Redis，未命中再查 MySQL 并回填缓存。
+     * 草稿/已关闭问卷不读缓存，避免管理员看到旧数据。
+     */
+    public QuestionnaireDetailVO publishedDetail(Long id) {
+        Questionnaire questionnaire = requireQuestionnaire(id);
+        if (questionnaire.getStatus() == null
+                || questionnaire.getStatus() != QuestionnaireStatus.PUBLISHED.getCode()) {
+            throw new BusinessException(400, "只有已发布问卷可以按缓存详情读取");
+        }
+        QuestionnaireDetailVO cached = cache.getPublished(id);
+        if (cached != null) {
+            return cached;
+        }
+        QuestionnaireDetailVO detail = toDetailVO(questionnaire);
+        cache.putPublished(id, detail);
+        return detail;
+    }
+
     @Transactional
     public QuestionnaireDetailVO update(Long id, QuestionnaireUpdateRequest request) {
         Questionnaire questionnaire = requireQuestionnaire(id);
@@ -102,6 +122,7 @@ public class QuestionnaireService {
         questionnaire.setDescription(request.getDescription());
         questionnaire.setUpdatedAt(LocalDateTime.now());
         questionnaireMapper.updateById(questionnaire);
+        cache.evict(id);
         return toDetailVO(questionnaire);
     }
 
@@ -134,6 +155,7 @@ public class QuestionnaireService {
         questionnaire.setStatus(targetStatus);
         questionnaire.setUpdatedAt(LocalDateTime.now());
         questionnaireMapper.updateById(questionnaire);
+        cache.evict(id);
         return toDetailVO(questionnaire);
     }
 
@@ -156,6 +178,7 @@ public class QuestionnaireService {
                     .in(Question::getId, questionIds));
         }
         questionnaireMapper.deleteById(id);
+        cache.evict(id);
     }
 
     // ==================== 题目 ====================

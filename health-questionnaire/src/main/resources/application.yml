@@ -4,6 +4,12 @@ server:
 spring:
   application:
     name: health-questionnaire
+  # 作业二：Redis 缓存。缓存服务内部捕获连接异常，Redis 不可用时自动回退到 MySQL。
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:health_questionnaire}?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
@@ -35,3 +41,11 @@ logging:
   level:
     root: INFO
     com.example.questionnaire: INFO
+
+# 作业二：MinIO 对象存储（问卷封面）
+app:
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    access-key: ${MINIO_ACCESS_KEY:minioadmin}
+    secret-key: ${MINIO_SECRET_KEY:minioadmin}
+    bucket: ${MINIO_BUCKET:questionnaire-covers}

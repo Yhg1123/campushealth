@@ -1,0 +1,11 @@
+﻿PS> redis-cli TTL questionnaire:published:1
+547
+PS> redis-cli STRLEN questionnaire:published:1
+813
+mysql> SELECT questionnaire_id, object_name, content_type, file_size FROM questionnaire_cover;
++------------------+------------------------------------------------------+--------------+-----------+
+| questionnaire_id | object_name                                          | content_type | file_size |
++------------------+------------------------------------------------------+--------------+-----------+
+|                1 | questionnaire-1/3c293581c42142d188c1220890a9b986.png | image/png    |     19259 |
++------------------+------------------------------------------------------+--------------+-----------+
+1 row in set (0.00 sec)

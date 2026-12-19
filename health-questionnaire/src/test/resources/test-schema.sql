@@ -49,3 +49,13 @@ CREATE TABLE IF NOT EXISTS answer_item (
     CONSTRAINT fk_item_option FOREIGN KEY (option_id)
         REFERENCES question_option (id) ON DELETE RESTRICT
 );
+
+CREATE TABLE IF NOT EXISTS questionnaire_cover (
+    questionnaire_id BIGINT NOT NULL PRIMARY KEY,
+    object_name VARCHAR(255) NOT NULL,
+    content_type VARCHAR(100) NOT NULL,
+    file_size BIGINT NOT NULL,
+    uploaded_at TIMESTAMP NOT NULL,
+    CONSTRAINT fk_cover_questionnaire FOREIGN KEY (questionnaire_id)
+        REFERENCES questionnaire (id) ON DELETE CASCADE
+);

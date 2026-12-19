@@ -65,3 +65,15 @@ CREATE TABLE IF NOT EXISTS answer_item (
     CONSTRAINT fk_item_option FOREIGN KEY (option_id)
         REFERENCES question_option (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='答案明细';
+
+-- 作业二：问卷封面（MinIO 对象 key），每份问卷最多一张
+CREATE TABLE IF NOT EXISTS questionnaire_cover (
+    questionnaire_id BIGINT NOT NULL,
+    object_name VARCHAR(255) NOT NULL COMMENT 'MinIO 对象 key',
+    content_type VARCHAR(100) NOT NULL COMMENT '图片 Content-Type',
+    file_size BIGINT NOT NULL COMMENT '文件字节数',
+    uploaded_at DATETIME NOT NULL COMMENT '上传时间',
+    PRIMARY KEY (questionnaire_id),
+    CONSTRAINT fk_cover_questionnaire FOREIGN KEY (questionnaire_id)
+        REFERENCES questionnaire (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='问卷封面';

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>健康问卷模块 · Redis + MinIO 演示</title>
+  <style>
+    body { font-family: "Microsoft YaHei", sans-serif; max-width: 1100px; margin: 30px auto; padding: 0 18px; color: #1f2937; background: #f5f7fb; }
+    h1 { color: #164e63; }
+    section { background: #fff; border: 1px solid #dbe4ef; border-radius: 12px; padding: 18px 20px; margin: 16px 0; box-shadow: 0 4px 14px rgba(20, 50, 80, .05); }
+    h2 { font-size: 20px; margin: 0 0 12px; }
+    input, textarea, select { font: inherit; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; }
+    textarea { width: 100%; font-family: Consolas, monospace; font-size: 13px; }
+    button { padding: 8px 14px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; margin: 4px 6px 4px 0; }
+    button.gray { background: #64748b; }
+    button.green { background: #059669; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid #e5e7eb; padding: 8px 6px; text-align: left; vertical-align: top; }
+    .muted { color: #64748b; font-size: 13px; }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+    .cover { max-width: 300px; max-height: 170px; border-radius: 8px; border: 1px solid #e2e8f0; display: none; }
+    .question { border-top: 1px dashed #dbe4ef; padding: 12px 0; }
+    .log { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 8px; height: 130px; overflow: auto; font: 12px/1.6 Consolas, monospace; }
+    .tag { display: inline-block; background: #e0f2fe; color: #0369a1; border-radius: 10px; padding: 1px 8px; font-size: 12px; }
+  </style>
+</head>
+<body>
+<h1>健康问卷模块 · Redis + MinIO 演示</h1>
+<p class="muted">前端页面：新建问卷 → 上传 MinIO 封面 → 发布 → 学生填写 → Redis 缓存读取。接口文档：<a href="/swagger-ui.html">Swagger UI</a>。</p>
+
+<section>
+  <h2>1. 问卷列表</h2>
+  <button onclick="loadList()">刷新列表</button>
+  <table>
+    <thead><tr><th>ID</th><th>标题</th><th>状态</th><th>操作</th></tr></thead>
+    <tbody id="list"></tbody>
+  </table>
+</section>
+
+<section>
+  <h2>2. 新建问卷</h2>
+  <div class="row"><input id="title" placeholder="问卷标题" value="大学生生活习惯调查" style="flex:1"></div>
+  <div class="row"><input id="desc" placeholder="问卷说明" value="用于课程演示的匿名健康问卷" style="flex:1"></div>
+  <p class="muted">题目 JSON（题目 id 由后端生成；type 支持 SINGLE/MULTIPLE/TEXT/RATING）：</p>
+  <textarea id="questions" rows="9">[
+  {"title":"你平均每天睡多久？","type":"SINGLE","required":true,"sortOrder":1,"options":[{"content":"少于6小时"},{"content":"6-8小时"},{"content":"8小时以上"}]},
+  {"title":"你平时有哪些运动习惯？","type":"MULTIPLE","required":false,"sortOrder":2,"options":[{"content":"跑步"},{"content":"游泳"},{"content":"基本不运动"}]},
+  {"title":"你对健康管理还有什么建议？","type":"TEXT","required":false,"sortOrder":3}
+]</textarea>
+  <div class="row"><button onclick="createSurvey()">创建草稿</button><span id="created"></span></div>
+</section>
+
+<section>
+  <h2>3. 封面（MinIO）与发布</h2>
+  <div class="row">
+    <label>问卷 ID <input id="coverId" type="number" min="1" style="width:90px"></label>
+    <input id="coverFile" type="file" accept="image/*">
+    <button onclick="uploadCover()">上传封面到 MinIO</button>
+    <button class="green" onclick="publishSurvey()">发布问卷</button>
+    <button class="gray" onclick="readPublished()">读取已发布详情（Redis）</button>
+  </div>
+  <img id="cover" class="cover" alt="问卷封面">
+  <div class="row"><span class="tag" id="cacheInfo">缓存未读取</span></div>
+</section>
+
+<section>
+  <h2>4. 学生填写</h2>
+  <div class="row">
+    <label>问卷 ID <input id="fillId" type="number" min="1" style="width:90px"></label>
+    <button onclick="loadPublishedForFill()">加载已发布问卷</button>
+  </div>
+  <input id="respondent" placeholder="作答人（可空，匿名）" style="width:260px">
+  <div id="fillForm"></div>
+  <button class="green" onclick="submitAnswers()">提交答卷</button>
+  <span id="submitResult" class="muted"></span>
+</section>
+
+<section>
+  <h2>运行日志</h2>
+  <div id="log" class="log"></div>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+let currentSurvey = null;
+function log(msg) { $('log').innerHTML += `[${new Date().toLocaleTimeString()}] ${msg}<br>`; $('log').scrollTop = $('log').scrollHeight; }
+async function api(method, url, body) {
+  const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || (json.code !== 0 && json.code !== undefined)) throw new Error(json.message || ('HTTP ' + res.status));
+  return json.data;
+}
+async function loadList() {
+  try {
+    const data = await api('GET', '/api/questionnaires?page=1&size=50');
+    $('list').innerHTML = data.records.map(r => `<tr>
+      <td>${r.id}</td><td>${r.title}</td><td><span class="tag">${r.statusText}</span></td>
+      <td><button onclick="setId(${r.id})">选中</button><button class="green" onclick="publish(${r.id})">发布</button></td></tr>`).join('');
+    log('列表已刷新，共 ' + data.total + ' 份问卷');
+  } catch (e) { log('列表失败：' + e.message); }
+}
+function setId(id) { $('coverId').value = id; $('fillId').value = id; $('cover').src = `/api/questionnaires/${id}/cover?t=${Date.now()}`; $('cover').style.display = 'block'; log('已选中问卷 ' + id); }
+async function createSurvey() {
+  try {
+    const questions = JSON.parse($('questions').value);
+    const id = await api('POST', '/api/questionnaires', { title: $('title').value, description: $('desc').value, questions });
+    $('created').textContent = '已创建 ID=' + id + '，请填写到下方 ID 后上传封面/发布';
+    $('coverId').value = id; $('fillId').value = id;
+    log('创建问卷成功：ID=' + id); loadList();
+  } catch (e) { log('创建失败：' + e.message); }
+}
+async function uploadCover() {
+  const id = $('coverId').value, file = $('coverFile').files[0];
+  if (!id || !file) return log('请先填写问卷 ID 并选择图片');
+  const form = new FormData(); form.append('file', file);
+  const res = await fetch(`/api/questionnaires/${id}/cover`, { method: 'POST', body: form });
+  const json = await res.json().catch(() => ({}));
+  if (json.code !== 0) return log('封面上传失败：' + (json.message || res.status));
+  log('封面上传成功：' + json.data.objectName);
+  $('cover').src = `/api/questionnaires/${id}/cover?t=${Date.now()}`; $('cover').style.display = 'block';
+}
+async function publishSurvey() { await publish($('coverId').value); }
+async function publish(id) {
+  if (!id) return log('请填写问卷 ID');
+  try { await api('PATCH', `/api/questionnaires/${id}/status`, { status: 1 }); log('问卷 ' + id + ' 已发布，缓存已清理'); loadList(); }
+  catch (e) { log('发布失败：' + e.message); }
+}
+async function readPublished() {
+  const id = $('coverId').value; if (!id) return log('请填写问卷 ID');
+  const t0 = performance.now();
+  try {
+    const data = await api('GET', `/api/questionnaires/${id}/published`);
+    const ms = (performance.now() - t0).toFixed(1);
+    $('cacheInfo').textContent = `已读取：${data.title}，耗时 ${ms} ms（第二次通常命中 Redis）`;
+    log(`读取已发布详情成功：${data.title}，${ms} ms`);
+  } catch (e) { log('读取失败：' + e.message); }
+}
+async function loadPublishedForFill() {
+  const id = $('fillId').value; if (!id) return log('请填写问卷 ID');
+  try {
+    currentSurvey = await api('GET', `/api/questionnaires/${id}/published`);
+    $('fillForm').innerHTML = currentSurvey.questions.map((q, i) => `<div class="question"><strong>${i + 1}. ${q.title}</strong> ${q.required ? '<span class="tag">必答</span>' : ''}<div>
+      ${q.type === 'TEXT' ? `<textarea data-q="${q.id}" rows="2" placeholder="请输入"></textarea>` : q.type === 'RATING' ? `<input data-q="${q.id}" type="number" min="1" max="5" placeholder="1-5">` : q.options.map(o => `<label style="display:block"><input type="${q.type === 'SINGLE' ? 'radio' : 'checkbox'}" name="q${q.id}" value="${o.id}" data-q="${q.id}" data-option="${o.id}"> ${o.content}</label>`).join('')}</div></div>`).join('');
+    log('已加载问卷：' + currentSurvey.title); $('cover').src = `/api/questionnaires/${id}/cover?t=${Date.now()}`;
+  } catch (e) { log('加载失败：' + e.message); }
+}
+async function submitAnswers() {
+  if (!currentSurvey) return log('请先加载问卷');
+  const answers = currentSurvey.questions.map(q => {
+    const checked = [...document.querySelectorAll(`[data-q="${q.id}"][data-option]`)].filter(x => x.checked).map(x => Number(x.dataset.option));
+    const text = document.querySelector(`[data-q="${q.id}"]:not([data-option])`);
+    return { questionId: q.id, optionIds: checked, textAnswer: text ? text.value : undefined };
+  }).filter(a => a.optionIds.length || (a.textAnswer !== undefined && a.textAnswer !== ''));
+  try {
+    await api('POST', `/api/questionnaires/${currentSurvey.id}/submissions`, { respondent: $('respondent').value || undefined, answers });
+    $('submitResult').textContent = '提交成功'; log('答卷提交成功');
+  } catch (e) { $('submitResult').textContent = '提交失败'; log('提交失败：' + e.message); }
+}
+loadList();
+</script>
+</body>
+</html>
