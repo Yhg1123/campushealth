@@ -4,7 +4,7 @@ import DoctorAttendance from '../components/DoctorAttendance.vue'
 import UiIcon from '../components/UiIcon.vue'
 import {state,typeName,navigate} from '../store'
 const props=defineProps({waiting:Number,active:Number,pending:Number,exams:Number,schedules:Array})
-defineEmits(['queue'])
+defineEmits(['queue','task'])
 const shifts=computed(()=>props.schedules.filter(s=>s.date>state.serverDate||s.end>state.serverTime)
   .sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)).slice(0,4))
 </script>
@@ -15,8 +15,8 @@ const shifts=computed(()=>props.schedules.filter(s=>s.date>state.serverDate||s.e
   <section class="work-queue" aria-label="待办工作">
    <button @click="$emit('queue','待接诊')"><UiIcon name="chat"/>待接诊 <strong>{{waiting}}</strong></button>
    <button @click="$emit('queue','进行中')"><UiIcon name="users"/>我在跟进 <strong>{{active}}</strong></button>
-   <button @click="navigate('review')"><UiIcon name="clipboard"/>待审核 <strong>{{pending}}</strong></button>
-   <button @click="navigate('results')"><UiIcon name="pulse"/>待录入 <strong>{{exams}}</strong></button>
+   <button @click="$emit('task','review')"><UiIcon name="clipboard"/>待审核 <strong>{{pending}}</strong></button>
+   <button @click="$emit('task','results')"><UiIcon name="pulse"/>待录入 <strong>{{exams}}</strong></button>
   </section>
   <section class="panel shift-list">
    <header><h2>近期体检排班</h2><button @click="navigate('records')">授权档案<UiIcon name="chevron" :size="15"/></button></header>

@@ -5,11 +5,12 @@ export const tabs = {
   student: [
     ['overview','首页','home'], ['appointments','体检','calendar',['doctors']],
     ['consultations','问诊','chat'], ['records','档案','folder',['surveys','assessments']],
-    ['profile','我的','user']
+    ['account','我的','user',['profile']]
   ],
   doctor: [
-    ['overview','工作台','home'], ['attendance','签到','clock'],
-    ['consultations','问诊','chat'], ['review','审核','clipboard'], ['results','体检','pulse',['records']]
+    ['overview','工作台','home'], ['consultations','问诊','chat'],
+    ['review','审核','clipboard'], ['results','体检','pulse',['records']],
+    ['account','我的','user',['attendance']]
   ]
 }
 

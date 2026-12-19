@@ -8,8 +8,14 @@
   :is(.student-h5,.doctor-h5) {background:#f1f5fb;--touch-blue:#245ec9}
   :is(.student-h5,.doctor-h5) .content {padding:14px max(14px,env(safe-area-inset-right)) 18px max(14px,env(safe-area-inset-left))}
   :is(.student-h5,.doctor-h5) .topbar {background:#fff}
-  .student-h5 .mobile-account {min-height:44px;min-width:44px;display:grid;place-items:center}
-  .student-h5 .mobile-account .avatar {width:33px;height:33px;font-size:15px}
+  :is(.student-h5,.doctor-h5) .topbar .breadcrumb {
+    display:grid;grid-template-columns:44px minmax(0,1fr) 44px;width:100%;align-items:center;gap:4px
+  }
+  :is(.student-h5,.doctor-h5) .topbar .breadcrumb>:is(span,svg) {display:none}
+  :is(.student-h5,.doctor-h5) .topbar .breadcrumb strong {
+    display:block;text-align:center;font-size:17px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+  }
+  .doctor-h5 .topbar .mobile-toggle {min-width:44px;min-height:44px;color:#0d766f}
   :is(.student-h5,.doctor-h5) .panel {border-radius:16px}
   .student-h5 .pocket-home .home-banner {min-height:156px;margin:0;padding:17px;border-radius:17px}
   .student-h5 .pocket-home .banner-content h2 {font-size:19px;line-height:1.4;margin:6px 0}
@@ -108,11 +114,7 @@
   #app:has(.student-h5,.doctor-h5) .modal-actions .btn {min-height:46px;flex:1}
   #app:has(.student-h5,.doctor-h5) .modal :is(input,textarea,select) {font-size:16px}
   .doctor-h5 .main-shell {padding-bottom:calc(var(--student-nav-space) + 8px)}
-  .doctor-h5 .topbar {height:var(--student-topbar-height);padding:env(safe-area-inset-top) 10px 0;gap:4px}
-  .doctor-h5 .topbar .breadcrumb {gap:4px;min-width:0}
-  .doctor-h5 .topbar .topbar-actions {gap:4px}
-  .doctor-h5 .doctor-availability .presence-label {display:inline;font-size:11px}
-  .doctor-h5 .doctor-availability {min-height:36px;width:auto}
+  .doctor-h5 .topbar {height:var(--student-topbar-height);min-height:var(--student-topbar-height);padding:env(safe-area-inset-top) 10px 0;gap:4px}
   .doctor-h5 .app-footer {display:none}
   .doctor-h5 .attendance-panel .btn {min-height:44px}
   .doctor-h5 .mobile-exams article {padding:14px;border-top:1px solid #e6edf5}
@@ -135,7 +137,7 @@
   :is(.student-h5,.doctor-h5) .tabs {gap:10px;padding-inline:11px}
   .student-h5 .appointment-booking {padding-inline:10px}
   .student-h5 .booking-date-grid {gap:2px}
-  .student-h5 .booking-view-switch svg,.student-h5 .booking-available-only span,.doctor-h5 .topbar .account {display:none}
+  .student-h5 .booking-view-switch svg,.student-h5 .booking-available-only span {display:none}
   .student-h5 .booking-view-toolbar {flex-wrap:nowrap}
   .student-h5 .appointment-history .appointment-filters button {font-size:11px}
   .student-h5 .booking-date-toolbar>span {font-size:10px}

@@ -18,8 +18,21 @@ public class AppointmentService {
     // 功能模块 · 学生在线体检预约功能开发
     // 功能模块 · 数据库事务与数据一致性完善
     @Transactional public Object book(Actor actor,Map<String,Object> request){
-        actor.require("student");String scheduleId=text(request,"scheduleId",48);var s=schedule(scheduleId);open(s);
+        actor.require("student");
+        String scheduleId=text(request,"scheduleId",48);
+        // 同一学生可能从两个页面预约不同科室。先串行化该学生的提交，再检查排班和名额。
+        db.one("SELECT id FROM sys_users WHERE id=? FOR UPDATE",actor.id());
+        var s=schedule(scheduleId);open(s);
         conflict(db.count("SELECT COUNT(*) FROM appointment_slots WHERE student_id=? AND schedule_id=?",actor.id(),scheduleId)==0,"你已预约该时段。");
+        // 结束与开始相接时允许连续预约。取消和完成时会释放 appointment_slots。
+        conflict(db.count("""
+                SELECT COUNT(*) FROM appointment_slots slot
+                JOIN appointments a ON a.id=slot.appointment_id
+                JOIN exam_schedules other ON other.id=slot.schedule_id
+                WHERE slot.student_id=? AND a.is_simulated=FALSE AND other.exam_date=?
+                  AND other.start_time < ? AND other.end_time > ?
+                """,actor.id(),s.get("exam_date"),s.get("end_time"),s.get("start_time"))==0,
+                "与已有体检预约时间冲突，请在“我的预约”核对安排或选择其他时段。");
         conflict(db.update("UPDATE exam_schedules SET reserved=reserved+1,version=version+1 WHERE id=? AND reserved<capacity",scheduleId)==1,"该时段名额已满。");
         String id=id("YY");db.insert("appointments",map("id",id,"student_id",actor.id(),"schedule_id",scheduleId,"status","待确认","reason","","created_at",now(),"guide_snapshot",db.encode(guides.forSchedule(scheduleId))));
         db.insert("appointment_slots",map("student_id",actor.id(),"schedule_id",scheduleId,"appointment_id",id));auth.audit(actor,"提交体检预约",id);return Map.of("id",id);

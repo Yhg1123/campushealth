@@ -1,5 +1,12 @@
 import {addDays} from './booking-utils.mjs'
 
+// 测量日期不得早于预约日期或晚于今天，与体检结果保存接口的日期范围一致。
+export function examPhase(appointment, schedule, today) {
+  if (appointment.status === '已完成') return 'archived'
+  if (appointment.status !== '已确认' || appointment.isSimulated || !schedule?.date) return ''
+  return schedule.date > today ? 'upcoming' : 'ready'
+}
+
 // Display the saved appointment arrangement; cancellation follows the live schedule,
 // matching the server rule even if an administrator later changes that schedule.
 export function appointmentWindow(appointment={}, guide={}, schedule={}, today='', time='') {

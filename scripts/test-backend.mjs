@@ -105,6 +105,34 @@ try{
  await winner.post(`/appointments/${booking}/cancel`,{reason:'自动化测试取消',version:ap.version});await winner.post(`/appointments/${booking}/cancel`,{reason:'重复取消',version:ap.version},409)
  workspace=await admin.get();assert.equal(workspace.schedules.find(s=>s.id===schedule.id).reserved,0);assert.equal(workspace.appointments.find(a=>a.id===booking).status,'已取消')
  mark('并发抢最后名额、禁止超额、预约确认版本冲突与取消释放')
+ // 同一学生同时预约不同科室，最后只能占用一个重叠时段。
+ const overlapDate=new Date(date)
+ overlapDate.setUTCDate(overlapDate.getUTCDate()+35)
+ const testSlot=(hospitalId,doctorId,start,end)=>admin.post('/admin/schedules',{
+  hospitalId,doctorId,typeId:'E001',date:overlapDate.toISOString().slice(0,10),start,end,capacity:3,status:'开放'
+ })
+ const early=await testSlot('H001','D001','08:00','09:00')
+ const otherCampus=initial.schedules.find(s=>s.id.startsWith('CAT11_')&&s.hospitalId!=='H001')
+ const late=await testSlot(otherCampus.hospitalId,otherCampus.doctorId,'08:30','09:00')
+ const adjacent=await testSlot('H001','D001','09:00','09:30')
+ const overlapAttempts=await Promise.allSettled([early,late].map(slot=>s1.post('/appointments',{scheduleId:slot.id})))
+ assert.equal(overlapAttempts.filter(x=>x.status==='fulfilled').length,1)
+ assert.match(overlapAttempts.find(x=>x.status==='rejected').reason.message,/时间冲突/)
+ const firstId=overlapAttempts.find(x=>x.status==='fulfilled').value.id
+ const firstEntry=(await s1.get()).appointments.find(a=>a.id===firstId)
+ const conflictSlot=firstEntry.scheduleId===early.id?late:early
+ assert.equal((await admin.get()).schedules.find(s=>s.id===conflictSlot.id).reserved,0)
+ await admin.post('/appointments/'+firstId+'/confirm',{version:firstEntry.version})
+ await s1.post('/appointments',{scheduleId:conflictSlot.id},409)
+ const adjacentId=(await s1.post('/appointments',{scheduleId:adjacent.id})).id
+ async function cancelTestAppointment(id){
+  const entry=(await s1.get()).appointments.find(a=>a.id===id)
+  await s1.post('/appointments/'+id+'/cancel',{reason:'取消隔离验证预约',version:entry.version})
+ }
+ await cancelTestAppointment(firstId)
+ await cancelTestAppointment((await s1.post('/appointments',{scheduleId:conflictSlot.id})).id)
+ await cancelTestAppointment(adjacentId)
+ mark('跨科室并发预约拦截时间重叠，首尾相接可约，原预约取消后可重新选择')
  // Keep this entire responsibility/guide scenario inside the isolated test schema.
  const serviceType=await admin.post('/admin/types',{name:'服务关联验证',description:'核验项目、准备与到场流程。',duration:35,preparation:'携带身份凭证。',serviceFlow:'等待预约确认\n到指定报到点核验身份\n按现场指引完成检查\n查看健康档案',enabled:true})
  const servicePayload={hospitalId:'H001',typeId:serviceType.id,doctorId:'D001',checkinLocation:'隔离测试报到处',notes:'请先核验预约编号。',date:initial.serverDate,start:'00:00',end:'23:59',capacity:3,status:'开放'}

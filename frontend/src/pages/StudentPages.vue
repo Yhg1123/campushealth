@@ -1,4 +1,5 @@
 <script setup>
+import {useConversation} from '../use-conversation'
 import { ref,computed,watch,nextTick } from 'vue'
 import UiIcon from '../components/UiIcon.vue'
 import TableAction from '../components/TableAction.vue'
@@ -9,26 +10,32 @@ import MyAppointments from '../components/MyAppointments.vue'
 import RiskAssessment from '../components/RiskAssessment.vue'
 import SurveySubmissionDetail from '../components/SurveySubmissionDetail.vue'
 import HealthRecords from '../components/HealthRecords.vue'
-import {openCampusSchedules} from '../booking-utils.mjs'
+import {openCampusSchedules,slotState} from '../booking-utils.mjs'
 import DoctorFinder from '../mobile/DoctorFinder.vue'
 import AnswerList from '../mobile/AnswerList.vue'
 import StudentOverview from '../components/StudentOverview.vue'
 import DoctorDirectory from '../components/DoctorDirectory.vue'
 import { useCarousel } from '../use-carousel'
-import { aiStatus,userName,currentUser,submitSurveyApi,withdrawConsultation,saveProfileApi,saveHealthFollowup,state,currentPage,routeQuery,navigate,DEMO_DAY,demoDateLabel,notify,openForm,confirmAction,hospitalName,typeName,scheduleFor,bookSchedule,cancelAppointment,createConsultation,sendMessage,log,uniqueId,nowText } from '../store'
+import { aiStatus,userName,currentUser,submitSurveyApi,withdrawConsultation,saveProfileApi,saveHealthFollowup,state,currentPage,routeQuery,navigate,replacePageQuery,DEMO_DAY,demoDateLabel,notify,openForm,confirmAction,hospitalName,typeName,scheduleFor,bookSchedule,cancelAppointment,createConsultation,log,uniqueId,nowText } from '../store'
 const props=defineProps({mobile:Boolean})
 const healthPages = [
   {id:'records', label:'健康档案'},
   {id:'surveys', label:'健康问卷'},
   {id:'assessments', label:'健康评估'}
 ]
-const conversationId=ref('QZ20261128001'),reply=ref(''),chatError=ref(''),chosenSurvey=ref(null),answers=ref({}),surveyError=ref(''),profile=ref({...state.profile}),followupTrend=ref('差不多'),followupNote=ref('')
+const chosenSurvey=ref(null),answers=ref({}),surveyError=ref(''),profile=ref({...state.profile}),followupTrend=ref('差不多'),followupNote=ref('')
 const banners=computed(()=>state.banners.filter(x=>x.enabled).sort((a,b)=>a.sort-b.sort))
 const {index:bannerIndex}=useCarousel(()=>banners.value.length,{enabled:()=>currentPage.value==='overview'})
 const currentBanner=computed(()=>banners.value[bannerIndex.value]||{title:'把健康，放进你的校园日常',subtitle:'便捷预约、及时沟通，记录每一次健康变化。',theme:'teal'})
 const subtitles={overview:'把健康放进日常，安心享受每一天的校园生活。',doctors:'查看医生在岗时间、接诊地点与已公布排班。',appointments:'选择合适的体检时间，查看预约进度与安排。',consultations:'向医生描述你的问题，在这里查看沟通进展。',records:'汇集你的体检、问诊和健康评估记录。',surveys:'填写健康问卷，让健康服务更了解你的需要。',assessments:'了解评估依据，关注需要改善的生活习惯。',profile:'完善健康背景，记录变化，并继续健康问诊。'}
 const titles=computed(()=>({overview:'你好，'+state.profile.name,doctors:'找医生',appointments:'体检预约',consultations:'健康问诊',records:'我的健康档案',surveys:'健康问卷',assessments:'评级与风险提示',profile:'个人资料'}))
 const myAppointments=computed(()=>state.appointments.filter(x=>x.studentId===currentUser.value.id))
+// 预约列表保留提交时的指引，时段冲突使用服务端当前排班。
+const bookingAppointments=computed(()=>{
+ const slots=new Map(state.schedules.map(s=>[s.id,s]))
+ return myAppointments.value.filter(a=>['待确认','已确认'].includes(a.status))
+   .map(a=>({...a,slot:slots.get(a.scheduleId)}))
+})
 const myConsultations=computed(()=>state.consultations.filter(x=>x.studentId===currentUser.value.id))
 const realConsultations=computed(()=>myConsultations.value.filter(x=>!x.isSimulated))
 const healthFollowups=computed(()=>state.healthFollowups||[])
@@ -44,19 +51,24 @@ const profileCompletion=computed(()=>{
  const required=fields.filter(field=>!field.optional),done=required.filter(field=>field.complete).length
  return{fields,done,total:required.length,percent:Math.round(done/required.length*100)}
 })
-const conversation=computed(()=>myConsultations.value.find(x=>x.id===conversationId.value)||myConsultations.value[0])
+const {conversation,selectConversation,reply,chatError,send,pending}=useConversation(myConsultations)
 const bookingToday=computed(()=>state.serverDate||DEMO_DAY)
 const availableSchedules=computed(()=>openCampusSchedules(state,bookingToday.value))
 // 列表、排班与预约详情都可由同一个地址恢复，支持手机返回和刷新。
+const bookableSchedules=computed(()=>availableSchedules.value.filter(s=>
+ slotState(s,bookingAppointments.value,bookingToday.value,state.serverTime)==='available'))
 const tab=computed(()=>routeQuery.value.appointment||routeQuery.value.view==='mine'?'mine':'available')
 const surveyTab=computed(()=>routeQuery.value.submission||routeQuery.value.view==='mine'?'mine':'available')
 const mySubmissions=computed(()=>state.submissions.filter(x=>x.studentId===currentUser.value.id))
 const activeSurveys=computed(()=>state.surveys.filter(x=>x.status==='已发布'&&x.start<=bookingToday.value&&x.end>=bookingToday.value))
 const submissionDetail=computed(()=>mySubmissions.value.find(s=>s.id===routeQuery.value.submission))
 const completedQuestions=computed(()=>chosenSurvey.value?.questions.filter(q=>Array.isArray(answers.value[q.id])?answers.value[q.id].length:String(answers.value[q.id]||'').trim()).length||0)
-watch(currentPage,()=>{surveyError.value='';chatError.value=''})
+watch(currentPage,()=>{surveyError.value=''})
 function book(s){openForm({title:'确认体检预约',description:`${hospitalName(s.hospitalId)} · ${typeName(s.typeId)}\n${s.date} ${s.start}–${s.end}。\n负责医生：${s.doctorId?userName(s.doctorId):'本院体检医生协作接待'}\n报到地点：${s.checkinLocation||state.hospitals.find(h=>h.id===s.hospitalId)?.address||'请联系服务科室确认'}\n请核对安排，提交后等待管理员确认。`,submitText:'提交预约',onSubmit:async()=>{const a=await bookSchedule(s.id);navigate('appointments',{appointment:a.id})}})}
-function cancel(a){openForm({title:'取消体检预约',description:'取消后释放本次预约名额，历史记录会保留。',fields:[{key:'reason',label:'取消原因',type:'textarea',required:true,wide:true}],submitText:'确认取消',onSubmit:v=>cancelAppointment(a,v.reason)})}
+function cancel(a){openForm({title:'取消体检预约',description:'取消后释放本次预约名额，历史记录会保留。',fields:[{key:'reason',label:'取消原因',type:'textarea',required:true,wide:true}],submitText:'确认取消',onSubmit:async v=>{
+ await cancelAppointment(a,v.reason)
+ replacePageQuery('appointments',{appointment:a.id})
+}})}
 function newConsultation(prefill,report){
  const values={aiEnabled:false,...(prefill?.subject?prefill:{})}
  const description=report
@@ -70,12 +82,10 @@ function newConsultation(prefill,report){
   ],submitText:report?'关联报告并提交问诊':'提交问诊',
   onSubmit:async v=>{
    const c=await createConsultation(report?{...v,examAppointmentId:report.sourceId}:v)
-   conversationId.value=c.id
    navigate('consultations',{consultation:c.id})
   }
  })
 }
-async function send(){chatError.value='';try{await sendMessage(conversation.value,reply.value);reply.value='';notify('消息已发送。')}catch(e){chatError.value=e.message}}
 function withdraw(c){confirmAction('撤销问诊','仅待接诊的问诊可以撤销，问诊历史会保留。',()=>withdrawConsultation(c),'确认撤销')}
 // 功能模块 · 问卷发布与学生在线填写开发
 function startSurvey(s){chosenSurvey.value=s;answers.value={};surveyError.value='';for(const q of s.questions)answers.value[q.id]=q.type==='多选'?[]:''}
@@ -84,20 +94,19 @@ function surveySubmitted(s){return mySubmissions.value.some(x=>x.surveyId===s.id
 async function saveProfile(){try{await saveProfileApi(profile.value)}catch(e){notify(e.message)}}
 function focusProfileField(id){const field=document.getElementById('profile-'+id);field?.scrollIntoView({behavior:'smooth',block:'center'});field?.focus({preventScroll:true})}
 async function recordHealthFollowup(){const note=followupNote.value.trim();if(!note){notify('请补充本次的变化或感受。');return}try{await saveHealthFollowup(followupTrend.value,note);followupNote.value=''}catch(e){notify(e.message)}}
-function startHealthConsultation(){const recent=healthFollowups.value.slice(0,5).map(x=>x.createdAt+' · '+x.trend+'：'+x.note);const content=['我想对当前情况做持续跟进，以下均为本人自述，供医生了解：','当前关注：'+(profile.value.currentConcern?.trim()||'暂未填写，请在问诊中补充。'),'既往病史：'+(profile.value.medicalHistory?.trim()||'暂未填写。'),'过敏信息：'+(profile.value.allergy?.trim()&&profile.value.allergy!=='未登记'?profile.value.allergy:'暂未填写。'),recent.length?'最近自我记录：\n'+recent.join('\n'):'最近自我记录：暂无。','希望先了解需要补充哪些信息，以及适合的后续服务安排。'].join('\n');navigate('consultations');newConsultation({subject:'健康情况持续跟进',content})}
+function startHealthConsultation(){const recent=healthFollowups.value.slice(0,5).map(x=>x.createdAt+' · '+x.trend+'：'+x.note);const content=['我想对当前情况做持续跟进，以下均为本人自述，供医生了解：','当前关注：'+(profile.value.currentConcern?.trim()||'暂未填写，请在问诊中补充。'),'既往病史：'+(profile.value.medicalHistory?.trim()||'暂未填写。'),'过敏信息：'+(profile.value.allergy?.trim()&&profile.value.allergy!=='未登记'?profile.value.allergy:'暂未填写。'),recent.length?'最近自我记录：\n'+recent.join('\n'):'最近自我记录：暂无。','希望先了解需要补充哪些信息，以及适合的后续服务安排。'].join('\n');newConsultation({subject:'健康情况持续跟进',content})}
 function openOverviewAppointments({view='available',id}={}){navigate('appointments',id?{appointment:id}:view==='mine'?{view:'mine'}:{})}
 function openOverviewSurveys(id){navigate('surveys',id?{survey:id}:{})}
 function openPoster(poster){if(poster.kind==='survey'){navigate('surveys',poster.submissionId?{submission:poster.submissionId}:{survey:poster.surveyId})}else{navigate('appointments',Object.fromEntries(Object.entries({hospital:poster.hospitalId,type:poster.typeId,schedule:poster.scheduleId}).filter(([,v])=>v)))}}
-function openOverviewConsult(){navigate('consultations');newConsultation()}
+function openOverviewConsult(){newConsultation()}
 watch([currentPage,routeQuery],async()=>{if(currentPage.value==='profile'&&routeQuery.value.focus==='followup'){await nextTick();const field=document.querySelector('[aria-label="补充今天的情况"]');field?.scrollIntoView({block:'center'});field?.focus({preventScroll:true})}},{immediate:true})
 function openConsultation(c){navigate('consultations',{consultation:c.id})}
 const canContinueConsultation = c => ['待接诊','进行中'].includes(c.status)
 
 watch([currentPage,()=>routeQuery.value.survey],()=>{chosenSurvey.value=null;if(currentPage.value!=='surveys')return;const survey=activeSurveys.value.find(s=>s.id===routeQuery.value.survey);if(survey&&!surveySubmitted(survey))startSurvey(survey)},{immediate:true})
-watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.id===id))conversationId.value=id},{immediate:true})
 </script>
 <template>
- <div v-if="!mobile||currentPage==='consultations'||(chosenSurvey&&currentPage==='surveys')" class="page-heading"><div><h1>{{titles[currentPage]}}</h1><p>{{subtitles[currentPage]}}</p></div><div class="heading-actions"><button v-if="['appointments','consultations'].includes(currentPage)" class="btn" @click="navigate('doctors')"><UiIcon name="hospital" :size="16"/>查看在岗医生</button><span v-if="currentPage==='overview'" class="date-pill"><UiIcon name="calendar" :size="16"/>今天 · {{demoDateLabel}}</span><button v-if="currentPage==='consultations'" class="btn btn-primary" @click="newConsultation"><UiIcon name="plus" :size="16"/>发起问诊</button><button v-if="chosenSurvey" class="btn" @click="openOverviewSurveys()">返回问卷列表</button></div></div>
+ <div v-if="currentPage!=='account'&&(!mobile||currentPage==='consultations'||(chosenSurvey&&currentPage==='surveys'))" class="page-heading"><div><h1>{{titles[currentPage]}}</h1><p>{{subtitles[currentPage]}}</p></div><div class="heading-actions"><button v-if="['appointments','consultations'].includes(currentPage)" class="btn" @click="navigate('doctors')"><UiIcon name="hospital" :size="16"/>查看在岗医生</button><span v-if="currentPage==='overview'" class="date-pill"><UiIcon name="calendar" :size="16"/>今天 · {{demoDateLabel}}</span><button v-if="currentPage==='consultations'" class="btn btn-primary" @click="newConsultation"><UiIcon name="plus" :size="16"/>发起问诊</button><button v-if="chosenSurvey" class="btn" @click="openOverviewSurveys()">返回问卷列表</button></div></div>
  <nav v-if="mobile && healthPages.some(page=>page.id===currentPage)" class="h5-health-tabs" aria-label="健康记录导航">
   <a v-for="page in healthPages" :key="page.id" :href="`#/student/${page.id}`"
    :aria-current="page.id===currentPage?'page':undefined" @click.exact.prevent="navigate(page.id)">{{page.label}}</a>
@@ -105,21 +114,21 @@ watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.
  <template v-if="currentPage==='overview'">
  <StudentOverview :mobile="mobile" @poster="openPoster" :banner="currentBanner" :banner-count="banners.length" :banner-index="bannerIndex" @appointments="openOverviewAppointments" @surveys="openOverviewSurveys()" @survey="openOverviewSurveys" @consult="openOverviewConsult" @followup="navigate('profile',{focus:'followup'})"/>
  </template>
- <DoctorFinder v-else-if="mobile&&currentPage==='doctors'" :schedules="availableSchedules" :appointments="myAppointments" :today="bookingToday" @consult="newConsultation"/>
- <DoctorDirectory v-else-if="currentPage==='doctors'"/>
+ <DoctorFinder v-else-if="mobile&&currentPage==='doctors'" :schedules="availableSchedules" :appointments="bookingAppointments" :today="bookingToday" @consult="newConsultation"/>
+ <DoctorDirectory v-else-if="currentPage==='doctors'" :schedules="availableSchedules" :appointments="bookingAppointments" :today="bookingToday" @consult="newConsultation"/>
  <template v-else-if="currentPage==='appointments'">
   <section class="panel appointment-panel">
-   <div class="tabs"><button :class="{active:tab==='available'}" @click="openOverviewAppointments()">预约体检<span v-if="!mobile" class="count-pill">{{availableSchedules.length}}</span></button><button :class="{active:tab==='mine'}" @click="openOverviewAppointments({view:'mine'})">我的预约<span class="count-pill">{{myAppointments.length}}</span></button>
+   <div class="tabs"><button :class="{active:tab==='available'}" @click="openOverviewAppointments()">预约体检<span v-if="!mobile" class="count-pill">{{bookableSchedules.length}}</span></button><button :class="{active:tab==='mine'}" @click="openOverviewAppointments({view:'mine'})">我的预约<span class="count-pill">{{myAppointments.length}}</span></button>
     <button v-if="mobile" class="find-doctor-link" @click="navigate('doctors')"><UiIcon name="hospital" :size="16"/>找医生</button>
    </div>
-   <AppointmentBooking v-if="tab==='available'" :schedules="availableSchedules" :appointments="myAppointments" :today="bookingToday" :mobile="mobile" @book="book"/>
-   <MyAppointments v-else :mobile="mobile" :appointments="myAppointments" :appointment-id="routeQuery.appointment" @select="navigate('appointments',{appointment:$event})" @book="openOverviewAppointments()" @cancel="cancel"/>
+   <AppointmentBooking v-if="tab==='available'" :schedules="availableSchedules" :appointments="bookingAppointments" :today="bookingToday" :mobile="mobile" @book="book"/>
+   <MyAppointments v-else :mobile="mobile" :appointments="myAppointments" :appointment-id="routeQuery.appointment" :bookable="bookableSchedules" @book="openOverviewAppointments()" @cancel="cancel"/>
   </section>
   <div class="notice"><UiIcon name="info" :size="16"/><p><strong>预约小提示：</strong>请按预约时段到场，携带学生证。已确认预约请于体检前一天18:00前取消；检查准备要求以体检中心通知为准。可用名额以提交时的实时结果为准。</p></div>
  </template>
  <template v-else-if="currentPage==='consultations'">
   <section class="panel">
-   <ConsultationWorkspace :conversations="myConsultations" :conversation="conversation" mode="student" list-title="我的问诊" v-model:reply="reply" :error="chatError" :send="send" @select="conversationId=$event;chatError=''">
+   <ConsultationWorkspace :conversations="myConsultations" :conversation="conversation" mode="student" list-title="我的问诊" v-model:reply="reply" :error="chatError" :send="send" :pending="pending" @select="selectConversation">
     <template #actions><button v-if="conversation?.status==='待接诊'" class="btn btn-small" @click="withdraw(conversation)">撤销问诊</button></template>
    </ConsultationWorkspace>
   </section>
@@ -129,7 +138,7 @@ watch(()=>routeQuery.value.consultation,id=>{if(myConsultations.value.some(c=>c.
  <template v-else-if="currentPage==='surveys'"><template v-if="submissionDetail"><div class="appointment-guide-tools"><button class="btn" @click="navigate('surveys',{view:'mine'})">返回提交列表</button></div><SurveySubmissionDetail :submission="submissionDetail"/></template><section v-else-if="chosenSurvey" class="panel"><div class="survey-intro"><h2>{{chosenSurvey.title}}</h2><p>{{chosenSurvey.description}}　版本 V{{chosenSurvey.version}}<br>带 * 的题目为必答题。填写内容将在提交后由指定医生审核。</p></div><form class="survey-form" @submit.prevent="submitSurvey"><div v-for="(q,i) in chosenSurvey.questions" :key="q.id" class="question"><div class="question-title">{{i+1}}. {{q.title}}<b v-if="q.required" class="required"> *</b><small>{{q.type}}</small></div><textarea v-if="q.type==='文本'" v-model="answers[q.id]" :aria-label="q.title" placeholder="请输入你的想法（选填）" maxlength="500"></textarea><label v-for="o in q.options" v-else :key="o" class="choice"><input v-model="answers[q.id]" :type="q.type==='多选'?'checkbox':'radio'" :name="q.id" :value="o"/>{{o}}</label></div><p v-if="surveyError" class="form-error" role="alert">{{surveyError}}</p><div class="survey-footer"><span class="survey-completion">已填写 {{completedQuestions}} / {{chosenSurvey.questions.length}} 题 · 回答保留当前版本</span><button type="submit" class="btn btn-primary">提交问卷</button></div></form></section><section v-else class="panel"><div class="tabs"><button :class="{active:surveyTab==='available'}" @click="openOverviewSurveys()">可填写问卷<span class="count-pill">{{activeSurveys.length}}</span></button><button :class="{active:surveyTab==='mine'}" @click="navigate('surveys',{view:'mine'})">我的提交<span class="count-pill">{{mySubmissions.length}}</span></button></div><div v-if="surveyTab==='available'" class="panel-body content-list"><article v-for="s in activeSurveys" :key="s.id" class="panel list-card"><span class="soft-icon"><UiIcon name="clipboard" :size="24"/></span><div class="list-card-main"><h3>{{s.title}}</h3><p>{{s.description}}</p><div class="list-card-meta"><span>版本 V{{s.version}}</span><span>{{s.questions.length}} 道题目</span><span>截止 {{s.end}}</span><span>预计 {{Math.max(2,Math.ceil(s.questions.length*.35))}} 分钟</span><span>{{s.assessmentEnabled?'健康自评 · 审核后生成评估':'服务调查 · 不生成健康评分'}}</span></div></div><div class="list-card-side"><StatusTag :value="surveySubmitted(s)?'已提交':'已发布'"/><button class="btn btn-small" :class="surveySubmitted(s)?'':'btn-primary'" :disabled="surveySubmitted(s)" @click="openOverviewSurveys(s.id)">{{surveySubmitted(s)?'已提交':'填写问卷'}}</button></div></article><p v-if="!activeSurveys.length" class="empty-state">暂无开放的问卷</p></div>
    <AnswerList v-else-if="mobile" :items="mySubmissions" @open="navigate('surveys',{submission:$event.id})"/>
    <div v-else class="table-wrap"><table><thead><tr><th>提交编号</th><th>问卷名称</th><th>提交时间</th><th>审核状态</th><th>审核意见</th><th>操作</th></tr></thead><tbody><tr v-for="s in mySubmissions" :key="s.id"><td>{{s.id}}</td><td>{{state.surveys.find(q=>q.id===s.surveyId)?.title}}<small>版本 V{{s.version}}</small></td><td>{{s.createdAt}}</td><td><StatusTag :value="s.status"/></td><td>{{s.comment||'等待审核'}}<small v-if="s.isSimulated" class="simulation-pill">案例资料</small></td><td><TableAction @click="navigate('surveys',{submission:s.id})" icon="clipboard">查看回答</TableAction></td></tr></tbody></table><div v-if="!mySubmissions.length" class="empty-state"><p>你还没有提交过问卷。</p></div></div></section><div class="notice"><UiIcon name="shield" :size="17"/><p>问卷答案按版本保存。启用健康评估的问卷在医生审核后生成评估；服务反馈仅保存回答与审核结果。自编评估不作为医疗诊断。</p></div></template>
- <RiskAssessment v-else-if="currentPage==='assessments'" @consult="navigate('consultations');newConsultation($event)"/>
+ <RiskAssessment v-else-if="currentPage==='assessments'" @consult="newConsultation($event)"/>
 
  <template v-else-if="currentPage==='profile'"><div class="profile-dashboard" data-testid="student-profile-dashboard">
   <section class="panel profile-summary"><div class="profile-summary-person"><span class="avatar profile-summary-avatar">{{profile.name.slice(0,1)}}</span><div><h2>{{profile.name}}</h2><p>{{profile.studentNo}} <i>·</i> {{profile.className}}</p></div><StatusTag value="启用"/></div><div class="profile-completion" aria-label="个人健康资料完善度"><div class="profile-completion-heading"><span>资料完善度</span><strong>{{profileCompletion.percent}}%</strong><small>{{profileCompletion.done}} / {{profileCompletion.total}} 项</small></div><div class="profile-completion-track" role="progressbar" aria-label="个人健康资料完善度" :aria-valuenow="profileCompletion.percent" aria-valuemin="0" aria-valuemax="100"><i :style="{width:profileCompletion.percent+'%'}"></i></div><div class="profile-completion-fields"><button v-for="field in profileCompletion.fields" :key="field.id" type="button" :class="{complete:field.complete,optional:field.optional}" :aria-label="`${field.label}${field.complete?'已填写':field.optional?'选填，待填写':'待填写'}`" @click="focusProfileField(field.id)"><i>{{field.complete?'✓':field.optional?'·':'+'}}</i>{{field.label}}<small v-if="field.optional">选填</small></button></div></div><div class="profile-summary-counts"><span><strong>{{healthFollowups.length}}</strong>条跟进</span><span><strong>{{realConsultations.length}}</strong>次问诊</span></div></section>

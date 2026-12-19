@@ -29,7 +29,12 @@ test('学生与医生分别使用自身导航，管理端保留网页入口',()=
   assert.equal(tabs.admin,undefined)
   assert.ok(tabs.student.some(([page])=>page==='appointments'))
   assert.ok(!tabs.student.some(([page])=>page==='review'))
-  assert.ok(tabs.doctor.some(([page])=>page==='attendance'))
+  for (const role of ['doctor','student']) {
+    assert.equal(tabs[role].length,5)
+    const [target,label,,related]=tabs[role].at(-1)
+    assert.deepEqual([target,label],['account','我的'])
+    assert.ok(related.includes(role==='doctor'?'attendance':'profile'))
+  }
 })
 test('风险变化仅与本人的前一次同类评分比较，隔离预置记录、不同量表与空分数',()=>{
   const current={id:'b',date:today,score:68,studentId:'s',rule:'r'}

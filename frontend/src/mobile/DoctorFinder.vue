@@ -1,21 +1,20 @@
 <script setup>
-import {computed,ref,watch} from 'vue'
+import {useDoctorFilters} from '../use-doctor-filters'
+import {computed,ref} from 'vue'
 import {dateLabel,remaining} from '../booking-utils.mjs'
 import {doctorChoices,bookingQuery} from './health.mjs'
-import {state,navigate,routeQuery,refreshWorkspace,notify,typeName} from '../store'
+import {state,navigate,refreshWorkspace,notify,typeName} from '../store'
 import UiIcon from '../components/UiIcon.vue'
 
 const props=defineProps({schedules:Array,appointments:Array,today:String})
 const emit=defineEmits(['consult'])
-const hospital=ref(''),search=ref(''),onlyDuty=ref(routeQuery.value.duty==='1'),onlyBookable=ref(false),busy=ref(false)
-const focusId=ref('')
-watch(()=>routeQuery.value.doctor,id=>{focusId.value=id||''},{immediate:true})
+const {hospital,search,onlyDuty,onlyBookable,focusId,clear}=useDoctorFilters()
+const busy=ref(false)
 const doctors=computed(()=>doctorChoices({
   doctors:state.doctorAvailability.filter(d=>!focusId.value||focusId.value===d.id),schedules:props.schedules,appointments:props.appointments,
   today:props.today,time:state.serverTime,hospital:hospital.value,search:search.value,
   onlyDuty:onlyDuty.value,onlyBookable:onlyBookable.value
 }))
-function clear(){focusId.value='';hospital.value='';search.value='';onlyDuty.value=false;onlyBookable.value=false}
 async function refresh(){
   busy.value=true
   try{await refreshWorkspace();notify('已更新接诊安排')}catch(e){notify(e.message)}finally{busy.value=false}
@@ -24,7 +23,7 @@ async function refresh(){
 
 <template>
  <div class="finder">
-  <button v-if="focusId" class="btn btn-soft" style="margin-bottom:12px" @click="navigate('doctors')">查看全部医生</button>
+  <button v-if="focusId" class="btn btn-soft" style="margin-bottom:12px" @click="clear">查看全部医生</button>
   <div class="finder-tools">
    <label><UiIcon name="search" :size="18"/><input v-model="search" type="search" placeholder="搜索医生、科室或地点" aria-label="搜索医生或接诊地点"/></label>
    <button aria-label="刷新安排" @click="refresh" :disabled="busy">{{busy?'更新中':'刷新'}}</button>

@@ -8,6 +8,7 @@ import AdminPages from './pages/AdminPages.vue'
 import AccountSecurity from './components/AccountSecurity.vue'
 import DoctorAvailability from './components/DoctorAvailability.vue'
 import SidebarNavigation from './components/SidebarNavigation.vue'
+import AccountHome from './mobile/AccountHome.vue'
 import MobileNavigation from './mobile/MobileNavigation.vue'
 import DataManager from './components/DataManagerServer.vue'
 import {role,currentPage,menus,roleNames,roleDisplay,navigate,logout,toast,modal,closeModal,submitModal,openForm,dataRevision,storageStatus,retryPersistence,exportDemoBackup,currentUser,authReady,bootstrap,state} from './store'
@@ -22,9 +23,9 @@ onMounted(()=>{bootstrap();mobileQuery.addEventListener('change',resize)})
 onUnmounted(()=>mobileQuery.removeEventListener('change',resize))
 watch(()=>modal.values.hospitalId,()=>{const field=modal.fields.find(f=>f.key==='doctorId');if(modal.open&&field&&typeof field.options==='function'&&modal.values.doctorId&&!field.options(modal.values).some(o=>o.value===modal.values.doctorId))modal.values.doctorId=''})
 watch(role,()=>{if(!role.value)passwordOpen.value=false;mobileMenu.value=false;sidebarCollapsed.value=false})
-const title=computed(()=>menus[role.value]?.find(x=>x[0]===currentPage.value)?.[1]||'健康首页')
+const title=computed(()=>currentPage.value==='account'?'我的':menus[role.value]?.find(x=>x[0]===currentPage.value)?.[1]||'健康首页')
 function passwordForm(){passwordOpen.value=true}
-function help(){openForm({title:'校园健康服务帮助',description:role.value==='student'?'在体检预约中选择医院和时段，提交后可在“我的预约”查看进度。健康问诊由医生接诊后继续沟通；体检、问诊及评估记录可在健康档案查看。':'通过左侧导航处理当前角色的健康服务。操作前请核对人员、时间及记录状态；档案与历史记录保留原始来源。账号问题可由管理员重置密码。',submitText:'知道了',onSubmit:()=>{}})}
+function help(){openForm({title:'校园健康服务帮助',description:role.value==='student'?'在体检预约中选择医院和时段，提交后可在“我的预约”查看进度。健康问诊由医生接诊后继续沟通；体检、问诊及评估记录可在健康档案查看。':doctorH5.value?'在工作台签到后，学生可以看到你的接诊地点与时间。在“我的”可切换线上接诊状态、查看签到记录和修改密码。线上状态与线下签到分别管理。':'通过左侧导航处理当前角色的健康服务。操作前请核对人员、时间及记录状态；档案与历史记录保留原始来源。账号问题可由管理员重置密码。',submitText:'知道了',onSubmit:()=>{}})}
 function nav(page){navigate(page);mobileMenu.value=false}
 let previousFocus
 watch(()=>modal.open,async open=>{if(open){previousFocus=document.activeElement;await nextTick();document.querySelector('.modal input,.modal textarea,.modal select,.modal .btn-primary')?.focus()}else previousFocus?.focus?.()})
@@ -43,9 +44,11 @@ function dialogKeys(event){if(event.key==='Escape')closeModal();if(event.key==='
       <div class="sidebar-bottom"><div class="side-help"><UiIcon name="heart" :size="21"/><div><strong>健康，一直在身边</strong><p>每一天，都值得好好关心。</p></div></div><button v-if="role==='admin'" class="reset-button" aria-label="数据与备份" @click="dataTools=true"><UiIcon name="folder" :size="17"/><span>数据与备份</span></button></div>
     </aside>
     <div class="main-shell">
-      <header class="topbar"><div class="breadcrumb"><button class="icon-button mobile-toggle" aria-label="打开导航" :aria-expanded="mobileMenu" aria-controls="app-sidebar" @click="mobileMenu=!mobileMenu"><UiIcon name="grid"/></button><span>健康服务平台</span><UiIcon name="chevron" :size="13"/><strong>{{title}}</strong></div><button v-if="studentH5&&currentPage!=='profile'" class="mobile-account" @click="nav('profile')" aria-label="打开个人资料"><span class="avatar">{{roleDisplay.student.slice(0,1)}}</span></button><div v-else class="topbar-actions"><DoctorAvailability v-if="role==='doctor'"/><span class="demo-badge">校园健康服务</span><button class="icon-button help-button" aria-label="使用帮助" title="使用帮助" @click="help"><UiIcon name="info" :size="19"/></button><button class="icon-button" aria-label="修改密码" title="修改密码" @click="passwordForm"><UiIcon name="key" :size="19"/></button><span class="topbar-divider"></span><div class="account"><span class="avatar" :class="role">{{roleDisplay[role].slice(0,1)}}</span><div>{{roleDisplay[role]}}<small>{{roleNames[role]}}</small></div></div><button class="icon-button" aria-label="退出登录" title="退出登录" @click="logout"><UiIcon name="logout" :size="18"/></button></div></header>
+      <header class="topbar"><div class="breadcrumb"><button class="icon-button mobile-toggle" aria-label="打开导航" :aria-expanded="mobileMenu" aria-controls="app-sidebar" @click="mobileMenu=!mobileMenu"><UiIcon name="grid"/></button><span>健康服务平台</span><UiIcon name="chevron" :size="13"/><strong>{{title}}</strong></div><div v-if="!studentH5&&!doctorH5" class="topbar-actions"><DoctorAvailability v-if="role==='doctor'"/><span class="demo-badge">校园健康服务</span><button class="icon-button help-button" aria-label="使用帮助" title="使用帮助" @click="help"><UiIcon name="info" :size="19"/></button><button class="icon-button" aria-label="修改密码" title="修改密码" @click="passwordForm"><UiIcon name="key" :size="19"/></button><span class="topbar-divider"></span><div class="account"><span class="avatar" :class="role">{{roleDisplay[role].slice(0,1)}}</span><div>{{roleDisplay[role]}}<small>{{roleNames[role]}}</small></div></div><button class="icon-button" aria-label="退出登录" title="退出登录" @click="logout"><UiIcon name="logout" :size="18"/></button></div></header>
       <div v-if="currentUser?.mustChangePassword" class="password-notice">首次登录请先修改初始密码。<button class="link-button" @click="passwordForm">立即修改</button></div>
-      <main :key="role+dataRevision" class="content"><StudentPages v-if="role==='student'" :mobile="studentH5"/><DoctorPages v-else-if="role==='doctor'" :mobile="doctorH5"/><AdminPages v-else/></main>
+      <main :key="role+dataRevision" class="content">
+        <AccountHome v-if="currentPage==='account'" @password="passwordForm" @help="help"/>
+        <StudentPages v-if="role==='student'" :mobile="studentH5"/><DoctorPages v-else-if="role==='doctor'" :mobile="doctorH5"/><AdminPages v-else/></main>
       <footer class="app-footer"><span>校园健康 · 关心每一个你</span></footer>
     </div>
     <MobileNavigation v-if="studentH5||doctorH5" :role="role" :page="currentPage" :inert="mobileMenu" @select="nav"/>

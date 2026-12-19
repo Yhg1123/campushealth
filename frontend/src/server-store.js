@@ -18,8 +18,21 @@ export const menus={
 }
 export const toast=ref('');let timer,epoch=0,refreshing
 export function notify(text){toast.value=text;clearTimeout(timer);timer=setTimeout(()=>toast.value='',4200)}
-export function navigate(page='overview',query={}){if(!menus[role.value]?.some(m=>m[0]===page)){page='overview';query={}}const params=new URLSearchParams(Object.entries(query).filter(([,v])=>v!=null&&v!==''));routeQuery.value=Object.fromEntries(params);location.hash=`/${role.value}/${page}${params.size?'?'+params:''}`;currentPage.value=page;window.scrollTo(0,0)}
-export function syncRoute(){if(!role.value){currentPage.value='login';return}const[path,query='']=location.hash.replace(/^#\/?/,'').split('?');const[r,p]=path.split('/');const parsed=Object.fromEntries(new URLSearchParams(query));if(JSON.stringify(parsed)!==JSON.stringify(routeQuery.value))routeQuery.value=parsed;if(r!==role.value||!menus[r]?.some(m=>m[0]===p)){navigate();return}currentPage.value=p}
+// “我的”供学生与医生的手机导航使用，独立直达链接也能在刷新和横屏时恢复。
+function canOpenPage(page){
+ return (page==='account'&&['student','doctor'].includes(role.value))||menus[role.value]?.some(item=>item[0]===page)
+}
+export function navigate(page='overview',query={}){if(!canOpenPage(page)){page='overview';query={}}const params=new URLSearchParams(Object.entries(query).filter(([,v])=>v!=null&&v!==''));routeQuery.value=Object.fromEntries(params);location.hash=`/${role.value}/${page}${params.size?'?'+params:''}`;currentPage.value=page;window.scrollTo(0,0)}
+// 筛选和选择时段只更新本页地址，浏览器返回时不逐个撤销筛选。
+export function replacePageQuery(page,query){
+ if(currentPage.value!==page||!role.value)return
+ const params=new URLSearchParams(Object.entries(query).filter(([,v])=>v!=null&&v!==''))
+ const hash=`#/${role.value}/${page}${params.size?'?'+params:''}`
+ if(location.hash===hash)return
+ history.replaceState(history.state,'',hash)
+ routeQuery.value=Object.fromEntries(params)
+}
+export function syncRoute(){if(!role.value){currentPage.value='login';return}const[path,query='']=location.hash.replace(/^#\/?/,'').split('?');const[r,p]=path.split('/');const parsed=Object.fromEntries(new URLSearchParams(query));if(JSON.stringify(parsed)!==JSON.stringify(routeQuery.value))routeQuery.value=parsed;if(r!==role.value||!canOpenPage(p)){navigate();return}currentPage.value=p}
 window.addEventListener('hashchange',syncRoute)
 function merge(data){for(const[key,value]of Object.entries(data)){if(key==='currentUser'){currentUser.value=value;role.value=value.role;roleDisplay[value.role]=value.name;continue}if(Array.isArray(value)&&value.every(x=>x&&typeof x==='object'&&x.id!==undefined)){const prior=new Map((state[key]||[]).map(x=>[x.id,x]));state[key]=value.map(item=>{const existing=prior.get(item.id);return existing?Object.assign(existing,item):item})}else if(key==='profile')Object.assign(state.profile,value);else state[key]=value}storageStatus.error='';storageStatus.lastSaved=new Date().toLocaleTimeString('zh-CN',{hour12:false});syncRoute()}
 export async function refreshWorkspace(){if(refreshing)return refreshing;const generation=epoch;refreshing=(async()=>{try{const data=await api('/workspace');if(generation===epoch&&role.value)merge(data);return data}catch(error){if(error.status!==401)storageStatus.error=error.message;throw error}finally{refreshing=null}})();return refreshing}
