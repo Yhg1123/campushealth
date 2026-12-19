@@ -13,17 +13,22 @@
 | Spring Boot | 3.4.4 |
 | MyBatis-Plus | 3.5.12 |
 | 数据库 | MySQL 8（测试使用 H2 MySQL 模式） |
+| 缓存 | Redis（已发布问卷详情） |
+| 对象存储 | MinIO（问卷封面图片） |
 | 接口文档 | Springdoc OpenAPI / Swagger UI |
 | 构建工具 | Maven Wrapper |
 
 ## 已实现内容（对应老师检查点）
 
-- **数据模型**：`questionnaire`、`question`、`question_option`、`answer_record`、`answer_item` 五张表，含外键、索引和级联策略。
+- **数据模型**：`questionnaire`、`question`、`question_option`、`answer_record`、`answer_item` 五张表，含外键、索引和级联策略；作业二新增 `questionnaire_cover` 封面元数据表。
 - **基础接口**：问卷、题目、选项的增删改查，问卷发布/关闭，提交答卷，查询作答记录列表和详情。
+- **Redis**：`GET /api/questionnaires/{id}/published` 缓存已发布问卷详情，TTL 10 分钟；修改/发布/关闭/删除时清缓存；Redis 不可用时回退 MySQL。
+- **MinIO**：`POST/GET/DELETE /api/questionnaires/{id}/cover` 上传、读取、删除问卷封面；MySQL 只保存对象 key。
+- **前端**：`/questionnaire-demo.html` 演示新建问卷、上传封面、发布、学生填写和 Redis 读取。
 - **业务校验**：题型枚举、必答题校验、选项归属校验、单选/多选/文本/评分规则、状态流转规则、发布前校验。
 - **统一规范**：统一返回体 `Result`、分页返回 `PageResult`、全局异常处理、参数校验。
-- **测试**：MockMvc 接口级集成测试，覆盖正常流程和主要异常分支。
-- **文档与演示**：Swagger、`.http` 请求文件、Postman 集合、PowerShell 一键演示脚本、ER 图和设计说明。
+- **测试**：MockMvc 接口级集成测试 + Redis/MinIO 单元测试，共 13 个测试。
+- **文档与演示**：Swagger、`.http` 请求文件、Postman 集合、PowerShell 一键演示脚本、ER 图和设计说明；作业二说明见 `docs/作业二-模块报告.md`。
 
 ## 目录结构
 
@@ -59,6 +64,9 @@ health-questionnaire/
 
 - JDK 17 或以上。终端执行 `java -version` 确认；如果默认仍是 JDK 8，请先切换 `JAVA_HOME`。
 - MySQL 8。本文以 Docker 为例，也可以使用本机已安装的 MySQL。
+- Redis（默认 `localhost:6379`，环境变量 `REDIS_HOST` / `REDIS_PORT` 可覆盖）。
+- MinIO（默认 `http://localhost:9000`，`minioadmin/minioadmin`；环境变量 `MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET` 可覆盖）。
+- 没有 Redis/MinIO 时模块仍可启动：缓存自动回退 MySQL，只有封面接口不可用。
 
 Windows PowerShell 示例：
 
