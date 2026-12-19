@@ -1,10 +1,10 @@
 <script setup>
 import { computed } from 'vue'
-import { confirmAction, currentUser, hospitalName, logout, navigate, role, roleNames, state } from '../store'
+import { currentUser, hospitalName, navigate, role, roleNames, state } from '../store'
 import DoctorAvailability from '../components/DoctorAvailability.vue'
 import UiIcon from '../components/UiIcon.vue'
 
-defineEmits(['password','help'])
+defineEmits(['password','help','logout'])
 const isDoctor = computed(() => role.value === 'doctor')
 const organization = computed(() => isDoctor.value
   ? hospitalName(currentUser.value.hospitalId)
@@ -23,10 +23,6 @@ const shortcuts = computed(() => isDoctor.value ? [
   { page:'appointments', title:'我的预约', icon:'calendar', query:{view:'mine'} },
   { page:'surveys', title:'我的问卷回答', icon:'clipboard', query:{view:'mine'} }
 ])
-
-function requestLogout(){
-  confirmAction('退出登录', '退出后需要重新登录，未发送的问诊草稿会清空。', logout, '确认退出')
-}
 </script>
 
 <template>
@@ -64,7 +60,7 @@ function requestLogout(){
         <UiIcon name="info"/><strong>使用帮助</strong><UiIcon class="more" name="chevron" :size="16"/>
       </button>
     </section>
-    <button type="button" class="sign-out" @click="requestLogout">退出登录</button>
+    <button type="button" class="sign-out" @click="$emit('logout')">退出登录</button>
   </div>
 </template>
 

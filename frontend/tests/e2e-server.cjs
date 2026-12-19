@@ -71,6 +71,7 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  }
  page=pages.student
  mark('非默认本地域名下三种角色登录、会话与刷新均正常')
+ await require('./sidebar-account-flow.cjs')({pages,output,mark})
  page=pages.admin;await page.getByRole('button',{name:'收起侧栏',exact:true}).click();assert.equal(await page.locator('.sidebar').evaluate(sidebar=>Math.round(sidebar.getBoundingClientRect().width)),80)
  await nav('人员与账号');await page.getByRole('button',{name:'展开侧栏',exact:true}).click();assert.equal(await page.locator('.sidebar').evaluate(sidebar=>Math.round(sidebar.getBoundingClientRect().width)),216)
  await page.getByRole('button',{name:'使用帮助',exact:true}).click();await page.getByRole('dialog').getByRole('heading',{name:'校园健康服务帮助',exact:true}).waitFor();await dialog('知道了');mark('工作台侧栏折叠后可继续导航、展开恢复与帮助对话框')
@@ -185,7 +186,7 @@ assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await
  await page.getByLabel('注册账号',{exact:true}).fill('REGUI001');assert.equal(await page.getByRole('alert').count(),0);await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.ok(await page.getByLabel('注册账号',{exact:true}).evaluate(input=>input.clientWidth>250));await page.screenshot({path:path.join(output,'server-register-mobile.png'),fullPage:true})
  await page.setViewportSize({width:1280,height:900});await page.screenshot({path:path.join(output,'server-register.png'),fullPage:true});await page.getByRole('button',{name:'注册并登录',exact:true}).click();await page.locator('.app-shell').waitFor()
  const registered=await snapshot();assert.equal(registered.currentUser.role,'student');assert.equal(registered.profile.name,'注册浏览器测试学生');assert.equal(registered.profile.className,'注册测试班');assert.equal(registered.records.length,0);assert.equal(registered.currentUser.mustChangePassword,false)
- await page.reload();await page.locator('.app-shell').waitFor();await page.getByRole('button',{name:'退出登录',exact:true}).click();await page.locator('.login-form').waitFor();await login(page,'student','REGUI001','CampusReg@2026');assert.equal((await snapshot()).profile.studentNo,'REGUI001');await registerContext.close();page=pages.admin
+ await page.reload();await page.locator('.app-shell').waitFor();await page.getByRole('button',{name:'退出登录',exact:true}).click();await dialog('确认退出');await page.locator('.login-form').waitFor();await login(page,'student','REGUI001','CampusReg@2026');assert.equal((await snapshot()).profile.studentNo,'REGUI001');await registerContext.close();page=pages.admin
  mark('学生自助注册、密码确认和重名校验、自动登录及刷新重登持久化')
  page=pages.student;await nav('体检预约');const bookingInitial=await snapshot(),morning=bookingInitial.schedules.find(s=>s.id==='SC001'),afternoon=bookingInitial.schedules.find(s=>s.id!==morning.id&&s.hospitalId===morning.hospitalId&&s.typeId===morning.typeId&&s.date===morning.date&&s.start>='12:00'&&s.status==='开放'&&s.capacity>s.reserved)
  assert.ok(afternoon,'同一天应有多个真实排班时段');assert.equal(await page.getByLabel('体检日期',{exact:true}).getAttribute('min'),bookingInitial.serverDate)
