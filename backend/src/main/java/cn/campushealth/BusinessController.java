@@ -12,7 +12,9 @@ public class BusinessController {
     @GetMapping("/workspace") public Object workspace(@RequestAttribute Actor actor){return views.workspace(actor);}
     @GetMapping("/admin/export") public Object export(@RequestAttribute Actor actor){actor.require("admin");return Map.of("format","campus-health-database-export","version",2,"exportedAt",java.time.Instant.now().toString(),"data",views.workspace(actor));}
     @GetMapping("/admin/students/{studentId}/profile") public Object studentProfile(@RequestAttribute Actor actor,@PathVariable String studentId){actor.require("admin");views.requireStudentAccess(actor,studentId);return views.profile(studentId,false);}
+    // 功能模块 · 问诊与健康档案模块基础开发
     @GetMapping("/health-records/{studentId}") public Object records(@RequestAttribute Actor actor,@PathVariable String studentId){views.requireStudentAccess(actor,studentId);return views.rows("SELECT id,type,title,record_date AS date,source_id AS sourceId,operator_name AS operator,summary,values_json AS `values` FROM health_records WHERE student_id=? ORDER BY record_date DESC",studentId);}
+    // 功能模块 · 用户信息管理与注册审核功能开发
     @PutMapping("/profile") public Object profile(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){admin.profile(actor,body);return ok();}
     @PostMapping("/health-followups") public Object healthFollowup(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return healthFollowups.add(actor,body);}
     @PostMapping("/appointments") public Object book(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return appointments.book(actor,body);}

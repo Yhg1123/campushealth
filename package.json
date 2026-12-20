@@ -16,6 +16,6 @@
     "restore": "node scripts/server-tools.mjs restore",
     "status": "node scripts/server-tools.mjs status",
     "deploy": "node scripts/deploy-server.mjs",
-    "sync": "node scripts/sync-gitee.mjs"
+    "sync": "node scripts/sync-github.mjs"
   }
 }

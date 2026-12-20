@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict'),path=require('node:path')
 
+// 验收入口 · 体检预约模块验收与演示准备
 module.exports=async({page,booking,snapshot,output,fill,dialog,mark})=>{
  await page.reload();await page.locator('.app-shell').waitFor();await page.getByRole('button',{name:/^我的预约/}).click()
  await page.locator(`[data-appointment-id="${booking.id}"]`).click()
@@ -28,6 +29,17 @@ module.exports=async({page,booking,snapshot,output,fill,dialog,mark})=>{
  const after=await snapshot();assert.equal(after.appointments.find(a=>a.id===booking.id).status,'已取消');assert.match(await detail.innerText(),/本次预约已取消/)
  assert.deepEqual(await progress.locator('strong').allTextContents(),['已提交','已确认','已取消'])
  assert.ok((await progress.innerText()).includes(after.appointments.find(a=>a.id===booking.id).cancelledAt))
+ const original=after.schedules.find(s=>s.id===booking.scheduleId)
+ await detail.getByRole('button',{name:'重新预约同类体检'}).click()
+ await page.locator('.appointment-booking').waitFor()
+ assert.equal(await page.getByLabel('校内科室',{exact:true}).inputValue(),original.hospitalId)
+ assert.equal(await page.getByLabel('体检类型',{exact:true}).inputValue(),original.typeId)
+ assert.equal(await page.getByRole('checkbox',{name:/只看可约/}).isChecked(),true)
+ assert.equal((await snapshot()).appointments.length,after.appointments.length)
+ await page.goBack()
+ await detail.waitFor()
+ assert.equal(await detail.getAttribute('data-selected-appointment'),booking.id)
+ mark('取消后直达同科室同项目的可约时段，不重复创建订单，返回定位原预约')
  await page.getByRole('group',{name:'筛选我的预约'}).getByRole('button',{name:/^已取消/}).click();assert.equal(await page.locator(`[data-appointment-id="${booking.id}"]`).count(),1)
  await page.getByRole('button',{name:'预约新的体检',exact:true}).click();await page.locator('.appointment-booking').waitFor()
  mark('我的预约按日期选卡、地点流程直接展示、搜索筛选、过期核对提示、手机定位与取消后同步')

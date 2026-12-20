@@ -6,12 +6,13 @@ import {createInterface} from 'node:readline/promises'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 export const serverUrl=value=>{const url=new URL(value);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error('服务器地址无效。');return url.origin+'/'}
+export const defaultServerUrl=host=>host==='123.56.236.57'?'https://123.56.236.57:8443/':serverUrl('http://'+host)
 export const backupName=value=>{if(!/^campus_health_\d{8}T\d{6}Z(?:_\d{1,5})?\.sql\.gz$/.test(value))throw Error('服务器备份文件名无效。');return value}
 async function target(){try{return JSON.parse(await readFile(join(root,'.runtime','deploy-target.json'),'utf8'))}catch{return {host:'123.56.236.57'}}}
 function run(file,args,{input='',capture=false}={}){return new Promise((done,reject)=>{let output='',error='';const child=spawn(file,args,{cwd:root,windowsHide:true,stdio:['pipe',capture?'pipe':'inherit',capture?'pipe':'inherit']});if(capture){child.stdout.on('data',b=>output+=b);child.stderr.on('data',b=>error+=b)}child.on('error',reject);child.on('close',code=>{if(code===0){if(error)process.stderr.write(error);done(output.trim())}else reject(Error(`${file} 执行失败（${code}）${capture?'：'+(output+'\n'+error).slice(-1000):''}`))});child.stdin.on('error',()=>{});child.stdin.end(input)})}
 async function healthy(url){const response=await fetch(url+'api/health',{signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error('服务器尚未就绪。');const info=await response.json();if(info.service!=='campus-health-api'||info.status!=='UP'||info.database!=='MySQL')throw Error('服务器身份或数据库状态不正确。');return info}
 export async function serverTools(action){
- const config=await target(),url=serverUrl(process.env.CAMPUS_SERVER_URL||'http://'+config.host)
+ const config=await target(),url=serverUrl(process.env.CAMPUS_SERVER_URL||defaultServerUrl(config.host))
  if(action==='open'||action==='status'){
   await healthy(url);console.log('服务器系统已就绪：'+url+'（Spring Boot + MySQL）')
   if(action==='open'&&!process.argv.includes('--no-open')){

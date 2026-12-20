@@ -71,14 +71,32 @@ public class DoctorAttendance {
         if(current!=null&&!actor.hospitalId().equals(str(current,"hospital_id")))current=null;
         return map("current",view(current),"history",rows.stream().map(this::view).toList());
     }
-    public List<Map<String,Object>> directory(){
+    public List<Map<String,Object>> directory(List<AppointmentRepository.DoctorSchedule> schedules,List<AppointmentRepository.ExamType> examTypes,LocalDateTime now){
         var doctors=db.list("SELECT u.id,u.name,u.hospital_id,h.name AS hospital_name FROM sys_users u JOIN hospitals h ON h.id=u.hospital_id WHERE u.role='doctor' AND u.enabled=TRUE AND u.registration_status='approved' AND h.enabled=TRUE AND h.service_kind='campus' ORDER BY u.name,u.id");
-        var shifts=db.list("SELECT * FROM doctor_attendance WHERE checked_in_at>=? ORDER BY sequence_no DESC",Timestamp.valueOf(today().atStartOfDay()));
-        var schedules=db.list("SELECT s.id,s.doctor_id,s.hospital_id,CAST(s.exam_date AS CHAR) AS date,s.start_time AS start,s.end_time AS end,s.checkin_location AS location,t.name AS typeName,s.capacity-s.reserved AS remaining FROM exam_schedules s JOIN exam_types t ON t.id=s.type_id AND t.enabled=TRUE WHERE s.status='开放' AND (s.exam_date>? OR (s.exam_date=? AND s.end_time>?)) ORDER BY s.exam_date,s.start_time,s.id",today().toString(),today().toString(),localNow().toLocalTime().toString());
+        var shifts=db.list("SELECT * FROM doctor_attendance WHERE checked_in_at>=? ORDER BY sequence_no DESC",Timestamp.valueOf(now.toLocalDate().atStartOfDay()));
+        // 复用工作台按日期、时间排序的排班，让医生名片和选时段页使用同一次读取的余号。
+        var typeNames = new HashMap<Object,Object>();
+        for(var type:examTypes) if(type.enabled()) typeNames.put(type.id(),type.name());
+        String day = now.toLocalDate().toString(), time = now.toLocalTime().toString();
+        var nextSlots = new HashMap<Object,List<Map<String,Object>>>();
+        var byDoctor = new HashMap<Object,Object>();
+        for(var doctor:doctors) byDoctor.put(doctor.get("id"),doctor.get("hospital_id"));
+        for(var slot:schedules){
+            var doctor = slot.doctorId();
+            if(doctor==null || !Objects.equals(byDoctor.get(doctor),slot.hospitalId())) continue;
+            if(!"开放".equals(slot.status()) || !typeNames.containsKey(slot.typeId())) continue;
+            int date = slot.date().compareTo(day);
+            if(date<0 || (date==0 && slot.end().compareTo(time)<=0)) continue;
+            var next = nextSlots.computeIfAbsent(doctor,k->new ArrayList<>());
+            if(next.size()>=3) continue;
+            int remaining = slot.capacity()-slot.reserved();
+            next.add(map("id",slot.id(),"date",slot.date(),"start",slot.start(),"end",slot.end(),
+                "location",slot.checkinLocation(),"typeName",typeNames.get(slot.typeId()),"remaining",remaining));
+        }
         var result=new ArrayList<Map<String,Object>>();
         for(var d:doctors){
             var row=shifts.stream().filter(r->Objects.equals(r.get("doctor_id"),d.get("id"))&&Objects.equals(r.get("hospital_id"),d.get("hospital_id"))).findFirst().orElse(null);
-            var next=schedules.stream().filter(s->Objects.equals(s.get("doctor_id"),d.get("id"))&&Objects.equals(s.get("hospital_id"),d.get("hospital_id"))).limit(3).map(s->map("id",s.get("id"),"date",s.get("date"),"start",s.get("start"),"end",s.get("end"),"location",s.get("location"),"typeName",s.get("typeName"),"remaining",s.get("remaining"))).toList();
+            var next=nextSlots.getOrDefault(d.get("id"),List.of());
             result.add(map("id",d.get("id"),"doctorId",d.get("id"),"name",d.get("name"),"hospitalId",d.get("hospital_id"),"hospitalName",d.get("hospital_name"),"onDuty",active(row),"status",row==null?"未签到":view(row).get("status"),"visit",view(row),"schedules",next));
         }
         return result;

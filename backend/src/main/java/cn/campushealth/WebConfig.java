@@ -10,11 +10,13 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+// 功能模块 · 多角色权限控制功能开发
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
     private final AuthService auth;
     public WebConfig(AuthService auth){this.auth=auth;}
     @Override public void addInterceptors(InterceptorRegistry registry){registry.addInterceptor(new HandlerInterceptor(){
+        // 检查入口 · 权限问题修复与系统配置检查
         @Override public boolean preHandle(HttpServletRequest request,HttpServletResponse response,Object handler){
             response.setHeader("Cache-Control","no-store");response.setHeader("X-Content-Type-Options","nosniff");
             boolean write=!java.util.Set.of("GET","HEAD","OPTIONS").contains(request.getMethod());

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import static cn.campushealth.Database.*;
 
+// 功能模块 · MySQL数据库初始化与配置
 @Component
 @org.springframework.core.annotation.Order(0)
 public class SeedLoader implements ApplicationRunner {

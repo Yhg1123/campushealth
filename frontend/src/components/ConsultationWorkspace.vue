@@ -5,7 +5,7 @@ import StatusTag from './StatusTag.vue'
 import ConsultationAssistantPanel from './ConsultationAssistantPanel.vue'
 import AiReplyProgress from './AiReplyProgress.vue'
 import DoctorVisitStatus from './DoctorVisitStatus.vue'
-import { aiStatus,currentUser, userName } from '../store'
+import { aiStatus, currentUser, state, userName, routeQuery, navigate } from '../store'
 
 const props = defineProps({
   conversations: { type: Array, default: () => [] },
@@ -14,16 +14,28 @@ const props = defineProps({
   listTitle: String,
   reply: String,
   error: String,
+  pending: Boolean,
   send: Function
 })
 const emit = defineEmits(['select', 'update:reply'])
-const sending = ref(false), messageArea = ref(null), replyInput = ref(null), search = ref('')
+const messageArea = ref(null), replyInput = ref(null), search = ref('')
 const nearBottom = ref(true), latestBelow = ref(false), unseen = ref(0)
 const expanded = ref(false), workspace = ref(null), expandButton = ref(null)
 const mobileListOpen = ref(false), mobileBack = ref(null), conversationList = ref(null)
 const detailsOpen = ref(false)
 let previousOverflow, pagePosition, changingView = false
 let positionBeforeList = null
+const archived = computed(() => {
+  const visit = props.conversation
+  return visit?.status === '已结束' && state.records.some(r =>
+    r.type === '健康问诊' && r.studentId === visit.studentId && r.sourceId === visit.id)
+})
+const linkedReport = computed(() => {
+  const visit = props.conversation
+  if (!visit?.examAppointmentId) return null
+  return state.records.find(record => record.studentId === visit.studentId &&
+    record.type === '体检结果' && record.sourceId === visit.examAppointmentId)
+})
 const assistantFailed = computed(() => {
   const last = props.conversation?.messages?.at(-1)
   const assistant = props.conversation?.assistant
@@ -102,10 +114,13 @@ function expandedKeys(event) {
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault();first?.focus() }
 }
 onBeforeUnmount(() => { if (expanded.value) document.body.style.overflow = previousOverflow })
-const drafts = new Map()
-watch(() => props.conversation?.id, (id, previous) => {
-  if (previous) drafts.set(previous, props.reply || '')
-  emit('update:reply', drafts.get(id) || '')
+// 检查入口 · 问诊交互与健康档案优化
+watch(() => routeQuery.value.queue, () => { search.value = '' })
+watch(() => props.conversation?.id, id => {
+  if (!id && expanded.value) {
+    expanded.value = false
+    document.body.style.overflow = previousOverflow
+  }
   mobileListOpen.value = false
   detailsOpen.value = assistantFailed.value
 })
@@ -113,6 +128,7 @@ watch(assistantFailed, failed => { if (failed) detailsOpen.value = true }, { imm
 const isDoctor = computed(() => props.mode === 'doctor')
 const otherName = c => isDoctor.value ? userName(c.studentId) : (c.doctorId ? userName(c.doctorId) : '等待医生接诊')
 const identity = computed(() => props.conversation ? otherName(props.conversation) : '')
+// 功能模块 · 医生接诊与在线消息交互开发
 const canReply = computed(() => props.conversation?.status === '进行中' || (!isDoctor.value && props.conversation?.status === '待接诊'))
 const self = message => message.sender === (isDoctor.value ? '医生' : '学生')
 const senderName = message => message.sender === 'AI助手' ? '智能候诊助手' : self(message) ? '我' : identity.value
@@ -160,9 +176,7 @@ watch(() => [props.conversation?.id, props.conversation?.messages?.length, props
 function resizeInput(){const input=replyInput.value;if(input){input.style.height='auto';input.style.height=Math.min(104,Math.max(44,input.scrollHeight))+'px'}}
 watch(()=>props.reply,async()=>{await nextTick();resizeInput()})
 async function submit() {
-  if (sending.value || !canReply.value) return
-  sending.value = true
-  try { await props.send?.() } finally { sending.value = false }
+  if (canReply.value && !props.pending) await props.send?.()
 }
 </script>
 
@@ -173,6 +187,7 @@ async function submit() {
       <div class="conversation-list-head"><strong>{{ listTitle }}</strong><span>{{ conversations.length }} 个问诊</span></div>
       <label class="conversation-search"><UiIcon name="search" :size="15"/><input v-model="search" type="search" aria-label="搜索问诊消息" placeholder="搜索联系人、主题或消息"/></label>
       <div class="conversation-items">
+      <p v-if="routeQuery.consultation&&!conversation" class="conversation-search-empty" role="status">该问诊已不可用，请从列表重新选择。</p>
       <button v-for="c in visibleConversations" :key="c.id" :data-consultation-id="c.id" class="conversation-item" :class="{active:conversation?.id===c.id}" :aria-pressed="conversation?.id===c.id" @click="selectConversation(c.id)">
         <div class="conversation-person"><span class="avatar" :class="isDoctor?'':'doctor'">{{ initial(otherName(c)) }}</span><strong>{{ otherName(c) }}</strong><time>{{ (c.messages?.at(-1)?.at||c.createdAt).slice(5,10) }}</time></div>
         <h3>{{ displaySubject(c) }}</h3>
@@ -197,6 +212,17 @@ async function submit() {
       <div class="chat-history">
       <div ref="messageArea" class="messages" aria-label="沟通记录" tabindex="0" @scroll="onScroll">
         <div class="message-date"><span>{{ conversation.createdAt.slice(0,10) }}</span></div>
+        <details v-if="linkedReport" :key="conversation.id" class="linked-report" @toggle="onScroll">
+          <summary>查看体检报告 · {{ linkedReport.title }}（{{ linkedReport.date }}）</summary>
+          <p>{{ linkedReport.summary }}</p>
+          <div v-if="linkedReport.values" class="report-metrics">
+            <span>身高 {{ linkedReport.values.height }} cm</span>
+            <span>体重 {{ linkedReport.values.weight }} kg</span>
+            <span>血压 {{ linkedReport.values.systolic }}/{{ linkedReport.values.diastolic }} mmHg</span>
+          </div>
+          <small v-if="linkedReport.values?.recommendConsultation">体检医生建议问诊</small>
+          <button v-if="!isDoctor" type="button" class="btn btn-small" @click="navigate('records',{source:linkedReport.sourceId})">查看完整体检档案</button>
+        </details>
         <div v-for="(m,i) in conversation.messages" :key="m.id||i" class="message" :class="{self:self(m),ai:m.sender==='AI助手'}">
           <span class="avatar" :class="m.sender==='医生'?'doctor':''"><UiIcon v-if="m.sender==='AI助手'" name="sparkles" :size="15"/><template v-else>{{initial(self(m)?currentUser.name:identity)}}</template></span>
           <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><time>{{ m.at }}</time></div><p class="bubble">{{ displayMessage(m) }}</p><small v-if="m.sender==='AI助手'" class="ai-message-source">{{m.model==='local-example'?'案例参考回复 · 需医生核实':'智能生成 · 待医生核实'}}</small></div>
@@ -213,14 +239,24 @@ async function submit() {
         <p v-if="!isDoctor && conversation.assistant?.enabled" class="chat-urgent-note">紧急不适请立即求助，勿等待线上回复。</p>
         <div class="chat-compose-row">
           <textarea ref="replyInput" :id="'reply-'+mode" :value="reply" rows="1" :aria-label="isDoctor?'医生回复内容':'补充问诊消息'" :placeholder="isDoctor?'输入回复…':'输入消息…'" maxlength="1000" @input="emit('update:reply',$event.target.value);resizeInput()" @keydown.ctrl.enter.prevent="submit"></textarea>
-          <button class="btn btn-primary chat-send" type="submit" :disabled="sending" :aria-label="sending?'发送中':(isDoctor?'发送回复':'发送消息')" title="按住控制键再按回车发送"><UiIcon name="send" :size="16"/>{{ sending?'发送中':'发送' }}</button>
+          <button class="btn btn-primary chat-send" type="submit" :disabled="pending" :aria-label="pending?'发送中':(isDoctor?'发送回复':'发送消息')" title="按住控制键再按回车发送"><UiIcon name="send" :size="16"/>{{ pending?'发送中':'发送' }}</button>
         </div>
         <p v-if="reply?.length>=850" class="chat-character-count">已输入 {{reply.length}} 字，最多 1000 字</p>
       </form>
-      <div v-else class="read-only-message"><UiIcon name="shield" :size="16"/><span>{{ conversation.status==='待接诊'?'接诊后可继续沟通，请耐心等待。':conversation.status==='已撤销'?'问诊已撤销，当前内容为只读历史记录。':'问诊已结束，当前内容为只读历史记录。' }}</span></div>
+      <div v-else class="read-only-message"><UiIcon name="shield" :size="16"/><span>{{ conversation.status==='待接诊'?'接诊后可继续沟通，请耐心等待。':conversation.status==='已撤销'?'问诊已撤销，当前内容为只读历史记录。':'问诊已结束，当前内容为只读历史记录。' }}</span>
+        <button v-if="archived" type="button" class="btn btn-small" @click="navigate('records',{source:conversation.id})">查看问诊档案</button>
+      </div>
     </div>
     <div v-else class="chat-placeholder"><UiIcon name="chat" :size="44"/><h3>开始一段健康沟通</h3><p>{{ isDoctor?'选择左侧问诊，查看学生的咨询内容。':'发起问诊后，可在这里查看进展并与医生沟通。' }}</p></div>
     </div>
   </div>
   </Teleport>
 </template>
+
+<style scoped>
+.linked-report{max-width:680px;margin:0 auto 18px;background:white;border:1px solid #cbdff8;border-radius:12px;color:#26496c;font-size:14px;line-height:1.7;overflow-wrap:anywhere}
+.linked-report summary{cursor:pointer;padding:12px 16px;font-weight:600;color:#205bb0}
+.linked-report p{margin:0 16px 12px;white-space:pre-wrap}
+.report-metrics{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 16px 12px;font-size:13px}
+.linked-report small{display:block;margin:0 16px 12px;color:#177568}
+</style>

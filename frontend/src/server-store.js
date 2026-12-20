@@ -10,6 +10,7 @@ export const state=reactive(empty()),currentUser=ref(null),role=ref(''),authRead
 export const storageStatus=reactive({error:'',lastSaved:'',blocked:false}),pendingRequests=ref(0)
 export const roleNames={student:'高校学生',doctor:'医生',admin:'管理员'}
 export const roleDisplay=reactive({student:'',doctor:'',admin:''})
+// 功能模块 · 学生端、医生端与管理员端工作台开发
 export const menus={
  student:[['overview','健康首页','grid'],['doctors','找医生','hospital'],['appointments','体检预约','calendar'],['consultations','健康问诊','chat'],['records','健康档案','folder'],['surveys','健康问卷','clipboard'],['assessments','评级与风险提示','chart'],['profile','个人资料','user']],
  doctor:[['overview','医生工作台','grid'],['attendance','签到与签退','clock'],['consultations','问诊处理','chat'],['review','问卷审核','clipboard'],['results','体检结果录入','pulse'],['records','授权健康档案','folder']],
@@ -17,8 +18,21 @@ export const menus={
 }
 export const toast=ref('');let timer,epoch=0,refreshing
 export function notify(text){toast.value=text;clearTimeout(timer);timer=setTimeout(()=>toast.value='',4200)}
-export function navigate(page='overview',query={}){if(!menus[role.value]?.some(m=>m[0]===page)){page='overview';query={}}const params=new URLSearchParams(Object.entries(query).filter(([,v])=>v!=null&&v!==''));routeQuery.value=Object.fromEntries(params);location.hash=`/${role.value}/${page}${params.size?'?'+params:''}`;currentPage.value=page;window.scrollTo(0,0)}
-export function syncRoute(){if(!role.value){currentPage.value='login';return}const[path,query='']=location.hash.replace(/^#\/?/,'').split('?');const[r,p]=path.split('/');const parsed=Object.fromEntries(new URLSearchParams(query));if(JSON.stringify(parsed)!==JSON.stringify(routeQuery.value))routeQuery.value=parsed;if(r!==role.value||!menus[r]?.some(m=>m[0]===p)){navigate();return}currentPage.value=p}
+// “我的”供学生与医生的手机导航使用，独立直达链接也能在刷新和横屏时恢复。
+function canOpenPage(page){
+ return (page==='account'&&['student','doctor'].includes(role.value))||menus[role.value]?.some(item=>item[0]===page)
+}
+export function navigate(page='overview',query={}){if(!canOpenPage(page)){page='overview';query={}}const params=new URLSearchParams(Object.entries(query).filter(([,v])=>v!=null&&v!==''));routeQuery.value=Object.fromEntries(params);location.hash=`/${role.value}/${page}${params.size?'?'+params:''}`;currentPage.value=page;window.scrollTo(0,0)}
+// 筛选和选择时段只更新本页地址，浏览器返回时不逐个撤销筛选。
+export function replacePageQuery(page,query){
+ if(currentPage.value!==page||!role.value)return
+ const params=new URLSearchParams(Object.entries(query).filter(([,v])=>v!=null&&v!==''))
+ const hash=`#/${role.value}/${page}${params.size?'?'+params:''}`
+ if(location.hash===hash)return
+ history.replaceState(history.state,'',hash)
+ routeQuery.value=Object.fromEntries(params)
+}
+export function syncRoute(){if(!role.value){currentPage.value='login';return}const[path,query='']=location.hash.replace(/^#\/?/,'').split('?');const[r,p]=path.split('/');const parsed=Object.fromEntries(new URLSearchParams(query));if(JSON.stringify(parsed)!==JSON.stringify(routeQuery.value))routeQuery.value=parsed;if(r!==role.value||!canOpenPage(p)){navigate();return}currentPage.value=p}
 window.addEventListener('hashchange',syncRoute)
 function merge(data){for(const[key,value]of Object.entries(data)){if(key==='currentUser'){currentUser.value=value;role.value=value.role;roleDisplay[value.role]=value.name;continue}if(Array.isArray(value)&&value.every(x=>x&&typeof x==='object'&&x.id!==undefined)){const prior=new Map((state[key]||[]).map(x=>[x.id,x]));state[key]=value.map(item=>{const existing=prior.get(item.id);return existing?Object.assign(existing,item):item})}else if(key==='profile')Object.assign(state.profile,value);else state[key]=value}storageStatus.error='';storageStatus.lastSaved=new Date().toLocaleTimeString('zh-CN',{hour12:false});syncRoute()}
 export async function refreshWorkspace(){if(refreshing)return refreshing;const generation=epoch;refreshing=(async()=>{try{const data=await api('/workspace');if(generation===epoch&&role.value)merge(data);return data}catch(error){if(error.status!==401)storageStatus.error=error.message;throw error}finally{refreshing=null}})();return refreshing}
@@ -44,7 +58,7 @@ export const uniqueId=prefix=>prefix+crypto.randomUUID().replaceAll('-','').slic
 export const nowText=()=>`${dayText()} ${new Date().toLocaleTimeString('zh-CN',{hour12:false}).slice(0,5)}`
 export function log(){}
 export async function mutation(path,body,method='POST'){pendingRequests.value++;try{const result=await api(path,{method,body});await refreshWorkspace();return result}finally{pendingRequests.value--}}
-export async function bookSchedule(id){const result=await mutation('/appointments',{scheduleId:id});notify('预约已保存到数据库，等待管理员确认。');return state.appointments.find(a=>a.id===result.id)}
+export async function bookSchedule(id){const result=await mutation('/appointments',{scheduleId:id});notify('预约已提交，等待管理员确认。');return state.appointments.find(a=>a.id===result.id)}
 export async function cancelAppointment(ap,reason){await mutation(`/appointments/${ap.id}/cancel`,{reason,version:ap.version});notify('预约已取消，名额已释放。')}
 export async function confirmAppointmentApi(ap){await mutation(`/appointments/${ap.id}/confirm`,{version:ap.version});notify('预约已确认。')}
 export async function createConsultation(values){const result=await mutation('/consultations',values);notify('问诊已提交。');return state.consultations.find(c=>c.id===result.id)}
@@ -57,7 +71,16 @@ export async function reviewSubmissionApi(s,approve,comment){await mutation(`/su
 export async function saveExamResult(ap,values){await mutation(`/appointments/${ap.id}/result`,{...values,version:ap.version});notify('体检结果与健康档案已保存。')}
 export async function reviewRegistration(user,approve,note=''){await mutation(`/admin/users/${user.id}/registration-review`,{approve,note,version:user.version});notify(approve?'注册申请已通过。':'注册申请已退回。')}
 export async function createReferral(values){await mutation('/referrals',values);notify('转诊建议已保存到学生档案。')}
-export function referralForm(sourceType,sourceId){openForm({title:'院外转诊建议',description:'基于本次已归档的检查或问诊填写，保存到学生档案，供学生查看。',fields:[{key:'hospitalId',label:'建议就诊机构',type:'select',required:true,wide:true,options:state.hospitals.filter(h=>h.enabled&&h.kind==='external').map(h=>({value:h.id,label:h.name}))},{key:'reason',label:'转诊依据与原因',type:'textarea',required:true,wide:true,maxlength:1500},{key:'instructions',label:'后续就诊安排与准备',type:'textarea',required:true,wide:true,maxlength:1500}],submitText:'保存转诊建议',onSubmit:v=>createReferral({...v,sourceType,sourceId})})}
+export function referralForm(sourceId){
+ const options=state.hospitals.filter(h=>h.enabled&&h.kind==='external').map(h=>({value:h.id,label:h.name}))
+ if(!options.length)return notify('暂无可用的院外机构，请联系管理员。')
+ openForm({title:'院外转诊建议',description:'请依据已归档的问诊病历填写。建议将保存到学生健康档案，供学生自行联系院外机构。',values:{hospitalId:''},
+  fields:[
+   {key:'hospitalId',label:'建议就诊机构',type:'select',required:true,wide:true,options},
+   {key:'reason',label:'转诊依据与原因',type:'textarea',required:true,wide:true,maxlength:1500},
+   {key:'instructions',label:'后续就诊安排与准备',type:'textarea',required:true,wide:true,maxlength:1500}
+  ],submitText:'保存转诊建议',onSubmit:v=>createReferral({...v,sourceType:'consultation',sourceId})})
+}
 export async function saveProfileApi(values){await mutation('/profile',values,'PUT');notify('个人资料已保存。')}
 export async function saveHealthFollowup(trend,note){await mutation('/health-followups',{trend,note});notify('健康变化记录已保存。')}
 export async function checkInDoctor(values){await mutation('/doctor-attendance/check-in',values);notify('签到成功，接诊时间和地点已对学生展示。')}

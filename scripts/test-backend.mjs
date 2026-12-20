@@ -34,6 +34,7 @@ try{
  assert.match(testName,/^campus_health_test_[0-9a-f]+$/)
  await databaseQuery(`CREATE DATABASE ${testName} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON ${testName}.* TO 'campus_health'@'127.0.0.1'`);created=true
  for(let p=18080;p<18100;p++)if(await available(p)){port=p;break}assert.ok(port);await start()
+ // 测试入口 · 账号管理与角色权限测试
  const anonymous=new Client();await anonymous.request('/workspace',{expect:401})
  await anonymous.post('/auth/login',{username:'DEMO-S001',password:'wrong'},401)
  const admin=await new Client().login('DEMO-A001'),s1=await new Client().login('DEMO-S001'),s2=await new Client().login('DEMO-S002'),d1=await new Client().login('DEMO-D001'),d2=await new Client().login('DEMO-D002')
@@ -92,6 +93,7 @@ try{
  }
  await anonymous.request('/auth/login',{method:'POST',body:{username:'DEMO-A001',password:'wrong'},headers:{Origin:'null'},expect:401})
  mark('学生数据隔离、角色越权、CSRF及取消来源拦截后的登录与退出')
+ // 测试入口 · 体检预约业务异常场景测试
  const date=new Date(initial.serverDate+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+3);const future=date.toISOString().slice(0,10)
  const schedule=await admin.post('/admin/schedules',{hospitalId:'H001',typeId:'E001',doctorId:'D001',date:future,start:'08:30',end:'09:30',capacity:1,status:'开放'})
  const booked=await Promise.all([s1,s2].map(async client=>{try{return{client,result:await client.post('/appointments',{scheduleId:schedule.id,studentId:'S006'})}}catch(e){assert.match(e.message,/409/);return null}}))
@@ -115,6 +117,34 @@ try{
  await admin.post('/appointments/'+pending.id+'/confirm',{version:cancelled.version},409)
  assert.equal((await admin.get()).schedules.find(s=>s.id===schedule.id).reserved,0)
  mark('取消后名额可再次预约，待确认取消只释放一次，已取消不可确认')
+ // 同一学生同时预约不同科室，最后只能占用一个重叠时段。
+ const overlapDate=new Date(date)
+ overlapDate.setUTCDate(overlapDate.getUTCDate()+35)
+ const testSlot=(hospitalId,doctorId,start,end)=>admin.post('/admin/schedules',{
+  hospitalId,doctorId,typeId:'E001',date:overlapDate.toISOString().slice(0,10),start,end,capacity:3,status:'开放'
+ })
+ const early=await testSlot('H001','D001','08:00','09:00')
+ const otherCampus=initial.schedules.find(s=>s.id.startsWith('CAT11_')&&s.hospitalId!=='H001')
+ const late=await testSlot(otherCampus.hospitalId,otherCampus.doctorId,'08:30','09:00')
+ const adjacent=await testSlot('H001','D001','09:00','09:30')
+ const overlapAttempts=await Promise.allSettled([early,late].map(slot=>s1.post('/appointments',{scheduleId:slot.id})))
+ assert.equal(overlapAttempts.filter(x=>x.status==='fulfilled').length,1)
+ assert.match(overlapAttempts.find(x=>x.status==='rejected').reason.message,/时间冲突/)
+ const firstId=overlapAttempts.find(x=>x.status==='fulfilled').value.id
+ const firstEntry=(await s1.get()).appointments.find(a=>a.id===firstId)
+ const conflictSlot=firstEntry.scheduleId===early.id?late:early
+ assert.equal((await admin.get()).schedules.find(s=>s.id===conflictSlot.id).reserved,0)
+ await admin.post('/appointments/'+firstId+'/confirm',{version:firstEntry.version})
+ await s1.post('/appointments',{scheduleId:conflictSlot.id},409)
+ const adjacentId=(await s1.post('/appointments',{scheduleId:adjacent.id})).id
+ async function cancelTestAppointment(id){
+  const entry=(await s1.get()).appointments.find(a=>a.id===id)
+  await s1.post('/appointments/'+id+'/cancel',{reason:'取消隔离验证预约',version:entry.version})
+ }
+ await cancelTestAppointment(firstId)
+ await cancelTestAppointment((await s1.post('/appointments',{scheduleId:conflictSlot.id})).id)
+ await cancelTestAppointment(adjacentId)
+ mark('跨科室并发预约拦截时间重叠，首尾相接可约，原预约取消后可重新选择')
  // Keep this entire responsibility/guide scenario inside the isolated test schema.
  const serviceType=await admin.post('/admin/types',{name:'服务关联验证',description:'核验项目、准备与到场流程。',duration:35,preparation:'携带身份凭证。',serviceFlow:'等待预约确认\n到指定报到点核验身份\n按现场指引完成检查\n查看健康档案',enabled:true})
  const servicePayload={hospitalId:'H001',typeId:serviceType.id,doctorId:'D001',checkinLocation:'隔离测试报到处',notes:'请先核验预约编号。',date:initial.serverDate,start:'00:00',end:'23:59',capacity:3,status:'开放'}
@@ -159,7 +189,9 @@ try{
  const originalType=serviceWorkspace.examTypes.find(t=>t.id===serviceType.id);await admin.put('/admin/types/'+serviceType.id,{...originalType,name:'新版服务名称',preparation:'新版检查准备。',serviceFlow:'新版流程说明'})
  serviceAppointment=(await serviceStudent.get()).appointments.find(a=>a.id===serviceBooking.id);assert.equal(serviceAppointment.guide.typeName,'服务关联验证');assert.equal(serviceAppointment.guide.preparation,'携带身份凭证。')
  assert.ok((await d1.get()).appointments.some(a=>a.id===serviceBooking.id));assert.ok(!(await d2.get()).appointments.some(a=>a.id===serviceBooking.id),'同院未分配医生不可获取该预约')
- const serviceValues={version:serviceAppointment.version,date:initial.serverDate,height:170.5,weight:60.2,systolic:115,diastolic:75,summary:'隔离库服务关联验证。'}
+ const reportRequest={subject:'体检报告咨询',content:'请帮忙解读这份报告。',examAppointmentId:serviceBooking.id}
+ await serviceStudent.post('/consultations',reportRequest,400)
+ const serviceValues={recommendConsultation:true,version:serviceAppointment.version,date:initial.serverDate,height:170.5,weight:60.2,systolic:115,diastolic:75,summary:'隔离库服务关联验证。'}
  await d2.post('/appointments/'+serviceBooking.id+'/result',serviceValues,403);await d1.post('/appointments/'+serviceBooking.id+'/result',serviceValues)
  const completedService=await serviceStudent.get();assert.equal(completedService.appointments.find(a=>a.id===serviceBooking.id).status,'已完成');assert.equal(completedService.records.find(r=>r.sourceId===serviceBooking.id).title,'服务关联验证')
  assert.equal(completedService.appointments.find(a=>a.id===serviceBooking.id).resultDoctorId,'D001')
@@ -167,15 +199,44 @@ try{
  assert.ok(done.confirmedAt&&done.completedAt&&!done.cancelledAt)
  assert.ok(done.createdAt<=done.confirmedAt&&done.confirmedAt<=done.completedAt)
  mark('预约进度保留确认、取消与完成时间，排班支持按上午、下午筛选')
- await serviceStudent.post('/appointments',{scheduleId:serviceSlot.id},409)
+ const duplicateVisit=await serviceStudent.post('/appointments',{scheduleId:serviceSlot.id},409)
+ assert.match(duplicateVisit.message,/已完成该时段/)
+ const afterDuplicate=await serviceStudent.get()
+ assert.deepEqual(afterDuplicate.appointments.filter(a=>a.scheduleId===serviceSlot.id).map(a=>a.status),['已完成'])
+ assert.equal(afterDuplicate.schedules.find(s=>s.id===serviceSlot.id).reserved,1)
  await admin.post('/appointments/'+done.id+'/cancel',{version:done.version,reason:'完成后不允许取消'},409)
  await d1.post('/appointments/'+done.id+'/result',{...serviceValues,version:done.version},409)
  assert.equal((await serviceStudent.get(schedulePath))[0].remaining,2)
  assert.equal((await serviceStudent.get()).records.filter(r=>r.sourceId===done.id).length,1)
  mark('排班到体检归档全流程，完成后保留名额且不可重复预约、取消或归档')
+ const serviceReport=completedService.records.find(r=>r.sourceId===serviceBooking.id)
+ assert.ok(serviceReport.reportedAt>0)
+ assert.equal(serviceReport.values.recommendConsultation,true)
+ assert.ok(!completedService.consultations.some(c=>c.examAppointmentId===serviceBooking.id))
+ await s1.post('/consultations',reportRequest,400)
+ const referralRequest={sourceType:'exam',sourceId:serviceBooking.id,hospitalId:'H002',reason:'服务验证',instructions:'服务验证'}
+ await d1.post('/referrals',referralRequest,400)
+ const attempts=await Promise.all([1,2].map(async()=>{try{return await serviceStudent.post('/consultations',reportRequest)}catch(e){assert.match(e.message,/409/);return null}}))
+ assert.equal(attempts.filter(Boolean).length,1)
+ const pendingId=attempts.find(Boolean).id
+ assert.equal((await d2.get()).consultations.find(c=>c.id===pendingId).examAppointmentId,undefined)
+ await serviceStudent.post('/consultations/'+pendingId+'/withdraw',{})
+ const reportVisit=await serviceStudent.post('/consultations',reportRequest)
+ await d1.post('/consultations/'+reportVisit.id+'/accept',{})
+ const accepted=(await d1.get()).consultations.find(c=>c.id===reportVisit.id)
+ assert.equal(accepted.examAppointmentId,serviceBooking.id)
+ assert.deepEqual(accepted.messages.map(m=>m.content),[reportRequest.content])
+ await serviceStudent.post('/consultations',reportRequest,409)
+ const fromVisit={...referralRequest,sourceType:'consultation',sourceId:reportVisit.id}
+ await d1.post('/referrals',fromVisit,404)
+ await d1.post('/consultations/'+reportVisit.id+'/close',{summary:'归档报告问诊。'})
+ const visitReferral=await d1.post('/referrals',fromVisit)
+ assert.ok((await serviceStudent.get()).referrals.some(r=>r.id===visitReferral.id&&r.sourceId===reportVisit.id))
+ mark('体检先出报告，学生自主发起问诊，限制跨人关联、重复提交及未归档转诊')
  const currentD2=(await admin.get()).users.find(u=>u.id==='D002');await admin.put('/admin/users/D002',{...currentD2,hospitalId:originalD2.hospitalId})
  mark('预约指引快照保留、同院医生分工权限、指定医生录入及原服务名称归档')
 
+ // 测试入口 · 在线问诊与健康档案功能测试
  const c=await s1.post('/consultations',{subject:'测试问诊流程',content:'仅用于验证问诊和归档。'})
  const accepts=await Promise.all([d1,d2].map(async client=>{try{await client.post(`/consultations/${c.id}/accept`);return client}catch(e){assert.match(e.message,/409/);return null}}));assert.equal(accepts.filter(Boolean).length,1)
  const owner=accepts.find(Boolean),other=owner===d1?d2:d1
@@ -187,9 +248,10 @@ try{
  await s1.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H002',reason:'越权',instructions:'越权'},403);await other.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H002',reason:'越权',instructions:'越权'},403)
  await owner.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H001',reason:'机构类型校验',instructions:'不能把校内科室作为院外转诊'},404)
  const referral=await owner.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H002',reason:'隔离测试：归档后进一步服务建议。',instructions:'隔离测试：向目标机构确认后续安排。',isSimulated:true});const referralView=(await s1.get()).referrals.find(r=>r.id===referral.id);assert.equal(referralView.isSimulated,false);assert.equal(referralView.sourceId,c.id);assert.equal(referralView.hospitalSnapshot.id,'H002');assert.ok(!(await s2.get()).referrals.some(r=>r.id===referral.id));assert.equal((await s1.get()).records.find(r=>r.sourceId===referral.id).type,'转诊建议')
- await d1.post('/referrals',{sourceType:'exam',sourceId:'YY20261201001',hospitalId:'H002',reason:'未完成结果',instructions:'未完成结果'},404)
+ await d1.post('/referrals',{sourceType:'exam',sourceId:'YY20261201001',hospitalId:'H002',reason:'未完成结果',instructions:'未完成结果'},400)
  mark('院外转诊必须来自本人已归档诊疗、患者隔离和档案关联，客户端不能伪造来源标识')
 
+ // 测试入口 · 健康问卷完整性与审核流程测试
  await s1.post('/surveys/WJ001/submissions',{version:2,answers:{}},400)
  const answers={q1:'6至8小时',q2:'每周1至2次',q3:['规律作息'],q4:'测试回答'}
  await s1.post('/surveys/WJ001/submissions',{version:999,answers},400)

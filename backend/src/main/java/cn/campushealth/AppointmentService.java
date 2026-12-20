@@ -13,14 +13,14 @@ public class AppointmentService {
     public AppointmentService(Database db,AuthService auth,CheckupGuide guides){this.db=db;this.auth=auth;this.guides=guides;}
     void version(Map<String,Object> row,Map<String,Object> request){require(request.get("version") instanceof Number,"缺少记录版本，请刷新后重试。");conflict(((Number)row.get("version")).intValue()==((Number)request.get("version")).intValue(),"记录已发生变化，请刷新后重试。");}
     private record ExamSchedule(String hospitalId, String typeId, String doctorId, String doctorHospital,
-                                LocalDate date, LocalTime end, String status, String serviceKind,
+                                LocalDate date, String start, LocalTime end, String status, String serviceKind,
                                 boolean hospitalEnabled, boolean typeEnabled, boolean doctorEnabled) {}
 
     private record LockedAppointment(Map<String,Object> row, ExamSchedule schedule) {}
 
     private ExamSchedule lockSchedule(String id) {
         var row = db.one("""
-                SELECT s.hospital_id, s.type_id, s.doctor_id, s.exam_date, s.end_time, s.status,
+                SELECT s.hospital_id, s.type_id, s.doctor_id, s.exam_date, s.start_time, s.end_time, s.status,
                        h.enabled AS hospital_enabled, h.service_kind, t.enabled AS type_enabled,
                        d.enabled AS doctor_enabled, d.hospital_id AS doctor_hospital
                 FROM exam_schedules s JOIN hospitals h ON h.id=s.hospital_id
@@ -28,7 +28,7 @@ public class AppointmentService {
                 WHERE s.id=? FOR UPDATE
                 """, id);
         return new ExamSchedule(str(row,"hospital_id"), str(row,"type_id"), str(row,"doctor_id"),
-                str(row,"doctor_hospital"), LocalDate.parse(str(row,"exam_date")), LocalTime.parse(str(row,"end_time")),
+                str(row,"doctor_hospital"), LocalDate.parse(str(row,"exam_date")), str(row,"start_time"), LocalTime.parse(str(row,"end_time")),
                 str(row,"status"), str(row,"service_kind"), bool(row.get("hospital_enabled")),
                 bool(row.get("type_enabled")), bool(row.get("doctor_enabled")));
     }
@@ -47,13 +47,26 @@ public class AppointmentService {
         }
     }
     @Transactional public Object book(Actor actor,Map<String,Object> request){
-        actor.require("student");String scheduleId=text(request,"scheduleId",48);requireOpen(lockSchedule(scheduleId));
+        actor.require("student");String scheduleId=text(request,"scheduleId",48);
+        // Serialize bookings for one student across different schedules.
+        db.one("SELECT id FROM sys_users WHERE id=? FOR UPDATE",actor.id());
+        var schedule=lockSchedule(scheduleId);
+        requireOpen(schedule);
         conflict(db.count("SELECT COUNT(*) FROM appointment_slots WHERE student_id=? AND schedule_id=?",actor.id(),scheduleId)==0,"你已预约该时段。");
         // Completed visits keep their quota but no longer have an active slot row.
         conflict(db.count("""
                 SELECT COUNT(*) FROM appointments
                 WHERE student_id=? AND schedule_id=? AND status='已完成' AND is_simulated=FALSE
                 """,actor.id(),scheduleId)==0,"你已完成该时段的体检，请选择其他时段。");
+        // 结束与开始相接时允许连续预约。取消和完成时会释放 appointment_slots。
+        conflict(db.count("""
+                SELECT COUNT(*) FROM appointment_slots slot
+                JOIN appointments a ON a.id=slot.appointment_id
+                JOIN exam_schedules other ON other.id=slot.schedule_id
+                WHERE slot.student_id=? AND a.is_simulated=FALSE AND other.exam_date=?
+                  AND other.start_time < ? AND other.end_time > ?
+                """,actor.id(),schedule.date(),schedule.end().toString(),schedule.start())==0,
+                "与已有体检预约时间冲突，请在“我的预约”核对安排或选择其他时段。");
         conflict(db.update("UPDATE exam_schedules SET reserved=reserved+1,version=version+1 WHERE id=? AND reserved<capacity",scheduleId)==1,"该时段名额已满。");
         String id=id("YY");db.insert("appointments",map("id",id,"student_id",actor.id(),"schedule_id",scheduleId,"status","待确认","reason","","created_at",now(),"guide_snapshot",db.encode(guides.forSchedule(scheduleId))));
         db.insert("appointment_slots",map("student_id",actor.id(),"schedule_id",scheduleId,"appointment_id",id));auth.audit(actor,"提交体检预约",id);return Map.of("id",id);
@@ -95,7 +108,9 @@ public class AppointmentService {
         LocalDate date=LocalDate.parse(text(request,"date",10));require(!date.isAfter(today())&&!date.isBefore(schedule.date()),"测量日期不能晚于今天或早于预约体检日期。");
         double height=measure(request,"height",50,250),weight=measure(request,"weight",10,300),systolic=measure(request,"systolic",40,260),diastolic=measure(request,"diastolic",20,200);require(systolic>diastolic,"收缩压必须大于舒张压。");String summary=text(request,"summary",4000);
         db.insert("exam_results",map("appointment_id",id,"doctor_id",actor.id(),"measured_on",date.toString(),"height",height,"weight",weight,"systolic",systolic,"diastolic",diastolic,"summary",summary,"created_at",now()));
-        db.insert("health_records",map("id",id("JK"),"student_id",a.get("student_id"),"type","体检结果","title",(a.get("guide_snapshot")==null?db.one("SELECT name FROM exam_types WHERE id=?",schedule.typeId()).get("name"):db.object(db.decode(a.get("guide_snapshot"))).get("typeName")),"record_date",date.toString(),"source_id",id,"operator_name",actor.name(),"summary",summary,"values_json",db.encode(map("height",height,"weight",weight,"systolic",systolic,"diastolic",diastolic))));
+        var metrics=map("height",height,"weight",weight,"systolic",systolic,"diastolic",diastolic);
+        if(bool(request.get("recommendConsultation")))metrics.put("recommendConsultation",true);
+        db.insert("health_records",map("id",id("JK"),"student_id",a.get("student_id"),"type","体检结果","title",(a.get("guide_snapshot")==null?db.one("SELECT name FROM exam_types WHERE id=?",schedule.typeId()).get("name"):db.object(db.decode(a.get("guide_snapshot"))).get("typeName")),"record_date",date.toString(),"source_id",id,"operator_name",actor.name(),"summary",summary,"values_json",db.encode(metrics)));
         db.update("UPDATE appointments SET status='已完成',completed_at=?,exam_date=?,version=version+1 WHERE id=?",now(),date.toString(),id);
         // A completed appointment keeps its historical consumption but is no longer an active duplicate lock.
         checkSlot(a,true);

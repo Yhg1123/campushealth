@@ -6,6 +6,7 @@ import {gzipSync} from 'node:zlib'
 import {fileURLToPath} from 'node:url'
 import {root,buildBackend,buildFrontend,jar} from './build.mjs'
 import {backupDatabase} from './database.mjs'
+import {defaultServerUrl} from './server-tools.mjs'
 import {localSettings} from './backend.mjs'
 import {projectId} from '../frontend/scripts/serve.mjs'
 
@@ -23,6 +24,7 @@ export function initialBusinessSql(sql){
 async function command(file,args,{input='',capture=false}={}){
  return new Promise((done,reject)=>{let output='';const child=spawn(file,args,{cwd:root,windowsHide:true,stdio:['pipe',capture?'pipe':'inherit',capture?'pipe':'inherit']});if(capture){child.stdout.on('data',b=>output+=b);child.stderr.on('data',b=>output+=b)}child.on('error',reject);child.on('close',code=>code===0?done(output.trim()):reject(Error(`${file} 执行失败（${code}）${capture?'：'+output.slice(-1500):''}`)));child.stdin.on('error',()=>{});child.stdin.end(input)})
 }
+// 检查入口 · 服务器部署与运行环境验证
 export async function deployServer(){
  const configPath=process.env.CAMPUS_DEPLOY_CONFIG||join(root,'.runtime','deploy-target.json')
  const target=deploymentTarget(JSON.parse(await readFile(configPath,'utf8')));await stat(target.keyFile)
@@ -57,7 +59,8 @@ export async function deployServer(){
   await command('scp',[...options,'-P',String(target.port),relative(root,file),host+':/opt/campus-health/incoming/'+release+'.sql.gz'])
  }
  await ssh(['bash',`/opt/campus-health/releases/${release}/deploy/activate.sh`,release,...(process.argv.includes('--bootstrap-data')?['bootstrap']:[])])
- await writeFile(join(root,'.runtime','deployment.json'),JSON.stringify({host:target.host,release,revision,url:'http://'+target.host+'/',deployedAt:new Date().toISOString()},null,2))
- console.log(`服务器内部检查通过，公网访问地址：http://${target.host}/`)
+ const url=defaultServerUrl(target.host)
+ await writeFile(join(root,'.runtime','deployment.json'),JSON.stringify({host:target.host,release,revision,url,deployedAt:new Date().toISOString()},null,2))
+ console.log(`服务器内部检查通过，公网访问地址：${url}`)
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))deployServer().catch(e=>{console.error(e.message);process.exitCode=1})

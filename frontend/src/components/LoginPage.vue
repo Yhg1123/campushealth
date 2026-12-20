@@ -5,6 +5,7 @@ import { loginAccount } from '../store'
 import { useCarousel } from '../use-carousel'
 import RegisterForm from './RegisterForm.vue'
 
+// 功能模块 · 系统登录页面与公共布局开发
 const username = ref(''), password = ref('')
 const busy = ref(false), error = ref(''), showPassword = ref(false), help = ref(false), registering = ref(false)
 const scenes = [

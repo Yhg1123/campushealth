@@ -12,10 +12,11 @@ async function login(p,role,username=accounts[role],password='Campus@2026',url=b
  await p.goto(url);await p.locator('.login-form').waitFor()
  await p.locator('[name="username"]').fill(username);await p.getByLabel('登录密码').fill(password);await p.getByRole('button',{name:'登录平台',exact:true}).click();await p.locator('.app-shell').waitFor();assert.equal(await p.locator('.app-shell').getAttribute('data-role'),role)
 }
-async function nav(name){const toggle=page.getByRole('button',{name:'打开导航',exact:true});if(await toggle.isVisible()&&!await page.locator('.sidebar.expanded').count())await toggle.click();const item=page.getByRole('navigation').getByRole('button',{name,exact:true,includeHidden:true});if(!await item.isVisible())await item.locator('..').locator('..').getByRole('button',{expanded:false}).click();await item.click();await page.waitForFunction(label=>document.querySelector('.breadcrumb strong')?.textContent===label,name)}
+async function nav(name){const toggle=page.getByRole('button',{name:'打开导航',exact:true});if(await toggle.isVisible()&&!await page.locator('.sidebar.expanded').count())await toggle.click();const item=page.locator('.sidebar').getByRole('button',{name,exact:true,includeHidden:true});if(!await item.isVisible())await item.locator('..').locator('..').getByRole('button',{expanded:false}).click();await item.click();await page.waitForFunction(label=>document.querySelector('.breadcrumb strong')?.textContent===label,name)}
 async function dialog(name){await page.getByRole('dialog').getByRole('button',{name,exact:true}).click();await page.getByRole('dialog').waitFor({state:'hidden'})}
 async function fill(label,value){await page.getByRole('dialog').getByLabel(label,{exact:false}).fill(value)}
 
+// 验收入口 · 项目成果汇总与整体验收
 ;(async()=>{
  await fs.mkdir(output,{recursive:true});browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})})
  const rotationContext=await browser.newContext({viewport:{width:1280,height:720},locale:'zh-CN',timezoneId:'Asia/Shanghai',reducedMotion:'no-preference'})
@@ -70,6 +71,7 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  }
  page=pages.student
  mark('非默认本地域名下三种角色登录、会话与刷新均正常')
+ await require('./sidebar-account-flow.cjs')({pages,output,mark})
  page=pages.admin;await page.getByRole('button',{name:'收起侧栏',exact:true}).click();assert.equal(await page.locator('.sidebar').evaluate(sidebar=>Math.round(sidebar.getBoundingClientRect().width)),80)
  await nav('人员与账号');await page.getByRole('button',{name:'展开侧栏',exact:true}).click();assert.equal(await page.locator('.sidebar').evaluate(sidebar=>Math.round(sidebar.getBoundingClientRect().width)),216)
  await page.getByRole('button',{name:'使用帮助',exact:true}).click();await page.getByRole('dialog').getByRole('heading',{name:'校园健康服务帮助',exact:true}).waitFor();await dialog('知道了');mark('工作台侧栏折叠后可继续导航、展开恢复与帮助对话框')
@@ -80,9 +82,47 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  await page.goto(base+'#/admin/audit');await page.locator('.app-shell[data-page="audit"]').waitFor();assert.equal(await page.locator('[data-nav-group="settings"] .nav-group-toggle').getAttribute('aria-expanded'),'true');await nav('人员与账号');await page.reload();await page.locator('.app-shell[data-page="users"]').waitFor();await page.locator('.sidebar').screenshot({path:path.join(output,'server-sidebar-groups.png')})
  await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'打开导航',exact:true}).click();await page.locator('[data-nav-group="assessment"] .nav-group-toggle').click();assert.equal(await page.getByRole('navigation').getByRole('button',{name:'问卷管理',exact:true}).isVisible(),true);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:path.join(output,'server-sidebar-groups-mobile.png'),fullPage:false});await nav('问卷管理');assert.equal(await page.locator('.sidebar').evaluate(el=>el.classList.contains('expanded')),false);await page.setViewportSize({width:1440,height:1000})
  mark('侧栏按业务下拉分组、键盘展开收起、刷新与直达定位、手机导航及紧凑图标模式')
+ async function checkSearchSpacing(page,label){
+  // 切换视口后先等 Vue 挂载对应布局，避免读取已被替换的桌面输入框。
+  if(label==='学生找医生手机')await page.locator('.finder-tools input:visible').waitFor()
+  const fields=await page.locator('.search-input:visible, .finder-tools label:visible').evaluateAll(wrappers=>wrappers.map(wrapper=>{
+   const icon=wrapper.querySelector('svg').getBoundingClientRect()
+   const input=wrapper.querySelector('input'),box=input.getBoundingClientRect()
+   const style=getComputedStyle(input)
+   const textLeft=box.left+parseFloat(style.borderLeftWidth)+parseFloat(style.paddingLeft)
+   return {gap:textLeft-icon.right,offset:Math.abs(icon.top+icon.height/2-box.top-box.height/2)}
+  }))
+  if(label.includes('学生找医生'))assert.ok(fields.length,'找医生页缺少搜索框')
+  for(const {gap,offset} of fields){
+   assert.ok(gap>=8,`${label}搜索文字与图标间距仅 ${gap}px`)
+   assert.ok(offset<=1,`${label}搜索图标偏离输入框中心 ${offset}px`)
+  }
+ }
  const menus={student:['健康首页','找医生','体检预约','健康问诊','健康档案','健康问卷','评级与风险提示','个人资料'],doctor:['医生工作台','签到与签退','问诊处理','问卷审核','体检结果录入','授权健康档案'],admin:['管理概览','人员与账号','医生管理','校医院科室','体检类型','体检排班','预约管理','问诊管理','健康档案','问卷管理','评估规则','评级与风险记录','活动与海报','操作日志']}
- for(const role of Object.keys(menus)){page=pages[role];await page.setViewportSize({width:1440,height:1024});for(const name of menus[role]){await nav(name);assert.ok((await page.locator('.content').innerText()).length>25);const screenId=await page.locator('.app-shell').getAttribute('data-page');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${role}/${name}桌面横向溢出`);await page.screenshot({path:path.join(output,`server-page-${role}-${screenId}.png`),fullPage:true});if(name===menus[role][0])await page.screenshot({path:path.join(output,`server-${role}-overview.png`),fullPage:true});await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${role}/${name}手机横向溢出`);if(role==='doctor'&&name==='问诊处理'){assert.equal(await page.getByRole('button',{name:'发送回复',exact:true}).evaluate(button=>button.getBoundingClientRect().bottom<=button.closest('.consultation-workspace').getBoundingClientRect().bottom+1),true,'手机回复按钮不得被问诊面板裁切')}await page.screenshot({path:path.join(output,`server-mobile-${role}-${screenId}.png`),fullPage:true});await page.setViewportSize({width:1440,height:1024})}}
+ for(const role of Object.keys(menus)){page=pages[role];await page.setViewportSize({width:1440,height:1024});for(const name of menus[role]){await nav(name);assert.ok((await page.locator('.content').innerText()).length>25);const screenId=await page.locator('.app-shell').getAttribute('data-page');
+ const pageLabel=(role==='student'?'学生':role)+name
+ await checkSearchSpacing(page,pageLabel+'桌面')
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${role}/${name}桌面横向溢出`);await page.screenshot({path:path.join(output,`server-page-${role}-${screenId}.png`),fullPage:true});if(name===menus[role][0])await page.screenshot({path:path.join(output,`server-${role}-overview.png`),fullPage:true});await page.setViewportSize({width:390,height:844});
+ await checkSearchSpacing(page,pageLabel+'手机')
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${role}/${name}手机横向溢出`);if(role==='doctor'&&name==='问诊处理'){assert.equal(await page.getByRole('button',{name:'发送回复',exact:true}).evaluate(button=>button.getBoundingClientRect().bottom<=button.closest('.consultation-workspace').getBoundingClientRect().bottom+1),true,'手机回复按钮不得被问诊面板裁切')}await page.screenshot({path:path.join(output,`server-mobile-${role}-${screenId}.png`),fullPage:true});await page.setViewportSize({width:1440,height:1024})}}
+ mark('三端搜索框的放大镜垂直居中，与提示和输入文字保持间距')
  mark('数据库驱动的三类角色28个工作页面均可访问');mark('28页桌面与390像素手机布局无整页横向溢出并逐页保存截图')
+ await require('./student-h5-flow.cjs')({browser,login,output,mark})
+ page=pages.student;await nav('个人资料')
+ const recentConsults=page.locator('.profile-recent-consults')
+ const continueButton=recentConsults.getByRole('button',{name:'继续沟通',exact:true}).first()
+ await continueButton.waitFor()
+ const recentId=await continueButton.evaluate(el=>el.closest('article').dataset.consultationId)
+ await recentConsults.screenshot({path:path.join(output,'server-profile-consult-actions.png')})
+ await continueButton.press('Enter')
+ await page.locator(`.conversation-item.active[data-consultation-id="${recentId}"]`).waitFor()
+ await nav('个人资料');await page.setViewportSize({width:390,height:844})
+ assert.ok((await continueButton.boundingBox()).height>=44,'手机端问诊操作保留足够的触控高度')
+ await continueButton.click()
+ await page.locator(`.conversation-item.active[data-consultation-id="${recentId}"]`).waitFor({state:'attached'})
+ assert.equal(await page.getByLabel('沟通记录',{exact:true}).isVisible(),true)
+ await page.setViewportSize({width:1440,height:1024})
+ mark('个人资料的问诊按钮支持键盘和手机触控，并打开对应会话')
  page=pages.student;await require('./overview-flow.cjs')({page,nav,snapshot,output,mark})
  page=pages.admin;await nav('管理概览');assert.equal(await page.locator('.campus-metrics>article').count(),4);await page.getByRole('button',{name:'案例数据',exact:true}).click();assert.match(await page.locator('.campus-health-summary .simulation-banner').innerText(),/系统整理的案例资料/);await page.screenshot({path:path.join(output,'server-campus-overview.png'),fullPage:true});await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:path.join(output,'server-campus-overview-mobile.png'),fullPage:true});await page.setViewportSize({width:1440,height:1024})
  await page.locator('.campus-students').getByRole('row').filter({hasText:'徐锦康'}).getByRole('button',{name:'完整档案',exact:true}).click();assert.match(page.url(),/student=S002/);await page.locator('.dossier-person h2').getByText('徐锦康',{exact:true}).waitFor();await page.locator('.dossier-kind-filter').getByRole('button',{name:'健康问诊',exact:true}).click();const dossierCase=page.locator('.dossier-timeline>article').first();await dossierCase.getByRole('button',{name:'查看详情',exact:false}).click();await page.getByRole('dialog').waitFor();assert.ok((await page.locator('.dossier-message').count())>0);await page.screenshot({path:path.join(output,'server-student-dossier-detail.png'),fullPage:false});await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'hidden'});await page.locator('.dossier-kind-filter').getByRole('button',{name:'全部历程',exact:true}).click();await page.screenshot({path:path.join(output,'server-student-dossier.png'),fullPage:true});await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:path.join(output,'server-student-dossier-mobile.png'),fullPage:true});await page.setViewportSize({width:1440,height:1024})
@@ -90,6 +130,7 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  mark('管理概览展示学校登记学生健康概况、学生完整追溯及可见详情侧栏')
  await nav('校医院科室');assert.ok(await page.locator('[data-clinic-id="CD_EXAM"]').count());assert.equal(await page.locator('[data-clinic-id="H002"]').count(),0);await page.getByRole('button',{name:'院外协作机构',exact:true}).click();await page.locator('[data-clinic-id="H002"]').waitFor();assert.match(await page.locator('.clinic-directory').innerText(),/不向学生开放直接预约/);await page.getByRole('button',{name:'校医院科室',exact:true}).last().click();await page.locator('[data-clinic-id="CD_EXAM"]').getByRole('button',{name:'查看排班',exact:true}).click();await page.locator('.schedule-card').first().waitFor();assert.ok(await page.locator('.schedule-card').count()>0);await page.getByRole('button',{name:'重置',exact:true}).click();assert.ok((await page.locator('.schedule-card').count())>0);await page.screenshot({path:path.join(output,'server-schedule-modules.png'),fullPage:true});await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:path.join(output,'server-schedule-modules-mobile.png'),fullPage:true});await page.setViewportSize({width:1440,height:1024})
  mark('校内科室与院外协作分离、模块化排班和跨页筛选清晰可用')
+ // 联调入口 · 用户认证与权限模块联调
  const applyContext=await browser.newContext({viewport:{width:1280,height:900},locale:'zh-CN',reducedMotion:'reduce'}),applyPage=await applyContext.newPage();await applyPage.goto(base);await applyPage.getByRole('button',{name:'注册账号',exact:true}).click();await applyPage.getByLabel('注册身份',{exact:true}).selectOption('doctor');await applyPage.getByLabel('所属科室',{exact:true}).selectOption('H001');for(const[label,value]of [['姓名','浏览器注册医生'],['联系电话','18812345678'],['注册账号','DOCREGUI001'],['设置密码','CampusApply@2026'],['确认密码','CampusApply@2026']])await applyPage.getByLabel(label,{exact:true}).fill(value);await applyPage.getByRole('button',{name:'提交注册申请',exact:true}).click();await applyPage.getByLabel('注册申请已提交',{exact:true}).waitFor();assert.equal((await applyPage.request.get(base+'api/workspace')).status(),401);await applyPage.screenshot({path:path.join(output,'server-registration-pending.png'),fullPage:true})
  page=pages.admin;await nav('人员与账号');await page.reload();await page.locator('.app-shell').waitFor();await page.getByRole('button',{name:'重置',exact:true}).click();await page.getByLabel('搜索账号',{exact:true}).fill('DOCREGUI001');await page.getByRole('row').filter({hasText:'DOCREGUI001'}).getByRole('button',{name:'审核注册',exact:true}).click();await dialog('保存审核结果');await login(applyPage,'doctor','DOCREGUI001','CampusApply@2026');assert.equal((await snapshot(applyPage)).currentUser.role,'doctor');await applyContext.close();page=pages.admin
  mark('学生医生管理员注册身份可选，医生申请审批后由账号自动进入医生工作台')
@@ -97,6 +138,7 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  page=pages.student;await nav('健康档案');const archiveText=await page.locator('.timeline').innerText();assert.doesNotMatch(archiveText,/课程模拟|课程测试数据|模拟回答/);assert.match(await page.locator('.two-column aside').innerText(),/系统整理的案例资料/);await page.locator('.timeline-item').first().getByRole('button',{name:'查看详情'}).click();assert.doesNotMatch(await page.locator('.timeline-item').first().innerText(),/课程模拟|课程测试数据|模拟回答/)
  mark('学生健康档案列表与详情隐藏课程类标记并保留案例来源说明')
 
+ // 联调入口 · 健康评估与统计数据联调
  // Exercise the questionnaire and risk journey before the legacy questionnaire regression.
  page=pages.student;await nav('评级与风险提示');await page.locator('[data-assessment-id="CHPG_3_S001"]').getByRole('button',{name:'查看详情',exact:true}).click()
 assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await page.locator('.simulation-banner').innerText(),/不代表你的真实健康情况/);assert.equal(await page.locator('.assessment-trend-bars>button').count(),3);assert.doesNotMatch(await page.locator('.risk-dashboard').innerText(),/课程示例|课程模拟|模拟已归档/);await require('./avatar-flow.cjs')(page,output)
@@ -115,6 +157,7 @@ assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await
  await page.screenshot({path:path.join(output,'server-risk-personal.png'),fullPage:true});await page.getByLabel('评估记录来源',{exact:true}).selectOption('real');assert.equal(await page.locator('.assessment-history .simulation-pill').count(),0)
  await page.getByRole('button',{name:'查看原始问卷',exact:true}).click();assert.match(await page.getByLabel('问卷回答详情',{exact:true}).innerText(),/已通过/);assert.equal(await page.locator('.simulation-banner').count(),0);await page.getByRole('button',{name:'查看这次评估',exact:true}).click();await page.reload();await page.locator('.dimension-card').first().waitFor();assert.equal(await page.locator('.assessment-ring strong').innerText(),'72')
  page=pages.admin;await nav('问卷管理');await page.reload();await page.locator('.app-shell').waitFor();await page.getByLabel('搜索问卷',{exact:true}).fill('校园生活习惯四维自评');await page.getByRole('row').filter({hasText:'CHLIFE_V3'}).getByRole('button',{name:'查看回答',exact:true}).click();await page.getByLabel('记录来源',{exact:true}).selectOption('real');assert.equal(await page.locator('.responses-list>button').count(),1);assert.match(await page.getByLabel('问卷回答详情',{exact:true}).innerText(),new RegExp(lifeSubmission.id));await page.screenshot({path:path.join(output,'server-survey-responses.png'),fullPage:true})
+ // 验收入口 · 健康问卷模块验收与文档整理
  await page.getByRole('button',{name:'使用四维问卷模板',exact:true}).click();assert.equal(await page.locator('.question-editor').count(),10);await page.getByLabel('问卷名称',{exact:true}).fill('浏览器四维模板验证');await page.getByLabel('第1题选项1分值',{exact:true}).fill('30');await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'四维问卷编排手机布局');await page.screenshot({path:path.join(output,'server-survey-dimension-editor-mobile.png'),fullPage:true});await page.setViewportSize({width:1440,height:1024});await page.screenshot({path:path.join(output,'server-survey-dimension-editor.png'),fullPage:true});await page.getByRole('button',{name:'保存草稿',exact:true}).click();await page.locator('.draft-editor').waitFor({state:'hidden'});await page.getByLabel('搜索问卷',{exact:true}).fill('浏览器四维模板验证');const savedTemplate=(await snapshot()).surveys.find(s=>s.title==='浏览器四维模板验证');assert.equal(savedTemplate.questions[0].scoring.scores[0],30);await page.getByRole('row').filter({hasText:'浏览器四维模板验证'}).getByRole('button',{name:'发布',exact:true}).click();await dialog('确认发布');await page.getByLabel('搜索问卷',{exact:true}).fill('')
  mark('四维模拟评估与来源标识、历史趋势、真实填写审核、72分解释及问卷往返跳转')
  mark('管理员查看真实回答与案例资料、四维模板编辑分值、保存及发布')
@@ -145,7 +188,7 @@ assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await
  await page.getByLabel('注册账号',{exact:true}).fill('REGUI001');assert.equal(await page.getByRole('alert').count(),0);await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.ok(await page.getByLabel('注册账号',{exact:true}).evaluate(input=>input.clientWidth>250));await page.screenshot({path:path.join(output,'server-register-mobile.png'),fullPage:true})
  await page.setViewportSize({width:1280,height:900});await page.screenshot({path:path.join(output,'server-register.png'),fullPage:true});await page.getByRole('button',{name:'注册并登录',exact:true}).click();await page.locator('.app-shell').waitFor()
  const registered=await snapshot();assert.equal(registered.currentUser.role,'student');assert.equal(registered.profile.name,'注册浏览器测试学生');assert.equal(registered.profile.className,'注册测试班');assert.equal(registered.records.length,0);assert.equal(registered.currentUser.mustChangePassword,false)
- await page.reload();await page.locator('.app-shell').waitFor();await page.getByRole('button',{name:'退出登录',exact:true}).click();await page.locator('.login-form').waitFor();await login(page,'student','REGUI001','CampusReg@2026');assert.equal((await snapshot()).profile.studentNo,'REGUI001');await registerContext.close();page=pages.admin
+ await page.reload();await page.locator('.app-shell').waitFor();await page.getByRole('button',{name:'退出登录',exact:true}).click();await dialog('确认退出');await page.locator('.login-form').waitFor();await login(page,'student','REGUI001','CampusReg@2026');assert.equal((await snapshot()).profile.studentNo,'REGUI001');await registerContext.close();page=pages.admin
  mark('学生自助注册、密码确认和重名校验、自动登录及刷新重登持久化')
  page=pages.student;await nav('体检预约');const bookingInitial=await snapshot(),morning=bookingInitial.schedules.find(s=>s.id==='SC001'),afternoon=bookingInitial.schedules.find(s=>s.id!==morning.id&&s.hospitalId===morning.hospitalId&&s.typeId===morning.typeId&&s.date===morning.date&&s.start>='12:00'&&s.status==='开放'&&s.capacity>s.reserved)
  assert.ok(afternoon,'同一天应有多个真实排班时段');assert.equal(await page.getByLabel('体检日期',{exact:true}).getAttribute('min'),bookingInitial.serverDate)
@@ -166,6 +209,7 @@ assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await
  data=await snapshot();assert.equal(data.appointments.find(a=>a.id===booking.id).status,'已取消');assert.equal(data.schedules.find(s=>s.id==='SC001').reserved,schedule.reserved)
  mark('预约列表图标按钮、查看指引、管理员确认、取消与数据库名额同步')
  await testAssistantUi({pages,setPage:p=>{page=p},nav,dialog,fill,snapshot,output,mark})
+ // 联调入口 · 在线问诊与健康档案关联联调
  await nav('健康问诊');await page.getByRole('button',{name:'发起问诊',exact:true}).click();await fill('问诊标题','浏览器回归问诊');await fill('问题描述','仅用于验证沟通和病历归档流程。');await dialog('提交问诊')
  data=await snapshot();const consultation=data.consultations.find(c=>c.subject==='浏览器回归问诊');assert.ok(consultation)
  page=pages.doctor;await nav('问诊处理');await page.reload();await page.locator('.app-shell').waitFor();await page.getByRole('button',{name:/^待接诊/}).click();await page.locator('.conversation-item').filter({hasText:'浏览器回归问诊'}).click();await page.getByRole('button',{name:'接诊此问诊',exact:true}).click();await dialog('确认接诊')
@@ -175,10 +219,19 @@ assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await
  page=pages.doctor;await page.reload();await page.locator('.app-shell').waitFor();await page.locator('.conversation-item').filter({hasText:'浏览器回归问诊'}).click();await page.getByRole('button',{name:'结束问诊',exact:true}).click();await fill('病历摘要与处理意见','浏览器回归测试病历摘要。');await dialog('结束并归档')
  assert.equal((await snapshot()).records.filter(r=>r.sourceId===consultation.id).length,1)
  mark('跨账号问诊消息、接诊和病历归档实际联调')
+ await page.getByRole('button',{name:'查看问诊档案',exact:true}).click()
+ await page.getByRole('button',{name:'查看问诊记录',exact:true}).waitFor()
+ assert.match(await page.locator('.timeline').innerText(),/浏览器回归测试病历摘要/)
+ await page.getByRole('button',{name:'查看问诊记录',exact:true}).click()
+ await page.reload()
+ assert.equal(await page.locator('.conversation-item.active').getAttribute('data-consultation-id'),consultation.id)
+ assert.match(await page.locator('.tabs .active').innerText(),/已结束/)
+ mark('医生从已结束会话查看归档，再从档案返回同一条问诊')
  page=pages.doctor;await page.getByRole('button',{name:'转诊建议',exact:true}).click();await page.getByRole('dialog').getByLabel('建议就诊机构',{exact:false}).selectOption('H002');await fill('转诊依据与原因','隔离测试：归档后进一步服务建议。');await fill('后续就诊安排与准备','隔离测试：向目标机构确认后续安排。');await dialog('保存转诊建议');const clinicalReferral=(await snapshot()).referrals.find(r=>r.sourceId===consultation.id);assert.ok(clinicalReferral)
  page=pages.student;await nav('健康档案');await page.reload();await page.locator('.app-shell').waitFor();const referralRecord=page.locator('.timeline-item').filter({hasText:'院外进一步就诊建议'});await referralRecord.getByRole('button',{name:'查看详情',exact:true}).click();assert.match(await referralRecord.innerText(),/向目标机构确认/);await page.screenshot({path:path.join(output,'server-referral-record.png'),fullPage:true});await referralRecord.getByRole('button',{name:'查看来源服务',exact:true}).click();await page.locator('.consultation-workspace').waitFor();assert.match(await page.locator('.consultation-workspace').innerText(),/浏览器回归问诊/)
  mark('医生在归档后填写院外转诊、学生查看建议并追溯原始诊疗')
 
+ // 联调入口 · 问卷发布、填写与审核流程联调
  page=pages.student;await nav('健康问卷');await page.locator('.list-card').filter({hasText:'大学生健康生活习惯问卷'}).getByRole('button',{name:'填写问卷',exact:true}).click();await page.getByRole('button',{name:'提交问卷',exact:true}).click();await page.locator('.survey-form .form-error').waitFor();await page.screenshot({path:path.join(output,'server-state-survey-fill.png'),fullPage:true})
  await page.getByLabel('6至8小时',{exact:true}).check();await page.getByLabel('每周1至2次',{exact:true}).check();await page.getByLabel('规律作息',{exact:true}).check();await page.getByRole('button',{name:'提交问卷',exact:true}).click();await page.locator('.survey-form').waitFor({state:'hidden'})
  const submission=(await snapshot()).submissions.find(s=>s.surveyId==='WJ001'&&s.version===2&&s.status==='待审核');assert.ok(submission)
@@ -188,6 +241,7 @@ assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await
  mark('问卷必答、后台发布新版本、旧快照审核与真实评估记录')
  page=pages.doctor;await nav('体检结果录入');const resultRow=page.getByRole('row').filter({hasText:'YY20261129003'});await resultRow.getByRole('button',{name:'录入结果',exact:true}).click();for(const[label,value]of [['身高','162.5'],['体重','52.5'],['收缩压','110'],['舒张压','72'],['检查摘要与说明','浏览器回归测试体检结果。']])await fill(label,value);await dialog('保存结果并归档');assert.equal((await snapshot()).appointments.find(a=>a.id==='YY20261129003').status,'已完成')
  mark('浏览器小数体检录入、预约完成与健康档案同步')
+ // 联调入口 · 体检预约完整业务流程联调
  // A new service is configured in the admin UI, booked by a student, and archived by its assigned doctor.
  page=pages.admin;await nav('体检类型');await page.getByRole('button',{name:'新增体检类型',exact:true}).click()
  for(const[label,value]of [['体检类型名称','联动流程验证'],['预计时长','35'],['体检项目说明','用于验证服务、预约与结果关联。'],['检查准备要求','携带身份凭证。'],['到场流程','等待预约确认\n到联动报到处核验身份\n按现场指引完成检查\n在健康档案查看结果']])await fill(label,value)
@@ -208,8 +262,53 @@ assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await
  page=pages.student;await page.reload();await page.getByText('预约已确认，请按约定时间到场',{exact:true}).waitFor();await page.screenshot({path:path.join(output,'server-service-guide.png'),fullPage:true});await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:path.join(output,'server-service-guide-mobile.png'),fullPage:true});await page.setViewportSize({width:1440,height:1024})
  page=pages.doctor;await nav('体检结果录入');await page.reload();await page.locator('.app-shell').waitFor();const assignedResult=page.getByRole('row').filter({hasText:serviceBooking.id});await assignedResult.getByRole('button',{name:'服务安排',exact:true}).click();assert.match(await page.getByLabel('体检服务指引',{exact:true}).innerText(),/联动报到处/);await assignedResult.getByRole('button',{name:'录入结果',exact:true}).click()
  for(const[label,value]of [['身高','170.5'],['体重','60.2'],['收缩压','115'],['舒张压','75'],['检查摘要与说明','隔离库服务联动验证，检查结果已归档。']])await fill(label,value)
- await dialog('保存结果并归档');page=pages.student;await page.reload();await page.getByText('体检已完成，检查结果已归档',{exact:true}).waitFor();await page.getByRole('button',{name:'查看本次体检结果',exact:true}).click();assert.match(page.url(),new RegExp('source='+serviceBooking.id));await page.locator('.metric-grid').waitFor();assert.match(await page.locator('.metric-grid').innerText(),/170.5/);await page.getByRole('button',{name:'查看关联体检安排',exact:true}).click();await page.getByText('体检已完成，检查结果已归档',{exact:true}).waitFor()
+ await page.getByRole('checkbox',{name:/建议学生就本次报告咨询医生/}).check()
+ await dialog('保存结果并归档')
+ await assignedResult.getByRole('button',{name:'查看健康档案',exact:true}).waitFor()
+ assert.equal(await assignedResult.getByText('转诊建议').count(),0)
+ page=pages.student;await page.reload();await page.getByText('体检已完成，检查结果已归档',{exact:true}).waitFor();await page.getByRole('button',{name:'查看本次体检结果',exact:true}).click();assert.match(page.url(),new RegExp('source='+serviceBooking.id));await page.locator('.metric-grid').waitFor();assert.match(await page.locator('.metric-grid').innerText(),/170.5/);await page.getByRole('button',{name:'查看关联体检安排',exact:true}).click();await page.getByText('体检已完成，检查结果已归档',{exact:true}).waitFor()
  mark('医生管理关联排班、管理员配置地点流程、学生预约指引、指定医生归档与结果往返跳转')
+
+ await page.setViewportSize({width:390,height:844})
+ await page.getByRole('button',{name:'查看本次体检结果',exact:true}).click()
+ await page.getByText('体检医生建议问诊',{exact:true}).waitFor()
+ const shareButton=page.getByRole('button',{name:'带报告问诊',exact:true})
+ await shareButton.scrollIntoViewIfNeeded()
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await page.screenshot({path:path.join(output,'report-mobile.png')})
+ await shareButton.click()
+ await dialog('取消')
+ assert.ok(!(await snapshot()).consultations.some(c=>c.examAppointmentId===serviceBooking.id))
+ await shareButton.click()
+ await fill('问题描述','我想了解这份报告的检查摘要。')
+ await dialog('关联报告并提交问诊')
+ await page.locator('.linked-report summary').click()
+ assert.match(await page.locator('.linked-report').innerText(),/170.5/)
+ const reportVisit=(await snapshot()).consultations.find(c=>c.examAppointmentId===serviceBooking.id)
+ assert.equal(reportVisit.status,'待接诊')
+ await page.goto(base+'#/student/overview')
+ await page.getByRole('button',{name:/最新体检报告/}).click()
+ await page.getByRole('button',{name:'继续问诊',exact:true}).click()
+ await page.locator('.linked-report summary').waitFor()
+ assert.ok(page.url().includes(reportVisit.id))
+ await page.setViewportSize({width:1440,height:1024})
+ page=pages.doctor
+ await nav('问诊处理')
+ await page.reload()
+ await page.getByRole('button',{name:/^待接诊/}).click()
+ await page.locator('.conversation-item').filter({hasText:'体检报告咨询'}).click()
+ assert.equal(await page.locator('.linked-report').count(),0)
+ await page.getByRole('button',{name:'接诊此问诊',exact:true}).click()
+ await dialog('确认接诊')
+ await page.locator('.linked-report summary').click()
+ assert.match(await page.locator('.linked-report').innerText(),/隔离库服务联动验证/)
+ assert.equal(await page.getByRole('button',{name:'转诊建议',exact:true}).count(),0)
+ await page.screenshot({path:path.join(output,'report-doctor.png')})
+ await page.getByRole('button',{name:'结束问诊',exact:true}).click()
+ await fill('病历摘要与处理意见','完成本次体检报告解读。')
+ await dialog('结束并归档')
+ await page.getByRole('button',{name:'转诊建议',exact:true}).waitFor()
+ mark('手机查看报告、自主关联问诊、接诊后查阅报告、归档病历后开放转诊')
 
  page=pages.admin;await nav('人员与账号');await page.getByRole('button',{name:'新增账号',exact:true}).click();await page.screenshot({path:path.join(output,'server-state-account-form.png'),fullPage:true});for(const[label,value]of [['姓名','浏览器测试账号'],['学号 / 工号','UITEST001'],['班级 / 所属单位','测试班'],['联系方式','未填写']])await fill(label,value);await dialog('保存')
  const temporaryContext=await browser.newContext({viewport:{width:1280,height:900},locale:'zh-CN'}),temporary=await temporaryContext.newPage();await login(temporary,'student','UITEST001');await temporary.locator('.password-notice').waitFor();await temporary.getByRole('button',{name:'立即修改',exact:true}).click();await temporary.screenshot({path:path.join(output,'server-account-security.png'),fullPage:false})
