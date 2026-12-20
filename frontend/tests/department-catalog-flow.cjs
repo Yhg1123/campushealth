@@ -6,12 +6,14 @@ module.exports=async({page,snapshot,output,mark})=>{
  const project=data.examTypes.find(t=>t.id===sample.typeId)
  const doctor=data.users.find(u=>u.id===sample.doctorId)
  await page.getByLabel('体检日期',{exact:true}).fill(sample.date)
+ const period=sample.start<'12:00'?'morning':sample.start<'18:00'?'afternoon':'evening'
+ await page.getByLabel('预约时段',{exact:true}).selectOption(period)
  await page.getByLabel('体检类型',{exact:true}).selectOption(project.id)
  const detail=await page.getByLabel('体检项目详情').innerText()
  assert.ok(detail.includes(project.name)&&detail.includes(project.duration+' 分钟'))
  const response=page.waitForResponse(r=>{
   const url=new URL(r.url()),q=url.searchParams
-  return url.pathname==='/api/appointments/schedules'&&q.get('date')===sample.date&&q.get('doctorId')===doctor.id&&q.get('typeId')===project.id
+  return url.pathname==='/api/appointments/schedules'&&q.get('date')===sample.date&&q.get('doctorId')===doctor.id&&q.get('typeId')===project.id&&q.get('period')===period
  })
  await page.getByLabel('接诊医生',{exact:true}).selectOption(doctor.id)
  assert.equal((await response).status(),200)

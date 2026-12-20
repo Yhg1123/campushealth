@@ -22,3 +22,7 @@ export function slotState(schedule, appointments, today, time = '') {
   if (schedule.date < today || (schedule.date === today && time && schedule.end.slice(0,5) <= time.slice(0,5))) return 'ended'
   return remaining(schedule) ? 'available' : 'full'
 }
+
+export function schedulePeriod(start) {
+  return start<'12:00'?'morning':start<'18:00'?'afternoon':'evening'
+}

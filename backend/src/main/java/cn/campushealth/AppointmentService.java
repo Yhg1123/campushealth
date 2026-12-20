@@ -78,7 +78,7 @@ public class AppointmentService {
         conflict(str(row,"status").equals("待确认"),"该预约当前不可确认。");
         requireOpen(appointment.schedule());
         checkSlot(row,false);
-        db.update("UPDATE appointments SET status='已确认',version=version+1 WHERE id=?",id);
+        db.update("UPDATE appointments SET status='已确认',confirmed_at=?,version=version+1 WHERE id=?",now(),id);
         auth.audit(actor,"确认体检预约",id);
     }
     @Transactional public void cancel(Actor actor,String id,Map<String,Object> request){
@@ -87,7 +87,7 @@ public class AppointmentService {
         if(actor.role().equals("student")&&str(a,"status").equals("已确认")){LocalDateTime cutoff=appointment.schedule().date().minusDays(1).atTime(18,0);conflict(!LocalDateTime.now(ZONE).isAfter(cutoff),"该预约已超过取消截止时间，请联系管理员。");}
         checkSlot(a,true);
         conflict(db.update("UPDATE exam_schedules SET reserved=reserved-1,version=version+1 WHERE id=? AND reserved>0",a.get("schedule_id"))==1,"排班名额记录不一致。");
-        db.update("UPDATE appointments SET status='已取消',reason=?,version=version+1 WHERE id=?",reason,id);auth.audit(actor,"取消体检预约",id);
+        db.update("UPDATE appointments SET status='已取消',cancelled_at=?,reason=?,version=version+1 WHERE id=?",now(),reason,id);auth.audit(actor,"取消体检预约",id);
     }
     double measure(Map<String,Object> request,String key,double min,double max){try{double n=Double.parseDouble(str(request,key));require(Double.isFinite(n)&&n>=min&&n<=max,key+" 超出允许范围。");return n;}catch(NumberFormatException e){throw new ApiException(400,key+" 必须为有效数值。");}}
     @Transactional public void result(Actor actor,String id,Map<String,Object> request){
@@ -96,7 +96,7 @@ public class AppointmentService {
         double height=measure(request,"height",50,250),weight=measure(request,"weight",10,300),systolic=measure(request,"systolic",40,260),diastolic=measure(request,"diastolic",20,200);require(systolic>diastolic,"收缩压必须大于舒张压。");String summary=text(request,"summary",4000);
         db.insert("exam_results",map("appointment_id",id,"doctor_id",actor.id(),"measured_on",date.toString(),"height",height,"weight",weight,"systolic",systolic,"diastolic",diastolic,"summary",summary,"created_at",now()));
         db.insert("health_records",map("id",id("JK"),"student_id",a.get("student_id"),"type","体检结果","title",(a.get("guide_snapshot")==null?db.one("SELECT name FROM exam_types WHERE id=?",schedule.typeId()).get("name"):db.object(db.decode(a.get("guide_snapshot"))).get("typeName")),"record_date",date.toString(),"source_id",id,"operator_name",actor.name(),"summary",summary,"values_json",db.encode(map("height",height,"weight",weight,"systolic",systolic,"diastolic",diastolic))));
-        db.update("UPDATE appointments SET status='已完成',exam_date=?,version=version+1 WHERE id=?",date.toString(),id);
+        db.update("UPDATE appointments SET status='已完成',completed_at=?,exam_date=?,version=version+1 WHERE id=?",now(),date.toString(),id);
         // A completed appointment keeps its historical consumption but is no longer an active duplicate lock.
         checkSlot(a,true);
         auth.audit(actor,"录入体检结果并归档",id);

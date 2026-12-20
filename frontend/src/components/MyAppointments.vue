@@ -5,7 +5,7 @@ import StatusTag from './StatusTag.vue'
 import CheckupGuide from './CheckupGuide.vue'
 import {state,DEMO_DAY,navigate} from '../store'
 import {checkupGuide} from '../checkup-guide.mjs'
-import {appointmentWindow} from '../appointment-utils.mjs'
+import {appointmentWindow,appointmentProgress} from '../appointment-utils.mjs'
 import {dateLabel,weekday} from '../booking-utils.mjs'
 
 const props=defineProps({appointments:{type:Array,default:()=>[]},appointmentId:String})
@@ -23,7 +23,7 @@ const entries=computed(()=>props.appointments.map(appointment=>{
 const matches=(entry,key)=>key==='all'||key==='upcoming'&&entry.window.upcoming||key===entry.appointment.status
 const filters=computed(()=>[
  {id:'all',label:'全部预约'}, {id:'upcoming',label:'待参加'}, {id:'待确认',label:'待确认'},
- {id:'已完成',label:'已完成'}, {id:'已取消',label:'已取消'}
+ {id:'已确认',label:'已确认'}, {id:'已完成',label:'已完成'}, {id:'已取消',label:'已取消'}
 ].map(item=>({...item,count:entries.value.filter(entry=>matches(entry,item.id)).length})))
 const filtered=computed(()=>{
  const query=search.value.trim().toLowerCase()
@@ -73,6 +73,13 @@ const dateParts=value=>value?{month:Number(value.slice(5,7)),day:Number(value.sl
    </aside>
    <section ref="detailArea" class="appointment-detail" aria-label="选中预约详情" :data-selected-appointment="selected.appointment.id">
     <div class="appointment-detail-toolbar"><span><UiIcon name="calendar" :size="15"/>{{selected.guide.date?dateLabel(selected.guide.date):'体检日期待安排'}}<small>{{timingLabel(selected)}}</small></span><button type="button" class="link-button appointment-back" @click="listArea?.scrollIntoView({block:'start'})">返回预约列表</button></div>
+    <ol class="visit-progress" aria-label="预约进度" aria-live="polite">
+     <li v-for="step in appointmentProgress(selected.appointment)" :key="step.label"
+         :class="{pending:step.pending,cancelled:step.label==='已取消'}">
+      <strong>{{step.label}}</strong>
+      <span>{{step.pending?'等待管理员处理':step.at||'时间未记录'}}</span>
+     </li>
+    </ol>
     <CheckupGuide :appointment="selected.appointment"/>
     <div class="appointment-management">
      <div class="appointment-management-main"><div><strong>{{selected.window.cancellationClosed?'已超过自行取消期限':selected.appointment.status==='已取消'?'本次预约已取消':selected.appointment.status==='已完成'?'本次体检已归档':'需要调整安排？'}}</strong><p v-if="selected.window.cancellationClosed">需要调整或核对进度，请联系服务科室或管理员。</p><p v-else-if="selected.window.canCancel">{{selected.appointment.status==='已确认'?`可在 ${selected.window.cancelDeadline.slice(0,16)} 前取消。`:'待确认预约可取消，取消后释放本次名额。'}}</p><p v-else>可以在健康档案查看已有记录，或重新选择体检时段。</p></div><div class="appointment-management-actions"><a v-if="phone" class="btn btn-small" :href="'tel:'+phone"><UiIcon name="phone" :size="14"/>联系科室</a><button v-if="selected.window.canCancel" class="btn btn-small appointment-cancel" type="button" @click="emit('cancel',selected.appointment)">取消预约</button><button v-if="selected.appointment.status==='已完成'&&state.records.some(r=>r.sourceId===selected.appointment.id)" type="button" class="btn btn-small" @click="navigate('records',{source:selected.appointment.id})">查看档案</button></div></div>
@@ -86,6 +93,13 @@ const dateParts=value=>value?{month:Number(value.slice(5,7)),day:Number(value.sl
 </template>
 
 <style scoped>
+.visit-progress{display:flex;list-style:none;margin:0 0 14px;padding:14px 12px;border:1px solid #dbe8ef;border-radius:10px;background:#f6fafc}
+.visit-progress li{position:relative;flex:1;min-width:0;padding-top:17px;text-align:center;color:#13765d}
+.visit-progress li:before{content:'';position:absolute;left:calc(50% - 5px);top:0;width:10px;height:10px;border-radius:50%;background:currentColor}
+.visit-progress li:not(:first-child):after{content:'';position:absolute;right:calc(50% + 10px);top:4px;width:calc(100% - 20px);border-top:2px solid #b8d8d4}
+.visit-progress li.pending{color:#90600d}.visit-progress li.cancelled{color:#9a4444}
+.visit-progress strong,.visit-progress span{display:block;font-size:12px}
+.visit-progress span{color:#556980;font-size:11px;margin-top:4px;font-variant-numeric:tabular-nums}
 .my-appointments{padding:20px 24px 24px;min-width:0}
 .my-appointments-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px;flex-wrap:wrap}.my-appointments-tools>.btn{font-size:12px;min-height:35px;padding:8px 12px;flex:none}.appointment-filters{display:flex;gap:5px;flex-wrap:wrap}.appointment-filters button{display:flex;align-items:center;gap:6px;min-height:34px;padding:7px 10px;border:1px solid transparent;border-radius:7px;color:#7a8ca5;background:#f6f8fc;font-size:11px;cursor:pointer}.appointment-filters button.active{color:#3270d3;border-color:#cfdef8;background:#edf4ff}.appointment-filters button>span{font-size:10px;color:#99a9be}.appointment-filters button.active>span{color:#5684c8}.appointment-search{display:flex;align-items:center;gap:7px;width:230px;max-width:100%;padding:0 10px;border:1px solid #e1e8f3;border-radius:7px;color:#90a4bd}.appointment-search:focus-within{border-color:#87acec}.appointment-search input{width:100%;min-width:0;height:34px;min-height:0;padding:0;border:0;outline:0;border-radius:0;font-size:11px;color:#58708e;background:transparent}.appointment-search input:focus{box-shadow:none}
 .my-appointments-layout{display:grid;grid-template-columns:minmax(275px,.8fr) minmax(0,1.45fr);align-items:start;gap:20px}.appointments-sidebar{min-width:0;position:sticky;top:83px}.appointment-list-caption{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:10px;color:#9aa8bb;padding:0 2px 10px}.appointment-list-caption small{font-size:10px;white-space:nowrap}.appointment-cards{display:grid;align-content:start;gap:10px;max-height:calc(100dvh - 290px);min-height:270px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:1px 3px 2px 1px}.appointment-card{display:flex;align-items:flex-start;gap:13px;width:100%;padding:17px 15px;text-align:left;border:1px solid #e1e8f3;border-radius:10px;background:#fff;cursor:pointer;min-width:0}.appointment-card:hover{border-color:#bad0f4}.appointment-card.selected{border-color:#85acec;background:#f3f7ff;box-shadow:inset 3px 0 #3e7bea}.appointment-date-block{width:49px;flex:none;padding:7px 0 6px;border:1px solid #e4ebf6;border-radius:8px;display:flex;flex-direction:column;align-items:center;line-height:1.3;background:#f7faff;color:#6c89ae}.appointment-date-block>span{font-size:10px}.appointment-date-block strong{font-size:24px;color:#3467ad;margin:2px 0;font-weight:650}.appointment-date-block small{font-size:9px}.appointment-card.past .appointment-date-block{background:#f6f7fa;border-color:#e9edf3;color:#95a0b0}.appointment-card.past .appointment-date-block strong{color:#7c8da4}.appointment-card-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}.appointment-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.appointment-card-top>strong{font-size:13px;color:#345271;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.appointment-card-top>svg{flex:none;color:#437fdf}.appointment-card-time{font-size:12px;color:#5b7ca4;font-weight:550}.appointment-card-location{display:flex;align-items:center;gap:4px;color:#94a4b9;font-size:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.appointment-card-location>svg{flex:none}.appointment-card-foot{display:flex;justify-content:space-between;gap:5px;align-items:center;margin-top:3px}.appointment-card-foot :deep(.status-tag){font-size:9px;padding:2px 6px}.appointment-card-foot>small{font-size:9px;color:#98a6b9}

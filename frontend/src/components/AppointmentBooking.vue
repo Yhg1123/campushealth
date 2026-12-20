@@ -5,14 +5,14 @@ import CheckupGuide from './CheckupGuide.vue'
 import UiIcon from './UiIcon.vue'
 import DoctorVisitStatus from './DoctorVisitStatus.vue'
 import { state, hospitalName, typeName, userName, routeQuery, navigate } from '../store'
-import { addDays, dateLabel, weekday, remaining, slotState } from '../booking-utils.mjs'
+import { addDays, dateLabel, weekday, remaining, slotState, schedulePeriod } from '../booking-utils.mjs'
 import { buildBookingBoard } from '../booking-board.mjs'
 
 const props = defineProps({ schedules: {type:Array,default:()=>[]}, appointments: {type:Array,default:()=>[]}, today: String })
 const emit = defineEmits(['book'])
 const hospital = ref(''), examType = ref(''), selectedDate = ref(''), selectedId = ref(''), rangeStart = ref(props.today)
 const view = ref('overview'), availableOnly = ref(false)
-const doctorFilter=ref(''), datePinned=ref(false)
+const period=ref(''), doctorFilter=ref(''), datePinned=ref(false)
 const requestedDoctor=computed(()=>routeQuery.value.doctor||doctorFilter.value)
 const attendance=computed(()=>new Map(state.doctorAvailability.map(d=>[d.id,d])))
 function dutyText(id){
@@ -28,7 +28,7 @@ watch(doctors,list=>{if(!list.some(u=>u.id===doctorFilter.value))doctorFilter.va
 const project=computed(()=>state.examTypes.find(t=>t.id===examType.value))
 const doctorSlots=computed(()=>props.schedules.filter(s=>!requestedDoctor.value||s.doctorId===requestedDoctor.value))
 const availableTypes = computed(() => state.examTypes.filter(t=>t.enabled&&(!hospital.value||props.schedules.some(s=>s.hospitalId===hospital.value&&s.typeId===t.id))))
-const filtered = computed(() => doctorSlots.value.filter(s => (!hospital.value || s.hospitalId===hospital.value) && (!examType.value || s.typeId===examType.value)))
+const filtered = computed(() => doctorSlots.value.filter(s => (!period.value||schedulePeriod(s.start)===period.value) && (!hospital.value || s.hospitalId===hospital.value) && (!examType.value || s.typeId===examType.value)))
 const availability = s => slotState(s,props.appointments,props.today,state.serverTime || '')
 const dateMap = computed(() => {
   const map = new Map()
@@ -43,14 +43,14 @@ const days = computed(() => Array.from({length:7},(_,i)=>{
 }))
 const dailyResults=ref(null), queryError=ref(''), retry=ref(0)
 const daySlots=computed(()=>dailyResults.value??filtered.value.filter(s=>s.date===selectedDate.value))
-watch([selectedDate,examType,hospital,requestedDoctor,()=>props.schedules,retry],async([date,typeId,hospitalId,doctorId],_,onCleanup)=>{
+watch([selectedDate,examType,hospital,requestedDoctor,period,()=>props.schedules,retry],async([date,typeId,hospitalId,doctorId],_,onCleanup)=>{
   let current=true
   onCleanup(()=>{current=false})
   dailyResults.value=null
   queryError.value=''
   if(!date)return
   try{
-    const params=new URLSearchParams({date,typeId,hospitalId,doctorId})
+    const params=new URLSearchParams({date,typeId,hospitalId,doctorId,period:period.value})
     const slots=await api('/appointments/schedules?'+params)
     if(!current)return
     dailyResults.value=slots
@@ -63,9 +63,9 @@ const displayedSlots = computed(() => daySlots.value.filter(s=>!availableOnly.va
 const board = computed(() => buildBookingBoard(displayedSlots.value))
 const availableCount = computed(() => daySlots.value.filter(s=>availability(s)==='available').length)
 const groups = computed(() => [
-  {name:'上午',icon:'clock',slots:displayedSlots.value.filter(s=>s.start<'12:00')},
-  {name:'下午',icon:'clock',slots:displayedSlots.value.filter(s=>s.start>='12:00'&&s.start<'18:00')},
-  {name:'晚间',icon:'clock',slots:displayedSlots.value.filter(s=>s.start>='18:00')}
+  {name:'上午',icon:'clock',slots:displayedSlots.value.filter(s=>schedulePeriod(s.start)==='morning')},
+  {name:'下午',icon:'clock',slots:displayedSlots.value.filter(s=>schedulePeriod(s.start)==='afternoon')},
+  {name:'晚间',icon:'clock',slots:displayedSlots.value.filter(s=>schedulePeriod(s.start)==='evening')}
 ].filter(group=>group.slots.length))
 const selected = computed(() => daySlots.value.find(s=>s.id===selectedId.value))
 const canBook = computed(() => selected.value && availability(selected.value)==='available')
@@ -89,11 +89,11 @@ function shiftRange(delta) {
   const next=addDays(rangeStart.value,delta)
   rangeStart.value=next<props.today?props.today:next
 }
-function reset() { doctorFilter.value='';datePinned.value=false;if(routeQuery.value.doctor||routeQuery.value.hospital||routeQuery.value.type||routeQuery.value.schedule)navigate('appointments');hospital.value='';examType.value='';availableOnly.value=false;selectedId.value='';rangeStart.value=props.today;nearest() }
+function reset() { period.value='';doctorFilter.value='';datePinned.value=false;if(routeQuery.value.doctor||routeQuery.value.hospital||routeQuery.value.type||routeQuery.value.schedule)navigate('appointments');hospital.value='';examType.value='';availableOnly.value=false;selectedId.value='';rangeStart.value=props.today;nearest() }
 function choose(slot) { if(availability(slot)==='available')selectedId.value=slot.id }
 function book() { if(canBook.value)emit('book',selected.value) }
 function statusText(slot) { return {available:`余 ${remaining(slot)} 个名额`,booked:'已预约',completed:'已完成',full:'已满额',ended:'已结束',closed:'已关闭'}[availability(slot)] }
-watch([hospital,examType,doctorFilter],()=>{selectedId.value='';if(datePinned.value)return;rangeStart.value=props.today;selectedDate.value='';nearest()})
+watch([hospital,examType,doctorFilter,period],()=>{selectedId.value='';if(datePinned.value)return;rangeStart.value=props.today;selectedDate.value='';nearest()})
 watch(availableTypes,types=>{if(examType.value&&!types.some(t=>t.id===examType.value))examType.value=''}, {deep:true})
 watch([filtered,()=>props.appointments,()=>state.serverTime],()=>{
   if(!selectedDate.value)nearest()
@@ -110,6 +110,7 @@ watch(()=>[routeQuery.value.doctor,routeQuery.value.hospital,routeQuery.value.sc
       <label class="filter-field">校内科室<select v-model="hospital" aria-label="校内科室"><option value="">全部科室</option><option v-for="h in state.hospitals.filter(h=>h.enabled&&h.kind==='campus')" :key="h.id" :value="h.id">{{h.name}}</option></select></label>
       <label class="filter-field">体检类型<select v-model="examType" aria-label="体检类型"><option value="">全部体检类型</option><option v-for="t in availableTypes" :key="t.id" :value="t.id">{{t.name}}</option></select></label>
       <label v-if="!routeQuery.doctor" class="filter-field">接诊医生<select v-model="doctorFilter" aria-label="接诊医生"><option value="">全部医生</option><option v-for="d in doctors" :key="d.id" :value="d.id">{{d.name}} · {{hospitalName(d.hospitalId)}}</option></select></label>
+      <label class="filter-field">预约时段<select v-model="period" aria-label="预约时段"><option value="">全天</option><option value="morning">上午 · 12 点前</option><option value="afternoon">下午 · 12 至 18 点</option><option value="evening">晚间 · 18 点起</option></select></label>
       <button class="btn" type="button" @click="reset">重置选择</button>
       <p class="booking-filter-hint"><UiIcon name="shield" :size="16"/>仅展示已开放的体检安排</p>
     </div>

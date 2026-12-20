@@ -16,12 +16,13 @@ public class ScheduleQueryController {
     @GetMapping("/schedules")
     public Object schedules(@RequestAttribute Actor actor, @RequestParam(defaultValue="") String date,
                             @RequestParam(defaultValue="") String typeId, @RequestParam(defaultValue="") String hospitalId,
-                            @RequestParam(defaultValue="") String doctorId) {
+                            @RequestParam(defaultValue="") String doctorId,
+                            @RequestParam(defaultValue="") String period) {
         actor.require("student");
         LocalDate day;
         try { day = LocalDate.parse(date); }
         catch (DateTimeParseException e) { throw new ApiException(400,"请选择有效的体检日期。"); }
         ApiException.require(!day.isBefore(Database.today()),"不能查询过去的体检排班。");
-        return repository.publishedSchedules(day,typeId,hospitalId,doctorId);
+        return repository.publishedSchedules(day,typeId,hospitalId,doctorId,period);
     }
 }

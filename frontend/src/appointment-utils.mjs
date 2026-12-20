@@ -13,3 +13,13 @@ export function appointmentWindow(appointment={}, guide={}, schedule={}, today='
   return {active,ended,upcoming:active&&!ended&&!!guide.date,canCancel,cancelDeadline,
     cancellationClosed:appointment.status==='已确认'&&pastDeadline}
 }
+
+export function appointmentProgress(appointment) {
+  const {status,createdAt,confirmedAt,cancelledAt,completedAt}=appointment
+  const steps=[{label:'已提交',at:createdAt}]
+  if(status==='待确认') steps.push({label:'待确认',pending:true})
+  if(confirmedAt||status==='已确认'||status==='已完成') steps.push({label:'已确认',at:confirmedAt})
+  if(status==='已取消') steps.push({label:'已取消',at:cancelledAt})
+  if(status==='已完成') steps.push({label:'已完成',at:completedAt})
+  return steps
+}

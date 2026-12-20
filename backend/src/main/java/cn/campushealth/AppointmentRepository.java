@@ -10,8 +10,11 @@ import org.springframework.stereotype.Repository;
 public class AppointmentRepository {
     private final Database db;
 
-    public AppointmentRepository(Database db) {
+    private final ExamCatalogCache cache;
+
+    public AppointmentRepository(Database db, ExamCatalogCache cache) {
         this.db = db;
+        this.cache = cache;
     }
 
     public record ExamType(String id, String name, String description, int duration,
@@ -23,9 +26,15 @@ public class AppointmentRepository {
 
     public record Appointment(String id, String studentId, String scheduleId, String status,
                               String reason, String createdAt, String examDate, Object guide,
-                              boolean isSimulated, String resultDoctorId, int version) {}
+                              boolean isSimulated, String resultDoctorId, int version,
+                              String confirmedAt, String cancelledAt, String completedAt) {}
 
     public List<ExamType> examTypes() {
+        return cache.read(() -> db.jdbc.query("SELECT id,version FROM exam_types ORDER BY id",
+                (rs,n) -> rs.getString("id")+":"+rs.getInt("version")), this::loadTypes);
+    }
+
+    private List<ExamType> loadTypes() {
         return db.jdbc.query("""
                 SELECT id, name, description, duration, preparation, service_flow, enabled, version
                 FROM exam_types ORDER BY id
@@ -46,7 +55,17 @@ public class AppointmentRepository {
                 rs.getString("notes"), rs.getInt("version")));
     }
 
-    public List<Map<String,Object>> publishedSchedules(LocalDate date, String typeId, String hospitalId, String doctorId) {
+    static String periodCondition(String period) {
+        return switch (period) {
+            case "" -> "";
+            case "morning" -> " AND s.start_time < '12:00'";
+            case "afternoon" -> " AND s.start_time >= '12:00' AND s.start_time < '18:00'";
+            case "evening" -> " AND s.start_time >= '18:00'";
+            default -> throw new ApiException(400,"请选择有效的排班时段。");
+        };
+    }
+
+    public List<Map<String,Object>> publishedSchedules(LocalDate date, String typeId, String hospitalId, String doctorId, String period) {
         // Keep full slots visible so the calendar can distinguish them from missing schedules.
         var sql = new StringBuilder("""
                 SELECT s.id, s.hospital_id AS hospitalId, s.type_id AS typeId,
@@ -63,6 +82,7 @@ public class AppointmentRepository {
                 """);
         var args = new ArrayList<Object>();
         args.add(date);
+        sql.append(periodCondition(period));
         if (!typeId.isBlank()) { sql.append(" AND s.type_id=?"); args.add(typeId); }
         if (!hospitalId.isBlank()) { sql.append(" AND s.hospital_id=?"); args.add(hospitalId); }
         if (!doctorId.isBlank()) { sql.append(" AND s.doctor_id=?"); args.add(doctorId); }
@@ -93,7 +113,8 @@ public class AppointmentRepository {
         // The booking guide is a snapshot. A later service rename must not change it.
         return db.jdbc.query("""
                 SELECT a.id, a.student_id, a.schedule_id, a.status, a.reason, a.created_at,
-                       a.exam_date, a.guide_snapshot, a.is_simulated, er.doctor_id, a.version
+                       a.exam_date, a.guide_snapshot, a.is_simulated, er.doctor_id, a.version,
+                       a.confirmed_at, a.cancelled_at, a.completed_at
                 FROM appointments a
                 LEFT JOIN exam_results er ON er.appointment_id = a.id
                 """ + scope + " ORDER BY a.created_at DESC, a.id DESC",
@@ -101,6 +122,9 @@ public class AppointmentRepository {
                         rs.getString("schedule_id"), rs.getString("status"), rs.getString("reason"),
                         Database.format(rs.getTimestamp("created_at")), rs.getString("exam_date"),
                         db.decode(rs.getString("guide_snapshot")), rs.getBoolean("is_simulated"),
-                        rs.getString("doctor_id"), rs.getInt("version")), args);
+                        rs.getString("doctor_id"), rs.getInt("version"),
+                        Database.format(rs.getTimestamp("confirmed_at")),
+                        Database.format(rs.getTimestamp("cancelled_at")),
+                        Database.format(rs.getTimestamp("completed_at"))), args);
     }
 }
