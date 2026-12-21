@@ -63,7 +63,30 @@ const consultationTitle=c=>c?.isSimulated?'案例沟通 · '+String(c.subject||'
 watch(reviewStatus,()=>{page.value=1;reviewDetail.value=null})
 watch(currentPage,()=>{reviewDetail.value=null;reviewError.value=''})
 function accept(c){confirmAction('接诊确认',`接诊后，你将成为“${consultationTitle(c)}”的负责医生。`,async()=>{await acceptConsultation(c);selectConversation(c.id)},'确认接诊')}
-function finish(c){openForm({title:'结束问诊并归档',description:'结束后问诊仅可查看。病历摘要将同步加入该学生的健康档案。',fields:[{key:'summary',label:'病历摘要与处理意见',type:'textarea',required:true,wide:true,rows:5}],submitText:'结束并归档',onSubmit:async v=>{await endConsultation(c,v.summary);selectConversation(c.id)}})}
+// 问诊归档常用语只补充处理意见，病历内容由负责医生核对后提交。
+const summaryField={
+ key:'summary',label:'病历摘要与处理意见',type:'textarea',required:true,wide:true,maxlength:4000,
+ placeholder:'请填写本次问诊的主要情况和处理意见，可选择上方常用语补充。',
+ phraseLabel:'归档常用语',
+ phrases:[
+  {label:'记录变化',text:'请记录不适出现的时间、持续时长和变化情况。'},
+  {label:'补充病史',text:'请补充与本次问诊相关的既往病史和过敏史。'},
+  {label:'整理用药',text:'请整理近期用药记录，注明药名、用量和使用时间。'},
+  {label:'携带报告',text:'就诊时请携带相关检查报告。'},
+  {label:'线下面诊',text:'建议到校医院面诊，进一步了解情况。'},
+  {label:'复诊反馈',text:'复诊时请说明上次问诊后的变化和仍需解决的问题。'}
+ ]
+}
+function finish(c,draft){
+ const reviewing=draft!==undefined
+ openForm({
+  title:reviewing?'审核智能摘要草稿':'结束问诊并归档',
+  description:reviewing?'请根据实际问诊核对内容，修正后再归档。智能生成的内容不能替代医生判断。':'结束后问诊仅可查看。请核对摘要和处理意见，归档后将同步至学生健康档案。',
+  fields:[{...summaryField,rows:reviewing?10:5}],values:{summary:draft??''},
+  submitText:reviewing?'确认摘要并归档':'结束并归档',
+  onSubmit:async v=>{await endConsultation(c,v.summary);selectConversation(c.id)}
+ })
+}
 function openReview(s){reviewDetail.value=s;reviewComment.value=s.comment||'';reviewError.value=''}
 // 功能模块 · 健康问卷审核与退回修改功能开发
 function review(approve){const s=reviewDetail.value;reviewError.value='';if(!s||s.status!=='待审核'){reviewError.value='该提交已经审核。';return}if(!approve&&!reviewComment.value.trim()){reviewError.value='退回时请填写审核意见。';return}confirmAction(approve?'确认通过审核':'确认退回问卷',approve?'服务端将按原问卷快照和当前有效评分规则生成评估。':'退回后保留历史回答，学生可重新填写。',async()=>{await reviewSubmissionApi(s,approve,reviewComment.value);reviewDetail.value=null},approve?'通过审核':'确认退回')}
@@ -71,7 +94,13 @@ function recordResult(a){const copy={...a};openForm({title:'录入体检结果',
 function surveyTitle(id){return state.surveys.find(q=>q.id===id)?.title||'健康问卷'}
 function answerText(value){const clean=item=>String(item||'').replace(/^课程模拟回答：\s*/,'').replace(/；不代表组员实际情况。$/,'');return Array.isArray(value)?value.map(clean).join('、')||'未填写（选填）':value?clean(value):'未填写（选填）'}
 
-function aiDraft(c){confirmAction('生成智能问诊摘要','将本次问诊文字发送至深度求索。系统会移除已登记姓名、账号、手机号等身份信息；生成后请核对和编辑，确认归档才会保存为病历。',async()=>{const result=await generateAiDraft(c);openForm({title:'审核智能摘要草稿',description:'请根据实际问诊核对内容，修正后再归档。智能生成的内容不能替代医生判断。',fields:[{key:'summary',label:'病历摘要与处理意见',type:'textarea',required:true,wide:true,rows:10,maxlength:4000}],values:{summary:result.text},submitText:'确认摘要并归档',onSubmit:async v=>{await endConsultation(c,v.summary);selectConversation(c.id)}});return false},'生成草稿')}
+function aiDraft(c){
+ confirmAction('生成智能问诊摘要','将本次问诊文字发送至深度求索。系统会移除已登记姓名、账号、手机号等身份信息；生成后请核对和编辑，确认归档才会保存为病历。',async()=>{
+  const result=await generateAiDraft(c)
+  finish(c,result.text)
+  return false
+ },'生成草稿')
+}
 </script>
 <template>
  <div v-if="!['account','overview'].includes(currentPage)&&(!mobile||reviewDetail)" class="page-heading"><div><h1>{{titles[currentPage]}}</h1><p>{{descriptions[currentPage]}}</p></div><div class="heading-actions"><span class="date-pill"><UiIcon name="calendar" :size="16"/>今天 · {{demoDateLabel}}</span><button v-if="reviewDetail" class="btn" @click="reviewDetail=null">返回审核列表</button></div></div>

@@ -33,11 +33,11 @@ async function toggle(option) {
 <template>
   <div class="field phrase-field" :class="{wide: field.wide}">
     <div class="phrase-heading">
-      <label :for="inputId">{{field.label}}</label>
+      <label :for="inputId">{{field.label}}<b v-if="field.required" class="required" aria-hidden="true"> *</b></label>
       <span>常用语可多选，再点取消</span>
       <span class="count">{{value.length}} / {{limit}}</span>
     </div>
-    <div class="phrases" role="group" :aria-label="field.label+'常用语'">
+    <div class="phrases" role="group" :aria-label="field.phraseLabel || field.label+'常用语'">
       <button v-for="option in options" :key="option.text" type="button"
         :aria-pressed="option.selected" :disabled="disabled || option.tooLong"
         :title="option.text" @click="toggle(option)">
@@ -46,7 +46,7 @@ async function toggle(option) {
       </button>
     </div>
     <textarea :id="inputId" ref="input" v-model="value" :rows="field.rows || 3"
-      :placeholder="field.placeholder" :maxlength="limit" :disabled="disabled"></textarea>
+      :placeholder="field.placeholder" :maxlength="limit" :required="field.required" :disabled="disabled"></textarea>
     <small v-if="options.some(o => o.tooLong)" role="status">剩余字数不足，无法添加灰色的常用语。</small>
   </div>
 </template>
