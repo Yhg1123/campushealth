@@ -9,10 +9,11 @@ module.exports=async({page,booking,snapshot,output,fill,dialog,mark})=>{
  await detail.getByLabel('体检服务指引',{exact:true}).waitFor()
  assert.ok((await detail.innerText()).includes(booking.guide.checkinLocation||booking.guide.hospitalName))
  assert.ok((await detail.innerText()).includes(booking.guide.start))
+ assert.ok((await detail.innerText()).includes('预约编号 '+booking.appointmentNumber))
  const search=page.getByLabel('搜索我的预约',{exact:true})
  const another=(await snapshot()).appointments.find(a=>a.id!==booking.id)
  if(another){await search.fill(another.id);await page.locator(`[data-appointment-id="${another.id}"]`).click();assert.equal(await search.inputValue(),another.id,'选择搜索结果后应保留检索条件')}
- await search.fill(booking.id);assert.equal(await page.locator('[data-appointment-id]').count(),1)
+ await search.fill(booking.appointmentNumber);assert.equal(await page.locator('[data-appointment-id]').count(),1)
  await search.fill('没有这种体检安排');await page.getByRole('heading',{name:'暂无符合条件的预约',exact:true}).waitFor();await page.getByRole('button',{name:'查看全部预约',exact:true}).click()
  await page.getByRole('group',{name:'筛选我的预约'}).getByRole('button',{name:/^待参加/}).click();assert.equal(await page.locator(`[data-appointment-id="${booking.id}"]`).count(),1)
  await page.getByRole('group',{name:'筛选我的预约'}).getByRole('button',{name:/^全部预约/}).click()

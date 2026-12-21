@@ -11,8 +11,9 @@ import static cn.campushealth.Database.*;
 
 @Component @Order(200)
 public class CampusServiceExamples implements ApplicationRunner {
+    private final AppointmentNumbers numbers;
     final Database db;final AuthService auth;final CheckupGuide guides;final ReferralService referrals;
-    public CampusServiceExamples(Database db,AuthService auth,CheckupGuide guides,ReferralService referrals){this.db=db;this.auth=auth;this.guides=guides;this.referrals=referrals;}
+    public CampusServiceExamples(Database db,AppointmentNumbers numbers,AuthService auth,CheckupGuide guides,ReferralService referrals){this.db=db;this.numbers=numbers;this.auth=auth;this.guides=guides;this.referrals=referrals;}
     @Override @Transactional public void run(ApplicationArguments args){
         String key="campus-service-examples-v1";if(db.count("SELECT COUNT(*) FROM data_packages WHERE package_key=?",key)>0)return;
         var doctor=db.optional("SELECT * FROM sys_users WHERE role='doctor' AND enabled=TRUE AND hospital_id='H001' ORDER BY CASE WHEN id='S001' THEN 0 ELSE 1 END,id LIMIT 1");if(doctor==null)return;
@@ -34,7 +35,7 @@ public class CampusServiceExamples implements ApplicationRunner {
         }
         if(db.count("SELECT COUNT(*) FROM sys_users WHERE id='S002' AND role='student' AND enabled=TRUE")>0){
             db.insert("exam_schedules",map("id","CS_DEMO_FULL","hospital_id","H001","type_id","E002","exam_date",days.get(0).toString(),"start_time","11:30","end_time","12:00","capacity",1,"reserved",1,"status","开放","doctor_id",doctorId,"checkin_location","校医院前台","notes","课程模拟：展示已满额状态。"));
-            db.insert("appointments",map("id","CYY_FULL","student_id","S002","schedule_id","CS_DEMO_FULL","status","已确认","created_at",now(),"is_simulated",true,"guide_snapshot",db.encode(guides.forSchedule("CS_DEMO_FULL"))));
+            numbers.insert(map("id","CYY_FULL","student_id","S002","schedule_id","CS_DEMO_FULL","status","已确认","created_at",now(),"is_simulated",true,"guide_snapshot",db.encode(guides.forSchedule("CS_DEMO_FULL"))));
             db.insert("appointment_slots",map("student_id","S002","schedule_id","CS_DEMO_FULL","appointment_id","CYY_FULL"));
         }
         db.insert("data_packages",map("package_key",key,"description","校内排班、满额预约、归档问诊与院外转诊的模拟流程资料；未修改已有账号和业务。"));auth.audit(null,"安装校园服务流程模拟资料",key);

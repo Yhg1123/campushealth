@@ -41,6 +41,14 @@ try{
  const initial=await admin.get(),students=initial.users.filter(u=>u.role==='学生')
  assert.deepEqual(students.map(s=>s.name).sort(),['翁子衡','徐锦康','冯靖宸','刘勇志','王子煜','陈键'].sort());assert.equal(initial.serverDate,new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date()));assert.match(initial.serverTime,/^\d{2}:\d{2}:\d{2}$/)
  mark('真实MySQL迁移初始化、六位组员资料与密码登录')
+ const numbers=new Set()
+ for(const a of initial.appointments){
+  const slot=initial.schedules.find(s=>s.id===a.scheduleId)
+  assert.ok(a.appointmentNumber.startsWith((slot.date+slot.start).replace(/[-:]/g,'')))
+  assert.match(a.appointmentNumber,/^[0-9]{14,}$/)
+  numbers.add(a.appointmentNumber)
+ }
+ assert.equal(numbers.size,initial.appointments.length)
  const catalogIds=assertDepartmentCatalog(initial)
  assert.ok(catalogIds.length>=100)
  for(const slot of initial.schedules.filter(s=>s.id.startsWith('CAT11_')))assert.ok(!initial.schedules.some(other=>other.id!==slot.id&&other.doctorId===slot.doctorId&&other.date===slot.date&&other.status==='开放'&&other.start<slot.end&&other.end>slot.start),'新增排班不得重复占用同一医生的时间')
@@ -146,6 +154,22 @@ try{
  await cancelTestAppointment((await s1.post('/appointments',{scheduleId:conflictSlot.id})).id)
  await cancelTestAppointment(adjacentId)
  mark('跨科室并发预约拦截时间重叠，首尾相接可约，原预约取消后可重新选择')
+ const parallelSlots=await Promise.all([testSlot('H001','D001','14:00','14:30'),testSlot(otherCampus.hospitalId,otherCampus.doctorId,'14:00','14:30')])
+ const prefix=overlapDate.toISOString().slice(0,10).replaceAll('-','')+'1400'
+ const parallelBookings=await Promise.all([s1,s2].map((c,i)=>c.post('/appointments',{scheduleId:parallelSlots[i].id,appointmentNumber:'忽略客户端编号'})))
+ assert.deepEqual(parallelBookings.map(a=>a.appointmentNumber).sort(),[prefix+'01',prefix+'02'])
+ const firstNumber=parallelBookings[0].appointmentNumber
+ assert.equal((await d1.get()).appointments.find(a=>a.id===parallelBookings[0].id).appointmentNumber,firstNumber)
+ await cancelTestAppointment(parallelBookings[0].id)
+ const rebooked=await s1.post('/appointments',{scheduleId:parallelSlots[0].id})
+ assert.equal(rebooked.appointmentNumber,prefix+'03')
+ const numbered=(await admin.get()).appointments
+ assert.equal(numbered.find(a=>a.id===parallelBookings[0].id).appointmentNumber,firstNumber)
+ assert.equal(numbered.find(a=>a.id===rebooked.id).appointmentNumber,prefix+'03')
+ await cancelTestAppointment(rebooked.id)
+ const second=numbered.find(a=>a.id===parallelBookings[1].id)
+ await s2.post('/appointments/'+second.id+'/cancel',{reason:'隔离测试完成',version:second.version})
+ mark('按体检分钟跨科室并发分配预约编号，三端一致，取消不回收编号')
  // Keep this entire responsibility/guide scenario inside the isolated test schema.
  const serviceType=await admin.post('/admin/types',{name:'服务关联验证',description:'核验项目、准备与到场流程。',duration:35,preparation:'携带身份凭证。',serviceFlow:'等待预约确认\n到指定报到点核验身份\n按现场指引完成检查\n查看健康档案',enabled:true})
  const servicePayload={hospitalId:'H001',typeId:serviceType.id,doctorId:'D001',checkinLocation:'隔离测试报到处',notes:'请先核验预约编号。',date:initial.serverDate,start:'00:00',end:'23:59',capacity:3,status:'开放'}

@@ -10,8 +10,9 @@ import static cn.campushealth.ApiException.*;
 // 功能模块 · 体检预约模块基础开发
 @Service
 public class AppointmentService {
+    private final AppointmentNumbers numbers;
     final Database db;final AuthService auth;final CheckupGuide guides;
-    public AppointmentService(Database db,AuthService auth,CheckupGuide guides){this.db=db;this.auth=auth;this.guides=guides;}
+    public AppointmentService(Database db,AppointmentNumbers numbers,AuthService auth,CheckupGuide guides){this.db=db;this.numbers=numbers;this.auth=auth;this.guides=guides;}
     void version(Map<String,Object> row,Map<String,Object> request){require(request.get("version") instanceof Number,"缺少记录版本，请刷新后重试。");conflict(((Number)row.get("version")).intValue()==((Number)request.get("version")).intValue(),"记录已发生变化，请刷新后重试。");}
     Map<String,Object> schedule(String id){return db.one("SELECT s.*,h.enabled AS hospital_enabled,h.service_kind,t.enabled AS type_enabled,d.enabled AS doctor_enabled,d.hospital_id AS doctor_hospital FROM exam_schedules s JOIN hospitals h ON h.id=s.hospital_id JOIN exam_types t ON t.id=s.type_id LEFT JOIN sys_users d ON d.id=s.doctor_id WHERE s.id=? FOR UPDATE",id);}
     void open(Map<String,Object> s){conflict(str(s,"service_kind").equals("campus"),"院外机构不开放直接预约，请先接受校医院医生检查。");if(s.get("doctor_id")!=null)conflict(bool(s.get("doctor_enabled"))&&str(s,"hospital_id").equals(str(s,"doctor_hospital")),"负责医生当前无法接诊，请联系管理员调整排班。");conflict(str(s,"status").equals("开放")&&bool(s.get("hospital_enabled"))&&bool(s.get("type_enabled")),"排班或关联服务已关闭。");LocalDate date=LocalDate.parse(str(s,"exam_date"));conflict(!date.isBefore(today()),"该排班已过期。");if(date.equals(today()))conflict(LocalTime.now(ZONE).isBefore(LocalTime.parse(str(s,"end_time"))),"该体检时段已结束。");}
@@ -34,8 +35,8 @@ public class AppointmentService {
                 """,actor.id(),s.get("exam_date"),s.get("end_time"),s.get("start_time"))==0,
                 "与已有体检预约时间冲突，请在“我的预约”核对安排或选择其他时段。");
         conflict(db.update("UPDATE exam_schedules SET reserved=reserved+1,version=version+1 WHERE id=? AND reserved<capacity",scheduleId)==1,"该时段名额已满。");
-        String id=id("YY");db.insert("appointments",map("id",id,"student_id",actor.id(),"schedule_id",scheduleId,"status","待确认","reason","","created_at",now(),"guide_snapshot",db.encode(guides.forSchedule(scheduleId))));
-        db.insert("appointment_slots",map("student_id",actor.id(),"schedule_id",scheduleId,"appointment_id",id));auth.audit(actor,"提交体检预约",id);return Map.of("id",id);
+        String id=id("YY");String number=numbers.insert(map("id",id,"student_id",actor.id(),"schedule_id",scheduleId,"status","待确认","reason","","created_at",now(),"guide_snapshot",db.encode(guides.forSchedule(scheduleId))));
+        db.insert("appointment_slots",map("student_id",actor.id(),"schedule_id",scheduleId,"appointment_id",id));auth.audit(actor,"提交体检预约",id);return Map.of("id",id,"appointmentNumber",number);
     }
     Map<String,Object> lockAppointment(String id){var lookup=db.one("SELECT schedule_id FROM appointments WHERE id=?",id);schedule(str(lookup,"schedule_id"));return db.one("SELECT * FROM appointments WHERE id=? FOR UPDATE",id);}
     // 功能模块 · 预约状态流转与名额管理功能开发

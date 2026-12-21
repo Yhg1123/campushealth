@@ -17,10 +17,11 @@ import static cn.campushealth.Database.*;
 @Component
 @org.springframework.core.annotation.Order(0)
 public class SeedLoader implements ApplicationRunner {
+    private final AppointmentNumbers numbers;
     final Database db;final AuthService auth;
     @Value("${campus.initial-password}") String password;
     long offset;
-    public SeedLoader(Database db,AuthService auth){this.db=db;this.auth=auth;}
+    public SeedLoader(Database db,AppointmentNumbers numbers,AuthService auth){this.db=db;this.numbers=numbers;this.auth=auth;}
     String day(Object value){return LocalDate.parse(value.toString().substring(0,10)).plusDays(offset).toString();}
     Timestamp time(Object value){String s=value.toString();if(s.length()==11)s="2026-"+s;return Timestamp.valueOf(LocalDateTime.parse(s.substring(0,16).replace(' ','T')).plusDays(offset));}
     List<Map<String,Object>> items(Map<String,Object> data,String key){return db.objects(data.get(key));}
@@ -38,7 +39,7 @@ public class SeedLoader implements ApplicationRunner {
         for(var t:items(data,"examTypes"))db.insert("exam_types",map("id",t.get("id"),"name",t.get("name"),"description",t.get("description"),"duration",t.get("duration"),"preparation",t.get("preparation"),"enabled",t.get("enabled")));
         for(var s:items(data,"schedules"))db.insert("exam_schedules",map("id",s.get("id"),"hospital_id",s.get("hospitalId"),"type_id",s.get("typeId"),"exam_date",day(s.get("date")),"start_time",s.get("start"),"end_time",s.get("end"),"capacity",s.get("capacity"),"reserved",0,"status",s.get("status")));
         for(var a:items(data,"appointments")){
-            db.insert("appointments",map("id",a.get("id"),"student_id",a.get("studentId"),"schedule_id",a.get("scheduleId"),"status",a.get("status"),"reason",a.get("reason"),"created_at",time(a.get("createdAt")),"exam_date",a.get("examDate")==null?null:day(a.get("examDate"))));
+            numbers.insert(map("id",a.get("id"),"student_id",a.get("studentId"),"schedule_id",a.get("scheduleId"),"status",a.get("status"),"reason",a.get("reason"),"created_at",time(a.get("createdAt")),"exam_date",a.get("examDate")==null?null:day(a.get("examDate"))));
             if(Set.of("待确认","已确认").contains(str(a,"status")))db.insert("appointment_slots",map("student_id",a.get("studentId"),"schedule_id",a.get("scheduleId"),"appointment_id",a.get("id")));
         }
         db.update("UPDATE exam_schedules SET reserved=(SELECT COUNT(*) FROM appointment_slots WHERE schedule_id=exam_schedules.id)");
