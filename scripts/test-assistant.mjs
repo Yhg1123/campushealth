@@ -35,6 +35,12 @@ export async function testAssistant({student,other,doctor,fixture,databaseQuery,
  const failed=await student.post('/consultations',{subject:'AI失败保留与重试验证',content:'AI_FIXTURE_FAIL',aiEnabled:true})
  await wait(async()=>(await read(failed.id)).assistant.status==='failed','provider error');c=await read(failed.id);assert.equal(aiCount(c),0);assert.match(c.assistant.error,/暂时不可用/);assert.equal(c.messages[0].content,'AI_FIXTURE_FAIL')
  await student.post('/ai/consultations/'+failed.id+'/assistant/retry',{},409);await delay(6000);await student.post('/ai/consultations/'+failed.id+'/assistant/retry',{});await wait(async()=>{const c=await read(failed.id);return c.assistant.status==='failed'&&c.assistant.attempts===2},'retry error')
+ const failedSummary='AI异常后人工归档一致性验证。'
+ await doctor.post('/consultations/'+failed.id+'/accept');await doctor.post('/consultations/'+failed.id+'/messages',{content:'医生人工补充回复'});await student.post('/consultations/'+failed.id+'/messages',{content:'学生人工补充'})
+ const failedHistory=await student.get('/consultations/'+failed.id+'/messages');assert.deepEqual(failedHistory.map(m=>m.content),['AI_FIXTURE_FAIL','医生人工补充回复','学生人工补充']);assert.deepEqual(failedHistory.map(m=>m.senderRole),['student','doctor','student']);assert.equal(failedHistory.at(-1).senderName,student.user.name)
+ await doctor.post('/consultations/'+failed.id+'/close',{summary:failedSummary})
+ const failedClosed=await read(failed.id);assert.equal(failedClosed.status,'已结束');assert.equal(failedClosed.summary,failedSummary);assert.equal(failedClosed.assistant.status,'failed');assert.match(failedClosed.assistant.error,/暂时不可用/)
+ const failedRecord=(await student.get('/health-records/S001')).find(r=>r.sourceId===failed.id);assert.ok(failedRecord);assert.equal(failedRecord.type,'健康问诊');assert.equal(failedRecord.title,'AI失败保留与重试验证');assert.equal(failedRecord.summary,failedSummary);assert.equal(failedRecord.operator,doctor.user.name)
  const off=await student.post('/consultations',{subject:'未授权AI不会发送',content:'AI_CONSENT_OFF'})
  await delay(7000);assert.equal((await read(off.id)).aiEnabled,false);assert.ok(!fixture.calls.some(call=>call.messages.at(-1).content.includes('AI_CONSENT_OFF')))
  assert.equal(Number(await databaseQuery(`SELECT COUNT(*) FROM ${schema}.consultation_ai_runs WHERE consultation_id='${created.id}' AND status='done'`)),2)
