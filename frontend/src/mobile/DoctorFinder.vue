@@ -68,6 +68,7 @@ header {margin-bottom:12px}
 header>div,.next-slot span {flex:1;min-width:0}
 h2 {font-size:16px;margin:0}
 header p,.next-slot small,.no-slots {color:#617691;font-size:12px;margin:4px 0 0}
+.visit-now p {white-space:pre-line;overflow-wrap:anywhere}
 .visit-now {background:#eaf9f6;color:#127667;line-height:1.6;padding:11px;border-radius:10px;margin-bottom:9px;font-size:13px}
 .next-slot {border-top:1px solid #eef2fa;text-align:left;padding:12px 0;width:100%;color:#223a5c;font-size:14px}
 .next-slot small {display:block}

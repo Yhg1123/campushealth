@@ -8,10 +8,30 @@ const shift=computed(()=>state.doctorAttendance?.current)
 const history=computed(()=>state.doctorAttendance?.history||[])
 const today=computed(()=>state.serverDate||'')
 const todays=computed(()=>history.value.filter(s=>s.checkedInAt.startsWith(today.value)))
+const visitPhrases=[
+ {label:'按时到诊',text:'请按已确认的预约时间到诊。'},
+ {label:'前台报到',text:'到达后请先到前台报到。'},
+ {label:'出示预约',text:'请出示“我的预约”中的预约编号。'},
+ {label:'携带证件',text:'请携带学生证或校园卡。'},
+ {label:'等候叫号',text:'请在候诊区等候叫号。'},
+ {label:'携带报告',text:'复诊时请带上相关检查报告。'}
+]
 function edit(){
  const s=shift.value,own=state.schedules.find(s=>s.doctorId===currentUser.value.id&&s.date===today.value&&s.end>(state.serverTime||'')&&s.status==='开放')
  const hour=Number((state.serverTime||'08:00').slice(0,2));const endTime=s?.expectedEndAt.slice(11,16)||(own?.end>(state.serverTime||'')?own.end:hour<17?'17:30':'23:59')
- openForm({title:s?'更新接诊安排':'医生签到',description:'发布本次线下接诊时间和地点，学生可在“找医生”查看。到达结束时间后将停止显示在岗，可按实际情况提前签退。',fields:[{key:'location',label:'接诊地点',required:true,wide:true,maxlength:240,placeholder:'请填写楼栋、楼层与诊室，便于学生寻找'},{key:'endTime',label:'预计接诊结束时间',type:'time',required:true,wide:true},{key:'note',label:'接诊说明',type:'textarea',wide:true,maxlength:300,rows:3,placeholder:'例如先在前台报到、按已确认的预约到场；请勿填写学生个人信息'}],values:{location:s?.location||own?.checkinLocation||'',endTime,note:s?.note||''},submitText:s?'保存接诊安排':'确认签到',onSubmit:v=>s?updateDoctorAttendance(s,v):checkInDoctor(v)})
+ openForm({
+  title:s?'更新接诊安排':'医生签到',
+  description:'学生可在“找医生”查看接诊安排。到时自动结束，也可提前签退。',
+  fields:[
+   {key:'location',label:'接诊地点',required:true,wide:true,maxlength:240,placeholder:'请填写楼栋、楼层与诊室，便于学生寻找'},
+   {key:'endTime',label:'预计接诊结束时间',type:'time',required:true,wide:true},
+   {key:'note',label:'接诊说明',type:'textarea',wide:true,maxlength:300,rows:3,phrases:visitPhrases,
+    placeholder:'可选用常用语或直接填写，请勿填写学生个人信息'}
+  ],
+  values:{location:s?.location||own?.checkinLocation||'',endTime,note:s?.note||''},
+  submitText:s?'保存接诊安排':'确认签到',
+  onSubmit:v=>s?updateDoctorAttendance(s,v):checkInDoctor(v)
+ })
 }
 function signOut(){const s=shift.value;if(s)confirmAction('确认签退',`本次接诊地点：${s.location}。签退后学生端将不再显示你在岗，已确认预约仍会保留。`,()=>checkOutDoctor(s),'确认签退')}
 async function refresh(){try{await refreshWorkspace();notify('接诊状态已刷新。')}catch(e){notify(e.message)}}
