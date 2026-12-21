@@ -45,13 +45,14 @@ public class DoctorAttendance {
         // Finalize forgotten past sessions before creating another, retaining their actual end window.
         db.update("UPDATE doctor_attendance SET checked_out_at=expected_end_at,end_reason='expired',version=version+1 WHERE doctor_id=? AND checked_out_at IS NULL AND expected_end_at<=?",actor.id(),Timestamp.valueOf(localNow()));
         String id=id("DA");db.insert("doctor_attendance",map("id",id,"doctor_id",actor.id(),"hospital_id",doctor.get("hospital_id"),"checked_in_at",now(),"expected_end_at",finish,"location",location,"service_note",note));
-        auth.audit(actor,"医生签到",id);return map("id",id);
+        auth.audit(actor,"医生签到",id,"开始在校接诊，预计 "+format(finish)+" 结束");return map("id",id);
     }
     @Transactional public void update(Actor actor,String id,Map<String,Object> body){
         var doctor=lockDoctor(actor);var row=owned(actor,id);version(row,body);
         ApiException.conflict(active(row)&&Objects.equals(doctor.get("hospital_id"),row.get("hospital_id")),"本次接诊已结束或科室已变更，请重新签到。");
-        db.update("UPDATE doctor_attendance SET expected_end_at=?,location=?,service_note=?,version=version+1 WHERE id=?",end(body),text(body,"location",240),note(body),id);
-        auth.audit(actor,"更新接诊安排",id);
+        var finish=end(body);
+        db.update("UPDATE doctor_attendance SET expected_end_at=?,location=?,service_note=?,version=version+1 WHERE id=?",finish,text(body,"location",240),note(body),id);
+        auth.audit(actor,"更新接诊安排",id,"已调整本次接诊安排，预计 "+format(finish)+" 结束");
     }
     @Transactional public void checkOut(Actor actor,String id,Map<String,Object> body){
         actor.require("doctor");db.one("SELECT id FROM sys_users WHERE id=? FOR UPDATE",actor.id());var row=owned(actor,id);version(row,body);

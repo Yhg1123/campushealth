@@ -77,7 +77,7 @@ public class AuthService {
         String token=token(),csrf=token();
         String previous=cookie(request);if(previous.length()==64)db.update("DELETE FROM auth_sessions WHERE token_hash=?",hash(previous));
         db.insert("auth_sessions",map("token_hash",hash(token),"user_id",user.get("id"),"csrf_token",csrf,"expires_at",java.sql.Timestamp.from(Instant.now().plus(Duration.ofHours(8))),"created_at",now()));
-        setCookie(response,token,Duration.ofHours(8));Actor actor=Actor.from(user);audit(actor,"登录系统",actor.id());return map("user",actor.view(),"csrfToken",csrf);
+        setCookie(response,token,Duration.ofHours(8));Actor actor=Actor.from(user);audit(actor,"登录系统",actor.id(),"以"+WorkspaceService.roleLabel(actor.role())+"身份登录校园健康平台");return map("user",actor.view(),"csrfToken",csrf);
     }
     public void logout(HttpServletRequest request,HttpServletResponse response){String token=cookie(request);if(token.length()==64)db.update("DELETE FROM auth_sessions WHERE token_hash=?",hash(token));setCookie(response,"",Duration.ZERO);}
     @Transactional
@@ -92,5 +92,10 @@ public class AuthService {
     @Scheduled(fixedDelay=300000,initialDelay=300000)
     public void purgeExpiredSessions(){db.update("DELETE FROM auth_sessions WHERE expires_at<CURRENT_TIMESTAMP LIMIT 1000");}
     // 功能模块 · 系统管理与操作日志功能完善
-    public void audit(Actor actor,String action,String target){db.insert("operation_logs",map("actor_id",actor==null?null:actor.id(),"operator_name",actor==null?"系统初始化":actor.name(),"action",action,"target",target,"result","成功","occurred_at",now()));}
+    public void audit(Actor actor,String action,String target){audit(actor,action,target,null);}
+    public void audit(Actor actor,String action,String target,String detail){
+        db.insert("operation_logs",map("actor_id",actor==null?null:actor.id(),
+            "operator_name",actor==null?"系统初始化":actor.name(),"action",action,
+            "target",target,"detail",detail,"result","成功","occurred_at",now()));
+    }
 }

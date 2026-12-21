@@ -41,6 +41,9 @@ try{
  const initial=await admin.get(),students=initial.users.filter(u=>u.role==='学生')
  assert.deepEqual(students.map(s=>s.name).sort(),['翁子衡','徐锦康','冯靖宸','刘勇志','王子煜','陈键'].sort());assert.equal(initial.serverDate,new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date()));assert.match(initial.serverTime,/^\d{2}:\d{2}:\d{2}$/)
  mark('真实MySQL迁移初始化、六位组员资料与密码登录')
+ assert.ok(initial.logs.some(l=>l.action==='登录系统'&&l.detail==='以管理员身份登录校园健康平台'))
+ assert.deepEqual((await s1.get()).logs,[])
+ assert.deepEqual((await d1.get()).logs,[])
  const numbers=new Set()
  for(const a of initial.appointments){
   const slot=initial.schedules.find(s=>s.id===a.scheduleId)
@@ -92,7 +95,11 @@ try{
    assert.equal(visit.hospitalId,'H001')
    await admin.post('/admin/hospitals/H002/status',{version:partner.version,enabled:false},409)
    await admin.put('/admin/users/'+assignedId,{...linked,externalHospitalId:''})
-   assert.ok(!(await admin.get()).users.find(u=>u.id===assignedId).externalHospitalId)
+   const afterUnlink=await admin.get()
+   assert.ok(!afterUnlink.users.find(u=>u.id===assignedId).externalHospitalId)
+   const change=afterUnlink.logs.find(l=>l.action==='更新账号'&&l.target===assignedId)
+   assert.ok(change.detail.includes(linked.name)&&change.detail.includes('所属院外机构'))
+   assert.ok(!change.detail.includes(staffPassword)&&!change.detail.includes(linked.phone))
    mark('外聘医生关联、解除、校内接诊边界与协作机构停用保护')
   }
   const assigned=await new Client().login(username,staffPassword)
@@ -271,6 +278,17 @@ try{
  const originalRule=(await admin.get()).rules.find(r=>r.id==='R001')
  assert.equal(assessment.ruleSnapshot.reminderRule.id,'R002')
  assert.equal(assessment.ruleSnapshot.evidence.length,2)
+ const audit=(await admin.get()).logs
+ for(const action of ['提交健康问卷','通过问卷审核']){
+   const event=audit.find(l=>l.action===action&&l.target===submission.id)
+   assert.ok(event.detail.includes(old.title)&&event.detail.includes('第 2 版'))
+   assert.doesNotMatch(event.detail,/测试回答|6至8小时|新版本题干/)
+ }
+ const bookingEvent=audit.find(l=>l.action==='提交体检预约'&&l.target===serviceBooking.id)
+ assert.ok(bookingEvent.detail.includes('服务关联验证')&&bookingEvent.detail.includes(serviceBooking.appointmentNumber))
+ assert.ok(audit.every(l=>l.detail&&l.detail!==l.target))
+ assert.ok(!audit.some(l=>l.detail.includes('仅用于验证问诊和归档')))
+ mark('操作日志仅管理员可见，保留变更项、原问卷和预约信息，排除密码、答卷与问诊正文')
  const protocol={appliesTo:'已审核生活习惯问卷',sourceNote:'自编教学规则',reviewSteps:'核对选项顺序和必答题完整性',revisionNote:'完善适用范围'}
  await admin.put('/admin/rules/R001',{...originalRule,enabled:true},400)
  await admin.put('/admin/rules/R001',{...originalRule,...protocol,type:'风险提示'},400)

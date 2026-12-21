@@ -23,11 +23,11 @@ public class SurveyService {
             if(series.isEmpty()){series=id;version=1;}else{var prior=db.list("SELECT id,version FROM questionnaires WHERE series_code=? ORDER BY id FOR UPDATE",series);require(!prior.isEmpty(),"来源问卷系列不存在。");version=prior.stream().mapToInt(r->((Number)r.get("version")).intValue()).max().orElse(0)+1;}
             db.insert("questionnaires",map("id",id,"series_code",series,"title",title,"description",description,"version",version,"status","草稿","start_date",start.toString(),"end_date",end.toString(),"reviewer_id",reviewer,"assessment_enabled",bool(request.get("assessmentEnabled")),"assessment_method",method));
         }else{
-            var prior=db.one("SELECT * FROM questionnaires WHERE id=? FOR UPDATE",id);conflict(str(prior,"status").equals("草稿"),"已发布问卷不可覆盖，请创建新版本。");
+            var prior=db.one("SELECT * FROM questionnaires WHERE id=? FOR UPDATE",id);version=((Number)prior.get("version")).intValue();conflict(str(prior,"status").equals("草稿"),"已发布问卷不可覆盖，请创建新版本。");
             db.update("UPDATE questionnaires SET title=?,description=?,start_date=?,end_date=?,reviewer_id=?,assessment_enabled=?,assessment_method=? WHERE id=?",title,description,start.toString(),end.toString(),reviewer,bool(request.get("assessmentEnabled")),method,id);
             db.update("DELETE FROM questionnaire_options WHERE question_id IN (SELECT id FROM questionnaire_questions WHERE questionnaire_id=?)",id);db.update("DELETE FROM questionnaire_questions WHERE questionnaire_id=?",id);
         }
-        questions.insertQuestions(id,list);auth.audit(actor,"保存问卷草稿",id);return Map.of("id",id);
+        questions.insertQuestions(id,list);auth.audit(actor,"保存问卷草稿",id,"《"+title+"》第 "+version+" 版，共 "+list.size()+" 题");return Map.of("id",id);
     }
     // 功能模块 · 问卷发布与学生在线填写开发
     @Transactional public void publish(Actor actor,String id){actor.require("admin");var s=db.one("SELECT * FROM questionnaires WHERE id=? FOR UPDATE",id);conflict(str(s,"status").equals("草稿"),"只有草稿可以发布。");require(!LocalDate.parse(str(s,"end_date")).isBefore(today()),"截止日期已过，请先修改草稿。");doctor(str(s,"reviewer_id"));var validated=validateQuestions(views.survey(id).get("questions"));if(str(s,"assessment_method").equals(LifestyleAssessment.METHOD))lifestyle.validate(validated);db.update("UPDATE questionnaires SET status='已关闭' WHERE series_code=? AND status='已发布'",s.get("series_code"));db.update("UPDATE questionnaires SET status='已发布' WHERE id=?",id);auth.audit(actor,"发布问卷 V"+s.get("version"),id);}

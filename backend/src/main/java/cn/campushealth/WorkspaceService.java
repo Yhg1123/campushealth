@@ -151,7 +151,11 @@ public class WorkspaceService {
         result.put("banners",posters.list(actor));
         if(admin)result.put("loginBanners",posters.loginList(true));
         // 功能模块 · 系统管理与操作日志功能完善
-        result.put("logs",admin?rows("SELECT id,operator_name AS operator,action,target,result,occurred_at AS at FROM operation_logs ORDER BY id DESC LIMIT 1000"):List.of());
+        if(admin){
+            var logs=rows("SELECT id,operator_name AS operator,action,target,detail,result,occurred_at AS at FROM operation_logs ORDER BY id DESC LIMIT 1000");
+            AuditDetails.describe(logs,result);
+            result.put("logs",logs);
+        }else result.put("logs",List.of());
         result.put("authorizedStudentIds",allowed);result.put("serverDate",serverNow.toLocalDate().toString());result.put("serverTime",serverNow.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));result.put("currentUser",actor.view());return result;
     }
 }
