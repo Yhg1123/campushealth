@@ -5,7 +5,7 @@ const dayText=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth(
 export const DEMO_DAY=dayText()
 export const dateAfter=n=>{const d=new Date(DEMO_DAY+'T12:00:00');d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 export const demoDateLabel=new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'}).format(new Date())
-const empty=()=>({profile:{id:'',name:'',studentNo:'',className:'',phone:'',gender:'未填写',birth:'',allergy:'',emergency:'',medicalHistory:'',currentConcern:''},users:[],hospitals:[],examTypes:[],schedules:[],appointments:[],consultations:[],healthFollowups:[],records:[],surveys:[],submissions:[],assessments:[],rules:[],banners:[],logs:[],authorizedStudentIds:[],referrals:[],doctorPresence:null,doctorAttendance:null,doctorAvailability:[]})
+const empty=()=>({profile:{id:'',name:'',studentNo:'',className:'',phone:'',gender:'未填写',birth:'',allergy:'',emergency:'',medicalHistory:'',currentConcern:''},users:[],hospitals:[],examTypes:[],schedules:[],appointments:[],consultations:[],healthFollowups:[],records:[],surveys:[],submissions:[],assessments:[],rules:[],banners:[],loginBanners:[],logs:[],authorizedStudentIds:[],referrals:[],doctorPresence:null,doctorAttendance:null,doctorAvailability:[]})
 export const state=reactive(empty()),currentUser=ref(null),role=ref(''),authReady=ref(false),currentPage=ref('login'),routeQuery=ref({}),dataRevision=ref(0),aiStatus=reactive({configured:false,model:'',provider:'DeepSeek'})
 export const storageStatus=reactive({error:'',lastSaved:'',blocked:false}),pendingRequests=ref(0)
 export const roleNames={student:'高校学生',doctor:'医生',admin:'管理员'}

@@ -19,7 +19,7 @@ const answersSurvey=ref('')
 const clinicKind=ref('campus')
 const page=ref(1),search=ref(''),filterRole=ref(''),statusFilter=ref(''),editor=ref(null),editorError=ref('')
 const titles={overview:'管理概览',users:'人员与账号',doctors:'医生管理',hospitals:'校医院科室',types:'体检类型',schedules:'体检排班',appointments:'预约管理',consultations:'问诊管理',records:'健康档案',surveys:'问卷管理',rules:'评估规则',assessments:'评级与风险记录',banners:'活动与海报',audit:'操作日志'}
-const descriptions={overview:'集中查看校园健康服务，关注每一项待办与进展。',users:'学生可自行注册。医生和管理员账号请通过“新增账号”创建并分配。',doctors:'配置医生所属科室与服务分工，查看关联排班和待处理预约。',hospitals:'管理校内科室服务，单独维护医生转诊使用的院外机构。',types:'配置检查内容、准备要求与到场流程，供学生预约时查看。',schedules:'关联科室、体检类型、负责医生和报到地点，发布清晰的体检安排。',appointments:'处理预约确认与取消，保持排班名额与预约状态一致。',consultations:'查看健康问诊与负责关系，保留沟通和病历历史。',records:'按学生查看健康记录，追溯体检、问诊与评估来源。',surveys:'编排问卷、维护发布版本，跟踪学生填写与审核进度。',rules:'维护生活习惯评估规则与版本，让每次计算依据清晰可查。',assessments:'查看评级、风险提示、来源提交及使用的规则版本。',banners:'发布体检活动、问卷提醒与校园公告，设置海报和直达入口。',audit:'追溯关键业务操作，核对时间、人员与处理结果。'}
+const descriptions={overview:'集中查看校园健康服务，关注每一项待办与进展。',users:'学生可自行注册。医生和管理员账号请通过“新增账号”创建并分配。',doctors:'配置医生所属科室与服务分工，查看关联排班和待处理预约。',hospitals:'管理校内科室服务，单独维护医生转诊使用的院外机构。',types:'配置检查内容、准备要求与到场流程，供学生预约时查看。',schedules:'关联科室、体检类型、负责医生和报到地点，发布清晰的体检安排。',appointments:'处理预约确认与取消，保持排班名额与预约状态一致。',consultations:'查看健康问诊与负责关系，保留沟通和病历历史。',records:'按学生查看健康记录，追溯体检、问诊与评估来源。',surveys:'编排问卷、维护发布版本，跟踪学生填写与审核进度。',rules:'维护生活习惯评估规则与版本，让每次计算依据清晰可查。',assessments:'查看评级、风险提示、来源提交及使用的规则版本。',banners:'管理学生首页的活动入口和登录页的公开轮播海报。',audit:'追溯关键业务操作，核对时间、人员与处理结果。'}
 watch(currentPage,()=>{clinicKind.value='campus';page.value=1;search.value='';filterRole.value='';statusFilter.value='';editor.value=null;editorError.value=''})
 watch([search,filterRole,statusFilter],()=>page.value=1)
 const config=computed(()=>({

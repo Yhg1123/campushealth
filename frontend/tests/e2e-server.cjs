@@ -1,5 +1,6 @@
 const testAssistantUi=require('./assistant-flow.cjs')
 const testPosterUi=require('./poster-flow.cjs')
+const testLoginPosters=require('./login-poster-flow.cjs')
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path')
 const base=process.env.CAMPUS_HEALTH_URL||'http://127.0.0.1:5173/',output=path.join(__dirname,'../test-results')
@@ -240,6 +241,8 @@ assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await
  page=pages.student;await page.reload();await page.locator('.app-shell').waitFor();assert.equal(await page.locator('.welcome-hero').getAttribute('data-banner-count'),'1');assert.match(await page.locator('.welcome-hero .banner-photo').getAttribute('src'),/campus-care\.webp$/)
  page=pages.admin;await secondBanner.getByRole('button',{name:'启用',exact:true}).click();await dialog('确认更改');page=pages.student;await page.reload();await page.locator('.app-shell').waitFor();assert.equal(await page.locator('.welcome-hero').getAttribute('data-banner-count'),'2');await page.waitForFunction(()=>document.querySelector('.welcome-hero .banner-photo')?.getAttribute('src')?.endsWith('autumn-wellness.webp'),null,{timeout:8000})
  mark('轮播摄影配图、后台更换与刷新持久化、学生自动切换及停用同步')
+ page=pages.admin
+ await testLoginPosters({admin:page,browser,base,output,mark,dialog})
  await testPosterUi({admin:pages.admin,student:pages.student,base,output,mark})
  page=pages.admin;await nav('人员与账号');await page.getByLabel('账号角色').selectOption('学生')
  for(const name of ['翁子衡','徐锦康','冯靖宸','刘勇志','王子煜','陈键'])assert.ok((await page.locator('tbody').innerText()).includes(name))

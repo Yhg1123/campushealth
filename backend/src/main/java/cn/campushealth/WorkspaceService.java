@@ -149,6 +149,7 @@ public class WorkspaceService {
         result.put("referrals",rows("SELECT id,student_id AS studentId,doctor_id AS doctorId,source_type AS sourceType,source_id AS sourceId,hospital_id AS hospitalId,reason,instructions,hospital_snapshot AS hospitalSnapshot,created_at AS createdAt,is_simulated AS isSimulated FROM referrals"+(admin?"":student?" WHERE student_id=?":" WHERE doctor_id=?")+" ORDER BY created_at DESC,id DESC",admin?new Object[]{}:new Object[]{actor.id()}));
         result.put("rules",admin||!student?rows("SELECT id,series_code AS seriesCode,name,type,version,enabled,description,scoring_method AS scoringMethod FROM assessment_rules ORDER BY version DESC,id"):List.of());
         result.put("banners",posters.list(actor));
+        if(admin)result.put("loginBanners",posters.loginList(true));
         // 功能模块 · 系统管理与操作日志功能完善
         result.put("logs",admin?rows("SELECT id,operator_name AS operator,action,target,result,occurred_at AS at FROM operation_logs ORDER BY id DESC LIMIT 1000"):List.of());
         result.put("authorizedStudentIds",allowed);result.put("serverDate",serverNow.toLocalDate().toString());result.put("serverTime",serverNow.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));result.put("currentUser",actor.view());return result;
