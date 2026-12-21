@@ -17,7 +17,7 @@ import AnswerList from '../mobile/AnswerList.vue'
 import StudentOverview from '../components/StudentOverview.vue'
 import DoctorDirectory from '../components/DoctorDirectory.vue'
 import { useCarousel } from '../use-carousel'
-import { aiStatus,userName,currentUser,submitSurveyApi,withdrawConsultation,saveProfileApi,saveHealthFollowup,state,currentPage,routeQuery,navigate,replacePageQuery,DEMO_DAY,demoDateLabel,notify,openForm,confirmAction,hospitalName,typeName,scheduleFor,bookSchedule,cancelAppointment,createConsultation,log,uniqueId,nowText } from '../store'
+import { aiStatus,userName,currentUser,submitSurveyApi,withdrawConsultation,saveProfileApi,saveProfileGenderApi,saveHealthFollowup,state,currentPage,routeQuery,navigate,replacePageQuery,DEMO_DAY,demoDateLabel,notify,openForm,confirmAction,hospitalName,typeName,scheduleFor,bookSchedule,cancelAppointment,createConsultation,log,uniqueId,nowText } from '../store'
 const props=defineProps({mobile:Boolean})
 const healthPages = [
   {id:'records', label:'健康档案'},
@@ -40,10 +40,13 @@ const bookingAppointments=computed(()=>{
 const myConsultations=computed(()=>state.consultations.filter(x=>x.studentId===currentUser.value.id))
 const realConsultations=computed(()=>myConsultations.value.filter(x=>!x.isSimulated))
 const healthFollowups=computed(()=>state.healthFollowups||[])
+const pendingGender=ref(''),profileSaving=ref(false),genderError=ref('')
+const profileGender=computed(()=>pendingGender.value||state.profile.gender)
+const profileBusy=computed(()=>profileSaving.value||!!pendingGender.value)
 const profileCompletion=computed(()=>{
  const fields=[
   {id:'phone',label:'联系电话',value:profile.value.phone},
-  {id:'gender',label:'性别',value:profile.value.gender,empty:'未填写'},
+  {id:'gender',label:'性别',value:profileGender.value,empty:'未填写'},
   {id:'birth',label:'出生日期',value:profile.value.birth},
   {id:'emergency',label:'紧急联系人',value:profile.value.emergency,optional:true},
   {id:'allergy',label:'过敏信息',value:profile.value.allergy,empty:'未填写'},
@@ -92,7 +95,24 @@ function withdraw(c){confirmAction('撤销问诊','仅待接诊的问诊可以�
 function startSurvey(s){chosenSurvey.value=s;answers.value={};surveyError.value='';for(const q of s.questions)answers.value[q.id]=q.type==='多选'?[]:''}
 async function submitSurvey(){surveyError.value='';try{await submitSurveyApi(chosenSurvey.value,answers.value);chosenSurvey.value=null;navigate('surveys',{view:'mine'})}catch(e){surveyError.value=e.message}}
 function surveySubmitted(s){return mySubmissions.value.some(x=>x.surveyId===s.id&&x.version===s.version&&!x.isSimulated&&['待审核','已通过'].includes(x.status))}
-async function saveProfile(){try{await saveProfileApi(profile.value)}catch(e){notify(e.message)}}
+async function changeGender(gender){
+ if(profileBusy.value||gender===state.profile.gender)return
+ pendingGender.value=gender
+ genderError.value=''
+ try{
+  await saveProfileGenderApi(gender)
+ }catch(e){
+  genderError.value='性别未保存，请重新选择。'
+  notify(genderError.value)
+ }finally{pendingGender.value=''}
+}
+async function saveProfile(){
+ if(profileBusy.value)return
+ profileSaving.value=true
+ try{await saveProfileApi({...profile.value,gender:state.profile.gender})}
+ catch(e){notify(e.message)}
+ finally{profileSaving.value=false}
+}
 function focusProfileField(id){const field=document.getElementById('profile-'+id);field?.scrollIntoView({behavior:'smooth',block:'center'});field?.focus({preventScroll:true})}
 async function recordHealthFollowup(){const note=followupNote.value.trim();if(!note){notify('请补充本次的变化或感受。');return}try{await saveHealthFollowup(followupTrend.value,note);followupNote.value=''}catch(e){notify(e.message)}}
 function startHealthConsultation(){const recent=healthFollowups.value.slice(0,5).map(x=>x.createdAt+' · '+x.trend+'：'+x.note);const content=['我想对当前情况做持续跟进，以下均为本人自述，供医生了解：','当前关注：'+(profile.value.currentConcern?.trim()||'暂未填写，请在问诊中补充。'),'既往病史：'+(profile.value.medicalHistory?.trim()||'暂未填写。'),'过敏信息：'+(profile.value.allergy?.trim()&&profile.value.allergy!=='未登记'?profile.value.allergy:'暂未填写。'),recent.length?'最近自我记录：\n'+recent.join('\n'):'最近自我记录：暂无。','希望先了解需要补充哪些信息，以及适合的后续服务安排。'].join('\n');newConsultation({subject:'健康情况持续跟进',content})}
@@ -139,20 +159,26 @@ watch([currentPage,()=>routeQuery.value.survey],()=>{chosenSurvey.value=null;if(
  <template v-else-if="currentPage==='surveys'"><template v-if="submissionDetail"><div class="appointment-guide-tools"><button class="btn" @click="navigate('surveys',{view:'mine'})">返回提交列表</button></div><SurveySubmissionDetail :submission="submissionDetail"/></template><section v-else-if="chosenSurvey" class="panel"><div class="survey-intro"><h2>{{chosenSurvey.title}}</h2><p>{{chosenSurvey.description}}　版本 V{{chosenSurvey.version}}<br>带 * 的题目为必答题。填写内容将在提交后由指定医生审核。</p></div><form class="survey-form" @submit.prevent="submitSurvey"><SurveyFields :questions="chosenSurvey.questions" :answers="answers"/><p v-if="surveyError" class="form-error" role="alert">{{surveyError}}</p><div class="survey-footer"><span class="survey-completion">已填写 {{completedQuestions}} / {{chosenSurvey.questions.length}} 题 · 回答保留当前版本</span><button type="submit" class="btn btn-primary">提交问卷</button></div></form></section><section v-else class="panel"><div class="tabs"><button :class="{active:surveyTab==='available'}" @click="openOverviewSurveys()">可填写问卷<span class="count-pill">{{activeSurveys.length}}</span></button><button :class="{active:surveyTab==='mine'}" @click="navigate('surveys',{view:'mine'})">我的提交<span class="count-pill">{{mySubmissions.length}}</span></button></div><div v-if="surveyTab==='available'" class="panel-body content-list"><article v-for="s in activeSurveys" :key="s.id" class="panel list-card"><span class="soft-icon"><UiIcon name="clipboard" :size="24"/></span><div class="list-card-main"><h3>{{s.title}}</h3><p>{{s.description}}</p><div class="list-card-meta"><span>版本 V{{s.version}}</span><span>{{s.questions.length}} 道题目</span><span>截止 {{s.end}}</span><span>预计 {{Math.max(2,Math.ceil(s.questions.length*.35))}} 分钟</span><span>{{s.assessmentEnabled?'健康自评 · 审核后生成评估':'服务调查 · 不生成健康评分'}}</span></div></div><div class="list-card-side"><StatusTag :value="surveySubmitted(s)?'已提交':'已发布'"/><button class="btn btn-small" :class="surveySubmitted(s)?'':'btn-primary'" :disabled="surveySubmitted(s)" @click="openOverviewSurveys(s.id)">{{surveySubmitted(s)?'已提交':'填写问卷'}}</button></div></article><p v-if="!activeSurveys.length" class="empty-state">暂无开放的问卷</p></div>
    <AnswerList v-else-if="mobile" :items="mySubmissions" @open="navigate('surveys',{submission:$event.id})"/>
    <div v-else class="table-wrap"><table><thead><tr><th>提交编号</th><th>问卷名称</th><th>提交时间</th><th>审核状态</th><th>审核意见</th><th>操作</th></tr></thead><tbody><tr v-for="s in mySubmissions" :key="s.id"><td>{{s.id}}</td><td>{{state.surveys.find(q=>q.id===s.surveyId)?.title}}<small>版本 V{{s.version}}</small></td><td>{{s.createdAt}}</td><td><StatusTag :value="s.status"/></td><td>{{s.comment||'等待审核'}}<small v-if="s.isSimulated" class="simulation-pill">案例资料</small></td><td><TableAction @click="navigate('surveys',{submission:s.id})" icon="clipboard">查看回答</TableAction></td></tr></tbody></table><div v-if="!mySubmissions.length" class="empty-state"><p>你还没有提交过问卷。</p></div></div></section><div class="notice"><UiIcon name="shield" :size="17"/><p>问卷答案按版本保存。启用健康评估的问卷在医生审核后生成评估；服务反馈仅保存回答与审核结果。自编评估不作为医疗诊断。</p></div></template>
- <RiskAssessment v-else-if="currentPage==='assessments'" @consult="newConsultation($event)"/>
+ <RiskAssessment v-else-if="currentPage==='assessments'" :gender="profileGender" @consult="newConsultation($event)"/>
 
  <template v-else-if="currentPage==='profile'"><div class="profile-dashboard" data-testid="student-profile-dashboard">
   <section class="panel profile-summary"><div class="profile-summary-person"><span class="avatar profile-summary-avatar">{{profile.name.slice(0,1)}}</span><div><h2>{{profile.name}}</h2><p>{{profile.studentNo}} <i>·</i> {{profile.className}}</p></div><StatusTag value="启用"/></div><div class="profile-completion" aria-label="个人健康资料完善度"><div class="profile-completion-heading"><span>资料完善度</span><strong>{{profileCompletion.percent}}%</strong><small>{{profileCompletion.done}} / {{profileCompletion.total}} 项</small></div><div class="profile-completion-track" role="progressbar" aria-label="个人健康资料完善度" :aria-valuenow="profileCompletion.percent" aria-valuemin="0" aria-valuemax="100"><i :style="{width:profileCompletion.percent+'%'}"></i></div><div class="profile-completion-fields"><button v-for="field in profileCompletion.fields" :key="field.id" type="button" :class="{complete:field.complete,optional:field.optional}" :aria-label="`${field.label}${field.complete?'已填写':field.optional?'选填，待填写':'待填写'}`" @click="focusProfileField(field.id)"><i>{{field.complete?'✓':field.optional?'·':'+'}}</i>{{field.label}}<small v-if="field.optional">选填</small></button></div></div><div class="profile-summary-counts"><span><strong>{{healthFollowups.length}}</strong>条跟进</span><span><strong>{{realConsultations.length}}</strong>次问诊</span></div></section>
   <div class="profile-health-layout">
    <section class="panel profile-data-panel"><div class="panel-head"><div><h2>个人资料与健康背景</h2><p>联系方式、既往情况与当前关注</p></div><UiIcon name="user" :size="19"/></div><form class="panel-body" @submit.prevent="saveProfile"><div class="form-grid profile-form-grid">
     <label class="field">姓名<input id="profile-name" v-model="profile.name" required maxlength="30"/></label><label class="field">联系电话<input id="profile-phone" v-model="profile.phone" aria-label="联系电话" type="tel" inputmode="tel" autocomplete="tel" placeholder="用于预约与服务联系" required maxlength="20"/><small>可填写常用手机号；资料仅供授权健康服务使用。</small></label>
-    <label class="field">性别<select id="profile-gender" v-model="profile.gender"><option>未填写</option><option>男</option><option>女</option><option>其他</option></select></label><label class="field">出生日期<input id="profile-birth" v-model="profile.birth" type="date"/></label>
+    <div class="field">
+     <label for="profile-gender">性别</label>
+     <select id="profile-gender" :value="profileGender" :disabled="profileBusy" aria-describedby="gender-save-state" @change="changeGender($event.target.value)">
+      <option>未填写</option><option>男</option><option>女</option><option>其他</option>
+     </select>
+     <small id="gender-save-state" role="status" :class="{'form-error':genderError}">{{pendingGender?'正在保存性别…':genderError||'选择后自动保存，健康画像同步更新。'}}</small>
+    </div><label class="field">出生日期<input id="profile-birth" v-model="profile.birth" type="date"/></label>
     <label class="field">学号<input :value="profile.studentNo" disabled/></label><label class="field">专业班级<input :value="profile.className" disabled/></label>
     <label class="field wide">紧急联系人（选填）<input id="profile-emergency" v-model="profile.emergency" maxlength="160" placeholder="联系人姓名及联系电话"/><small>仅在需要联系你时使用，请先征得联系人的同意。</small></label>
     <label class="field wide">过敏信息<textarea id="profile-allergy" v-model="profile.allergy" rows="2" maxlength="500" placeholder="药物、食物或其他已知过敏；没有请填“无”，尚不清楚请填“未确认”"></textarea><small>请按已知情况填写；有过敏史时注明物质和曾出现的反应。</small></label>
     <label class="field wide">既往病史、手术史与长期用药<textarea id="profile-medicalHistory" v-model="profile.medicalHistory" aria-label="既往病史与长期用药" rows="4" maxlength="2000" placeholder="可写曾确诊或治疗的情况、住院或手术经历、长期用药名称。没有请填“无”，尚不清楚请填“未确认”。"></textarea><small>按时间、情况和目前状态描述即可。内容为本人自述，医生核对后才会形成正式医疗记录。</small></label>
     <label class="field wide">当前想持续关注的问题<textarea id="profile-currentConcern" v-model="profile.currentConcern" aria-label="当前想持续关注的问题" rows="3" maxlength="1000" placeholder="例如：从什么时候开始、出现频率、最近有什么变化"></textarea></label>
-   </div><div class="profile-privacy-note"><UiIcon name="shield" :size="16"/><p>健康背景保存在你的个人资料中。只有你选择“带上资料发起问诊”并提交后，相关内容才会交给负责医生；主动开启智能候诊时，问诊文字会脱敏后发送至深度求索。</p></div><div class="editor-actions"><button class="btn btn-primary" type="submit">保存资料</button><button class="btn" type="button" @click="profile={...state.profile};notify('已恢复已保存的资料。')">恢复修改</button></div></form></section>
+   </div><div class="profile-privacy-note"><UiIcon name="shield" :size="16"/><p>健康背景保存在你的个人资料中。只有你选择“带上资料发起问诊”并提交后，相关内容才会交给负责医生；主动开启智能候诊时，问诊文字会脱敏后发送至深度求索。</p></div><div class="editor-actions"><button class="btn btn-primary" type="submit" :disabled="profileBusy">保存资料</button><button class="btn" type="button" :disabled="profileBusy" @click="genderError='';profile={...state.profile};notify('已恢复已保存的资料。')">恢复修改</button></div></form></section>
    <aside class="profile-support-column">
     <section class="panel profile-followup-panel"><div class="panel-head"><div><h2>健康变化跟进</h2><p>按自己的感受定期记录，便于回顾</p></div><span class="followup-count">{{healthFollowups.length}} 条</span></div><div class="panel-body"><div class="followup-focus"><span>当前关注</span><p>{{profile.currentConcern?.trim()||'先在左侧填写一个想持续观察的问题。'}}</p></div><form class="profile-followup-form" @submit.prevent="recordHealthFollowup"><fieldset><legend>和上次相比</legend><div class="followup-trends"><button v-for="trend in ['好转','差不多','加重']" :key="trend" type="button" :class="[{active:followupTrend===trend},{better:trend==='好转',worse:trend==='加重'}]" :aria-pressed="followupTrend===trend" @click="followupTrend=trend">{{trend}}</button></div></fieldset><label class="field">补充今天的情况<textarea v-model="followupNote" aria-label="补充今天的情况" rows="2" maxlength="1000" placeholder="记录发生时间、频率或对生活的影响"></textarea></label><button class="btn btn-primary btn-small" type="submit"><UiIcon name="plus" :size="14"/>保存本次记录</button></form><div class="followup-history"><h3>最近记录</h3><article v-for="item in healthFollowups.slice(0,5)" :key="item.id"><span class="followup-marker" :class="{better:item.trend==='好转',worse:item.trend==='加重'}"></span><div><div><strong>{{item.trend}}</strong><time>{{item.createdAt}}</time></div><p>{{item.note}}</p></div></article><p v-if="!healthFollowups.length" class="followup-empty">还没有自我记录。保存后会按时间显示在这里。</p></div></div></section>
     <section class="panel profile-consult-card">

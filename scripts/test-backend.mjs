@@ -62,6 +62,18 @@ try{
  const profileBefore=await s1.get();assert.equal(profileBefore.profile.medicalHistory,'');assert.equal(profileBefore.profile.currentConcern,'');assert.deepEqual(profileBefore.healthFollowups,[])
  const healthContext={name:profileBefore.profile.name,phone:profileBefore.profile.phone,gender:'未填写',birth:'',allergy:'无',emergency:'',medicalHistory:'隔离测试：既往情况，仅供接口验证。',currentConcern:'隔离测试：近几天持续观察的情况。'}
  await s1.put('/profile',healthContext);let ownProfile=await s1.get();assert.equal(ownProfile.profile.medicalHistory,healthContext.medicalHistory);assert.equal(ownProfile.profile.currentConcern,healthContext.currentConcern);assert.equal((await admin.get('/admin/students/S001/profile')).medicalHistory,undefined)
+ const peerBefore=(await s2.get()).profile
+ for(const gender of ['男','女','其他','未填写']){
+  assert.deepEqual(await s1.put('/profile/gender',{gender}),{gender})
+  assert.deepEqual((await s1.get()).profile,{...ownProfile.profile,gender})
+ }
+ await admin.put('/profile/gender',{gender:'女'},403)
+ await d1.put('/profile/gender',{gender:'男'},403)
+ await s1.put('/profile/gender',{gender:'无效'},400)
+ await s1.put('/profile/gender',{gender:'女',userId:peerBefore.id},400)
+ assert.deepEqual((await s2.get()).profile,peerBefore)
+ assert.deepEqual((await s1.get()).profile,ownProfile.profile)
+ mark('学生独立保存性别，保留健康背景并校验身份与字段范围')
  await admin.post('/health-followups',{trend:'差不多',note:'越权测试'},403);await s1.post('/health-followups',{trend:'未知状态',note:'无效趋势'},400);await s1.post('/health-followups',{trend:'好转',note:''},400)
  await s1.post('/health-followups',{trend:'好转',note:'隔离测试：今天的情况有所减轻。'});ownProfile=await s1.get();assert.equal(ownProfile.healthFollowups.length,1);assert.equal(ownProfile.healthFollowups[0].trend,'好转');assert.equal((await s2.get()).healthFollowups.length,0)
  mark('个人既往情况与当前关注写入MySQL、自我记录保存及学生间数据隔离')

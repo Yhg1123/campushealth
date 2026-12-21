@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),path=require('node:path')
 
-module.exports=async function testAvatar(page,output){
+module.exports=async function testAvatar(page,output,nav){
  const avatar=page.locator('.health-profile-3d'),canvas=avatar.locator('canvas')
  await page.waitForFunction(()=>document.querySelector('.health-profile-3d')?.dataset.renderReady==='true')
  assert.equal(await canvas.evaluate(el=>el.width>0&&el.height>0),true)
@@ -27,6 +27,42 @@ module.exports=async function testAvatar(page,output){
  const session=await(await page.request.get(api+'auth/me')).json()
  const headers={Origin:new URL(page.url()).origin,'X-CSRF-Token':session.csrfToken}
  try{
+  // 通过实际表单切换，不依赖整页刷新或“保存资料”。
+  await nav('个人资料')
+  const genderField=page.locator('#profile-gender')
+  const genderApi='**/api/profile/gender'
+  const draft='仅供验证，尚未保存的健康背景'
+  await page.locator('#profile-medicalHistory').fill(draft)
+  if(original.gender!=='男'){
+   await genderField.selectOption('男')
+   await page.locator('#profile-gender:enabled').waitFor()
+  }
+  let release
+  const hold=new Promise(resolve=>{release=resolve})
+  await page.route(genderApi,async route=>{await hold;await route.continue()},{times:1})
+  const saved=page.waitForResponse(genderApi)
+  try{
+   await genderField.selectOption('女')
+   assert.ok(await genderField.isDisabled())
+   await nav('评级与风险提示')
+   await page.locator('.health-profile-3d[data-model="female"][data-render-ready="true"]').waitFor()
+  }finally{release()}
+  assert.equal((await saved).status(),200)
+  const readProfile=async()=>(await(await page.request.get(api+'workspace')).json()).profile
+  assert.deepEqual(await readProfile(),{...original,gender:'女'})
+  await avatar.screenshot({path:path.join(output,'server-avatar-switch.png')})
+  await nav('个人资料')
+  assert.equal(await page.locator('#profile-medicalHistory').inputValue(),draft)
+  await page.route(genderApi,route=>route.abort(),{times:1})
+  await genderField.selectOption('男')
+  await page.locator('#gender-save-state').filter({hasText:'性别未保存，请重新选择。'}).waitFor()
+  assert.equal(await genderField.inputValue(),'女')
+  await page.getByRole('button',{name:'恢复修改',exact:true}).click()
+  assert.equal(await genderField.inputValue(),'女')
+  assert.equal(await page.locator('#profile-medicalHistory').inputValue(),original.medicalHistory)
+  await nav('评级与风险提示')
+  await page.reload()
+  await page.locator('.health-profile-3d[data-model="female"][data-render-ready="true"]').waitFor()
   for(const [gender,model] of [['男','male'],['女','female'],['其他','neutral'],['未填写','neutral']]){
    const response=await page.request.put(api+'profile',{headers,data:{...original,gender,currentConcern:'最近感觉压力很大。'}})
    assert.equal(response.status(),200)

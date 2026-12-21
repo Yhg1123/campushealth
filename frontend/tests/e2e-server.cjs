@@ -236,7 +236,8 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  // 联调入口 · 健康评估与统计数据联调
  // Exercise the questionnaire and risk journey before the legacy questionnaire regression.
  page=pages.student;await nav('评级与风险提示');await page.locator('[data-assessment-id="CHPG_3_S001"]').getByRole('button',{name:'查看详情',exact:true}).click()
-assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await page.locator('.simulation-banner').innerText(),/不代表你的真实健康情况/);assert.equal(await page.locator('.assessment-trend-bars>button').count(),3);assert.doesNotMatch(await page.locator('.risk-dashboard').innerText(),/课程示例|课程模拟|模拟已归档/);await require('./avatar-flow.cjs')(page,output)
+assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await page.locator('.simulation-banner').innerText(),/不代表你的真实健康情况/);assert.equal(await page.locator('.assessment-trend-bars>button').count(),3);assert.doesNotMatch(await page.locator('.risk-dashboard').innerText(),/课程示例|课程模拟|模拟已归档/);await require('./avatar-flow.cjs')(page,output,nav)
+ mark('个人资料性别单独保存、立即跳转画像、保留草稿和失败回退')
  await page.locator('[data-dimension="recovery"] summary').click();assert.match(await page.locator('[data-dimension="recovery"] .dimension-evidence').first().innerText(),/分/)
  await require('./recipe-flow.cjs')(page,output);mark('三餐配图食谱、食材份量与做法、食堂搭配、连续查看与移动端详情')
  await page.screenshot({path:path.join(output,'server-risk-simulated.png'),fullPage:true});await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:path.join(output,'server-risk-simulated-mobile.png'),fullPage:true});await page.setViewportSize({width:1440,height:1024});await page.getByRole('button',{name:/活动与久坐/}).click();assert.match(await page.locator('[data-dimension="activity"]').getAttribute('class'),/highlighted/)

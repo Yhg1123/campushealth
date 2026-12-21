@@ -93,7 +93,24 @@ public class AdminService {
     }
     // 功能模块 · 用户信息管理与账号分配
     @Transactional public void resetPassword(Actor actor,String id,Map<String,Object> request){actor.require("admin");String password=text(request,"password",72);auth.passwordPolicy(password);var account=db.one("SELECT name FROM sys_users WHERE id=? FOR UPDATE",id);require(!actor.id().equals(id),"请通过修改密码入口修改自己的密码。");db.update("UPDATE sys_users SET password_hash=?,must_change_password=TRUE,version=version+1 WHERE id=?",auth.hashPassword(password),id);db.update("DELETE FROM auth_sessions WHERE user_id=?",id);auth.audit(actor,"重置账号密码",id,"重置「"+str(account,"name")+"」的登录密码，下次登录须修改");}
+    private static String profileGender(Map<String,Object> request){
+        String gender=text(request,"gender",16);
+        require(Set.of("男","女","未填写","其他").contains(gender),"性别选项无效。");
+        return gender;
+    }
+
+    // 单独保存性别，避免同时提交仍在编辑的联系方式和健康背景。
+    @Transactional public String saveProfileGender(Actor actor,Map<String,Object> request){
+        actor.require("student");
+        require(request.keySet().equals(Set.of("gender")),"仅可提交性别选项。");
+        String gender=profileGender(request);
+        db.update("INSERT INTO student_profiles (user_id,gender) VALUES (?,?) ON DUPLICATE KEY UPDATE gender=?",
+            actor.id(),gender,gender);
+        auth.audit(actor,"修改个人资料",actor.id(),"更新个人资料中的性别");
+        return gender;
+    }
+
     @Transactional public void profile(Actor actor,Map<String,Object> request){
-        actor.require("student");String name=text(request,"name",80),phone=text(request,"phone",40),gender=text(request,"gender",16),birth=str(request,"birth"),allergy=str(request,"allergy"),emergency=str(request,"emergency"),medicalHistory=str(request,"medicalHistory"),currentConcern=str(request,"currentConcern");require(Set.of("男","女","未填写","其他").contains(gender),"性别选项无效。");require(birth.isEmpty()||!LocalDate.parse(birth).isAfter(today()),"出生日期不能晚于今天。");require(phone.equals("未填写")||phone.matches("[0-9*+\\-\\s]{7,20}"),"联系电话格式不正确。");require(allergy.length()<=500&&emergency.length()<=160&&medicalHistory.length()<=2000&&currentConcern.length()<=1000,"资料字段过长。");db.update("UPDATE sys_users SET name=?,phone=?,version=version+1 WHERE id=?",name,phone,actor.id());db.update("UPDATE student_profiles SET gender=?,birth=?,allergy=?,emergency=?,medical_history=?,current_concern=? WHERE user_id=?",gender,birth,allergy,emergency,medicalHistory,currentConcern,actor.id());auth.audit(actor,"修改个人资料",actor.id());
+        actor.require("student");String name=text(request,"name",80),phone=text(request,"phone",40),gender=profileGender(request),birth=str(request,"birth"),allergy=str(request,"allergy"),emergency=str(request,"emergency"),medicalHistory=str(request,"medicalHistory"),currentConcern=str(request,"currentConcern");require(birth.isEmpty()||!LocalDate.parse(birth).isAfter(today()),"出生日期不能晚于今天。");require(phone.equals("未填写")||phone.matches("[0-9*+\\-\\s]{7,20}"),"联系电话格式不正确。");require(allergy.length()<=500&&emergency.length()<=160&&medicalHistory.length()<=2000&&currentConcern.length()<=1000,"资料字段过长。");db.update("UPDATE sys_users SET name=?,phone=?,version=version+1 WHERE id=?",name,phone,actor.id());db.update("UPDATE student_profiles SET gender=?,birth=?,allergy=?,emergency=?,medical_history=?,current_concern=? WHERE user_id=?",gender,birth,allergy,emergency,medicalHistory,currentConcern,actor.id());auth.audit(actor,"修改个人资料",actor.id());
     }
 }

@@ -16,6 +16,10 @@ public class BusinessController {
     @GetMapping("/health-records/{studentId}") public Object records(@RequestAttribute Actor actor,@PathVariable String studentId){views.requireStudentAccess(actor,studentId);return views.rows("SELECT id,type,title,record_date AS date,source_id AS sourceId,operator_name AS operator,summary,values_json AS `values` FROM health_records WHERE student_id=? ORDER BY record_date DESC",studentId);}
     // 功能模块 · 用户信息管理与账号分配
     @PutMapping("/profile") public Object profile(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){admin.profile(actor,body);return ok();}
+    @PutMapping("/profile/gender")
+    public Object profileGender(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){
+        return Map.of("gender",admin.saveProfileGender(actor,body));
+    }
     @PostMapping("/health-followups") public Object healthFollowup(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return healthFollowups.add(actor,body);}
     @PostMapping("/appointments") public Object book(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return appointments.book(actor,body);}
     @PostMapping("/appointments/{id}/confirm") public Object confirm(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.confirm(actor,id,body);return ok();}

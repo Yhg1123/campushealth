@@ -81,6 +81,16 @@ export function referralForm(sourceId){
    {key:'instructions',label:'后续就诊安排与准备',type:'textarea',required:true,wide:true,maxlength:1500}
   ],submitText:'保存转诊建议',onSubmit:v=>createReferral({...v,sourceType:'consultation',sourceId})})
 }
+export async function saveProfileGenderApi(gender){
+ const generation=epoch
+ pendingRequests.value++
+ try{
+  const saved=await api('/profile/gender',{method:'PUT',body:{gender}})
+  // 先等选择前发出的工作区请求结束，避免旧资料覆盖刚保存的性别。
+  if(refreshing)await refreshing.catch(()=>{})
+  if(generation===epoch)state.profile.gender=saved.gender
+ }finally{pendingRequests.value--}
+}
 export async function saveProfileApi(values){await mutation('/profile',values,'PUT');notify('个人资料已保存。')}
 export async function saveHealthFollowup(trend,note){await mutation('/health-followups',{trend,note});notify('健康变化记录已保存。')}
 export async function checkInDoctor(values){await mutation('/doctor-attendance/check-in',values);notify('签到成功，接诊时间和地点已对学生展示。')}
