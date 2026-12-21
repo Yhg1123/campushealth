@@ -49,3 +49,14 @@ export function answersForQuestions(questions, submission) {
   }
   return answers
 }
+
+export function surveySeriesVersions(surveys, survey) {
+  const series = survey?.seriesCode || survey?.id
+  if (!Array.isArray(surveys) || !series) {
+    return []
+  }
+  return surveys
+    .filter(item => (item.seriesCode || item.id) === series)
+    .sort((a, b) => Number(b.version) - Number(a.version) ||
+      String(b.id || '').localeCompare(String(a.id || '')))
+}

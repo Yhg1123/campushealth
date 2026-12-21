@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { moveQuestion, isAnswered, missingRequiredQuestions, returnedSubmissionForVersion, answersForQuestions } from '../src/survey-utils.mjs'
+import { moveQuestion, isAnswered, missingRequiredQuestions, returnedSubmissionForVersion, answersForQuestions, surveySeriesVersions } from '../src/survey-utils.mjs'
 
 test('题目上移和下移会改变顺序并保留题目内容', () => {
   const questions = [
@@ -84,4 +84,19 @@ test('退回问卷重新填写时带入上次答案并复制多选数组', () =>
   answers.q1.push('C')
   assert.deepEqual(previous.answers.q1, ['A', 'B'])
   assert.deepEqual(answersForQuestions(questions, null), { q1: [], q2: '', q3: '' })
+})
+
+test('版本历史只包含同一问卷系列并按版本倒序', () => {
+  const surveys = [
+    { id: 'A2', seriesCode: 'A', version: 2, title: 'A V2' },
+    { id: 'B1', seriesCode: 'B', version: 1, title: 'B V1' },
+    { id: 'A1', seriesCode: 'A', version: 1, title: 'A V1' },
+    { id: 'A3', seriesCode: 'A', version: 3, title: 'A V3' }
+  ]
+
+  assert.deepEqual(surveySeriesVersions(surveys, surveys[0]).map(item => item.id), ['A3', 'A2', 'A1'])
+  assert.deepEqual(surveySeriesVersions(surveys, { id: '单版本', version: 1 }), [])
+  const single = [{ id: 'Z1', version: 1 }]
+  assert.deepEqual(surveySeriesVersions(single, single[0]).map(item => item.id), ['Z1'])
+  assert.deepEqual(surveySeriesVersions(null, single[0]), [])
 })
