@@ -134,6 +134,12 @@ module.exports = async ({ browser, login, output, mark }) => {
     try {
       await login(clinician,'doctor')
       const doctorDock=clinician.getByRole('navigation',{name:'医生手机导航'})
+      const desk=clinician.locator('.doctor-overview')
+      await desk.locator('[data-task="waiting"]').waitFor()
+      assert.ok(await desk.evaluate(el=>el.querySelector('.work-queue').getBoundingClientRect().bottom<el.querySelector('.duty-summary').getBoundingClientRect().top))
+      await desk.locator('[data-task="review"]').tap()
+      await clinician.locator('.answer-list').waitFor()
+      await doctorDock.getByText('工作台',{exact:true}).tap()
       const pendingResults=clinician.locator('.work-queue').getByRole('button',{name:/待录入/})
       const pendingCount=Number(await pendingResults.locator('strong').innerText())
       await pendingResults.tap()

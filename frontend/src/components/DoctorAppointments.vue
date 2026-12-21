@@ -1,39 +1,15 @@
 <script setup>
 import {computed,ref} from 'vue'
-import {state,routeQuery,currentUser,navigate,replacePageQuery,appointmentAction,confirmAppointmentApi,
- confirmAction,openForm,scheduleFor,DEMO_DAY} from '../store'
-import {checkupGuide} from '../checkup-guide.mjs'
-import {scheduleEnded} from '../booking-utils.mjs'
+import {state,routeQuery,navigate,replacePageQuery,appointmentAction,confirmAppointmentApi,confirmAction,openForm} from '../store'
+import {useDoctorAppointments} from '../use-doctor-appointments'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'
 import CheckupGuide from './CheckupGuide.vue'
 
-defineProps({compact:Boolean})
-const today=computed(()=>state.serverDate||DEMO_DAY)
 const query=ref('')
 const tabs=[['all','全部'],['pending','待确认'],['today','今日安排'],['awaiting','待体检'],['ready','待录入'],['history','历史']]
 const phase=computed(()=>tabs.some(([key])=>key===routeQuery.value.phase)?routeQuery.value.phase:'all')
-const entries=computed(()=>{
- const users=new Map(state.users.map(u=>[u.id,u]))
- return state.appointments.flatMap(a=>{
-  const s=scheduleFor(a.scheduleId)
-  if(a.isSimulated||!s||s.hospitalId!==currentUser.value.hospitalId||
-    (s.doctorId&&s.doctorId!==currentUser.value.id)||(!s.doctorId&&a.status==='待确认')||
-    (a.arrivedBy&&a.arrivedBy!==currentUser.value.id))return []
-  const guide=checkupGuide(state,s,a)
-  const student=users.get(a.studentId)||{}
-  const pending=a.status==='待确认',confirmed=a.status==='已确认'
-  const stage=pending?'pending':confirmed?(a.arrivedAt?'ready':'awaiting'):'history'
-  const label=confirmed?(a.arrivedAt?'待录入':a.checkedInAt?'已报到':'待体检'):a.status
-  const ended=scheduleEnded(s,today.value,state.serverTime)
-  return [{a,s,guide,student,stage,label,ended,order:s.date+s.start,
-   canArrive:stage==='awaiting'&&s.date===today.value&&!ended}]
- }).sort((x,y)=> Number(x.stage==='history')-Number(y.stage==='history')||
-   (x.stage==='history'?y.order.localeCompare(x.order):x.order.localeCompare(y.order))||
-   x.a.appointmentNumber.localeCompare(y.a.appointmentNumber))
-})
-const matches=(row,key)=>key==='all'||row.stage===key||(key==='today'&&row.s.date===today.value&&row.a.status==='已确认')
-const count=key=>entries.value.filter(row=>matches(row,key)).length
+const {entries,matches,count}=useDoctorAppointments()
 const selected=computed(()=>entries.value.find(row=>row.a.id===routeQuery.value.appointment))
 const results=computed(()=>{
  const term=query.value.trim().toLowerCase()
@@ -55,12 +31,7 @@ function decide(row,action){
 }
 </script>
 <template>
- <section v-if="compact" class="panel clinic-today" aria-label="体检预约概览">
-  <button class="clinic-head" @click="navigate('appointments')"><UiIcon name="calendar" :size="18"/>体检预约<UiIcon name="chevron" :size="15"/></button>
-  <button v-for="[key,label] in tabs.slice(1,4)" :key="key" :class="{attention:key==='pending'&&count(key)}"
-    @click="navigate('appointments',{phase:key})">{{label}}<strong>{{count(key)}}</strong></button>
- </section>
- <div v-else class="clinic-inbox">
+ <div class="clinic-inbox">
   <template v-if="routeQuery.appointment">
    <button class="btn btn-small" @click="show(phase)">返回预约列表</button>
    <p v-if="!selected" class="panel empty-state">未找到可查看的预约</p>
@@ -99,12 +70,8 @@ function decide(row,action){
  </div>
 </template>
 <style scoped>
-.clinic-today,.exam-row,.clinic-inbox,.identity header,.operations,.controls nav,.clinic-head{display:flex;align-items:center;gap:12px}
-.clinic-today{margin-bottom:18px;padding:10px 18px}
-.clinic-today button{font-size:14px;color:#456284;padding:8px 14px;min-height:44px;border-radius:9px}
-.clinic-today .clinic-head{font-weight:700;color:#183557;font-size:16px;margin-right:auto}
-.clinic-today strong{margin-left:10px;font-size:19px;color:#164fae}
-.clinic-today button.attention,.clinic-today button:hover,.controls nav button[aria-pressed=true]{background:#eaf2ff;color:#1555c4}
+.exam-row,.clinic-inbox,.identity header,.operations,.controls nav{display:flex;align-items:center;gap:12px}
+.controls nav button[aria-pressed=true]{background:#eaf2ff;color:#1555c4}
 .clinic-inbox{flex-direction:column;align-items:stretch}
 .clinic-inbox>button{align-self:flex-start}
 .controls,.exam-row{padding:18px 22px}
@@ -122,11 +89,6 @@ function decide(row,action){
 .exam-time{flex:2 1 240px}
 .operations{justify-content:flex-end;margin-left:auto}
 @media(max-width:760px){
- .clinic-today{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:10px;gap:5px;margin-bottom:12px}
- .clinic-today .clinic-head{grid-column:1/-1;padding:4px 7px;min-height:34px;width:100%}
- .clinic-head svg:last-child{margin-left:auto}
- .clinic-today button{padding:8px 2px;font-size:13px}
- .clinic-today strong{display:block;margin:5px 0 0}
  .controls,.exam-row{padding:14px}
  .controls nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
  .controls nav button{padding:7px 0;font-size:13px}

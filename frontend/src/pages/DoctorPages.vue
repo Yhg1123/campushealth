@@ -11,14 +11,13 @@ import HealthRecords from '../components/HealthRecords.vue'
 import DataPager from '../components/DataPager.vue'
 import ConsultationWorkspace from '../components/ConsultationWorkspace.vue'
 import DoctorAppointments from '../components/DoctorAppointments.vue'
-import AppointmentNotices from '../components/AppointmentNotices.vue'
-import DoctorHome from '../mobile/DoctorHome.vue'
+import DoctorOverview from '../components/DoctorOverview.vue'
 import AnswerList from '../mobile/AnswerList.vue'
 import DoctorAttendance from '../components/DoctorAttendance.vue'
 import {currentUser,referralForm,reviewSubmissionApi,saveExamResult,generateAiDraft,aiStatus,state,currentPage,routeQuery,replacePageQuery,navigate,DEMO_DAY,demoDateLabel,userName,hospitalName,typeName,scheduleFor,notify,openForm,confirmAction,acceptConsultation,endConsultation,log,uniqueId,nowText} from '../store'
 defineProps({mobile:Boolean})
 const titles={appointments:'体检预约',attendance:'签到与签退',overview:'医生工作台',consultations:'问诊处理',review:'问卷审核',results:'体检结果录入',records:'授权健康档案'}
-const descriptions={appointments:'处理本人排班的预约申请，核验到场后录入体检结果。',attendance:'发布到岗时间和接诊地点，让学生更方便找到你。',overview:'欢迎回来。这里是今天需要你关注的健康服务。',consultations:'及时接诊，认真回复，让每一次健康沟通都有回应。',review:'核对学生问卷答案，保留审核意见与评估依据。',results:'核对预约与学生信息，录入已完成体检的检查结果。',records:'查看授权范围内的学生健康记录，了解相关健康服务历史。'}
+const descriptions={appointments:'处理本人排班的预约申请，核验到场后录入体检结果。',attendance:'发布到岗时间和接诊地点，让学生更方便找到你。',consultations:'及时接诊，认真回复，让每一次健康沟通都有回应。',review:'核对学生问卷答案，保留审核意见与评估依据。',results:'核对预约与学生信息，录入已完成体检的检查结果。',records:'查看授权范围内的学生健康记录，了解相关健康服务历史。'}
 const consultTab=computed(()=>{
  const target=state.consultations.find(c=>c.id===routeQuery.value.consultation)
  if(target&&(target.status==='待接诊'||target.doctorId===currentUser.value.id)&&['待接诊','进行中','已结束'].includes(target.status))return target.status
@@ -60,12 +59,6 @@ function openTask(key){
  else openQueue(key==='waiting'?'待接诊':'进行中')
 }
 watch(currentPage,()=>{resultSearch.value=''})
-const tasks=computed(()=>[
- {id:'waiting',label:'待接诊问诊',value:waiting.value.length,icon:'chat',color:'amber',note:'查看待接诊队列'},
- {id:'active',label:'我负责的问诊',value:active.value.length,icon:'pulse',color:'blue',note:'继续回复学生'},
- {id:'review',label:'待审核问卷',value:pendingSubmissions.value.length,icon:'clipboard',color:'purple',note:'核对答案与资料'},
- {id:'results',label:'待录入体检结果',value:readyCount.value,icon:'folder',color:'',note:'查看已核验到场的预约'}
-])
 const consultationTitle=c=>c?.isSimulated?'案例沟通 · '+String(c.subject||'').replace(/^课程模拟\s*·\s*/,''):c?.subject||''
 watch(reviewStatus,()=>{page.value=1;reviewDetail.value=null})
 watch(currentPage,()=>{reviewDetail.value=null;reviewError.value=''})
@@ -81,18 +74,13 @@ function answerText(value){const clean=item=>String(item||'').replace(/^课程�
 function aiDraft(c){confirmAction('生成智能问诊摘要','将本次问诊文字发送至深度求索。系统会移除已登记姓名、账号、手机号等身份信息；生成后请核对和编辑，确认归档才会保存为病历。',async()=>{const result=await generateAiDraft(c);openForm({title:'审核智能摘要草稿',description:'请根据实际问诊核对内容，修正后再归档。智能生成的内容不能替代医生判断。',fields:[{key:'summary',label:'病历摘要与处理意见',type:'textarea',required:true,wide:true,rows:10,maxlength:4000}],values:{summary:result.text},submitText:'确认摘要并归档',onSubmit:async v=>{await endConsultation(c,v.summary);selectConversation(c.id)}});return false},'生成草稿')}
 </script>
 <template>
- <div v-if="currentPage!=='account'&&(!mobile||reviewDetail)" class="page-heading"><div><h1>{{titles[currentPage]}}</h1><p>{{descriptions[currentPage]}}</p></div><div class="heading-actions"><span class="date-pill"><UiIcon name="calendar" :size="16"/>今天 · {{demoDateLabel}}</span><button v-if="reviewDetail" class="btn" @click="reviewDetail=null">返回审核列表</button></div></div>
- <template v-if="currentPage==='overview'">
-  <AppointmentNotices/>
-  <DoctorAppointments compact/>
- </template>
+ <div v-if="!['account','overview'].includes(currentPage)&&(!mobile||reviewDetail)" class="page-heading"><div><h1>{{titles[currentPage]}}</h1><p>{{descriptions[currentPage]}}</p></div><div class="heading-actions"><span class="date-pill"><UiIcon name="calendar" :size="16"/>今天 · {{demoDateLabel}}</span><button v-if="reviewDetail" class="btn" @click="reviewDetail=null">返回审核列表</button></div></div>
  <nav v-if="mobile&&['appointments','results'].includes(currentPage)" class="exam-nav" aria-label="体检服务">
   <button v-for="key in ['appointments','results']" :key="key" :aria-pressed="currentPage===key" @click="navigate(key)">{{titles[key]}}</button>
  </nav>
- <DoctorHome v-if="mobile&&currentPage==='overview'" :schedules="assignedSchedules" :waiting="waiting.length" :active="active.length"
-  :pending="pendingSubmissions.length" :exams="readyCount"
-  @queue="openQueue" @task="openTask"/>
- <template v-else-if="currentPage==='overview'"><DoctorAttendance compact/><section class="welcome-hero"><div><span class="eyebrow">今日接诊</span><h2>每一次认真回应，都是一份守护</h2><p>从问诊接收到结果归档，让校园健康服务更有温度。</p><button class="btn hero-cta" @click="openQueue('待接诊')">查看待接诊<UiIcon name="arrow" :size="14"/></button></div><img class="welcome-photo" src="/images/campus-running.jpg" alt="" loading="lazy"/></section><div class="stats-grid"><button type="button" v-for="s in tasks" :key="s.id" @click="openTask(s.id)" class="panel stat doctor-task"><div><p class="stat-label">{{s.label}}</p><strong class="stat-value">{{String(s.value).padStart(2,'0')}}<small>项</small></strong><p class="stat-note">{{s.note}}</p></div><span class="soft-icon" :class="s.color"><UiIcon :name="s.icon" :size="22"/></span></button></div><div class="two-column"><div><section class="panel"><div class="panel-head"><h2>待处理问诊</h2><TableAction @click="openQueue('待接诊')" icon="chevron" tone="neutral">查看全部</TableAction></div><div class="panel-body"><article v-for="c in waiting.slice(0,3)" :key="c.id" class="record-row"><span class="avatar">{{userName(c.studentId).slice(0,1)}}</span><div style="flex:1"><h3>{{consultationTitle(c)}}</h3><p>{{userName(c.studentId)}} · {{c.createdAt}}</p></div><button class="btn btn-small btn-soft" @click="accept(c)">立即接诊</button></article><div v-if="!waiting.length" class="empty-state"><p>暂无待接诊问诊。</p></div></div></section><section class="panel section-gap"><div class="panel-head"><h2>工作入口</h2><span class="table-count">有序处理每一项服务</span></div><div class="panel-body task-grid"><button v-for="q in [['consultations','问诊处理','chat',active.length],['review','问卷审核','clipboard',pendingSubmissions.length],['results','体检录入','pulse',readyCount]]" :key="q[0]" class="panel task-item" @click="openTask(q[0])"><span class="soft-icon"><UiIcon :name="q[2]"/></span><div><strong>{{q[3]}}</strong><p>{{q[1]}}</p></div></button></div></section></div><aside><section class="panel"><div class="panel-head"><h2>我的工作信息</h2><UiIcon name="hospital" :size="18" class="text-teal"/></div><div class="panel-body"><div class="profile-hero" style="padding:0 0 20px"><span class="avatar doctor" style="width:48px;height:48px;font-size:20px">{{currentUser.name.slice(0,1)}}</span><div><h2>{{currentUser.name}}</h2><p>{{currentUser.username}} · 健康服务</p></div></div><div class="info-line"><span>所属科室</span><strong>{{hospitalName(currentUser.hospitalId)}}</strong></div><div class="info-line"><span>服务状态</span><StatusTag value="启用"/></div><div class="info-line"><span>已分配开放排班</span><strong>{{assignedSchedules.length}} 个</strong></div><div v-for="s in assignedSchedules.slice(0,3)" :key="s.id" class="record-row"><div><h3>{{typeName(s.typeId)}}</h3><p>{{s.date}} {{s.start}}–{{s.end}}</p><p>{{s.checkinLocation||state.hospitals.find(h=>h.id===s.hospitalId)?.address}}</p></div></div></div></section><section class="panel section-gap"><div class="panel-head"><h2>处理提醒</h2><UiIcon name="shield" :size="18" class="text-teal"/></div><div class="panel-body"><p class="front-note">结束问诊前请补充完整病历摘要。问卷退回需要填写清晰的修改意见。体检结果保存后同步更新预约与健康档案。</p></div></section></aside></div></template>
+ <DoctorOverview v-if="currentPage==='overview'" :schedules="assignedSchedules" :waiting="waiting" :active="active"
+  :pending="pendingSubmissions.length" :exams="readyCount" :consultation-title="consultationTitle"
+  @task="openTask" @accept="accept" @open="selectConversation"/>
  <DoctorAppointments v-else-if="currentPage==='appointments'"/>
  <DoctorAttendance v-else-if="currentPage==='attendance'"/>
  <template v-else-if="currentPage==='consultations'">
