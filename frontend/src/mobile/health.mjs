@@ -9,7 +9,7 @@ export const tabs = {
   ],
   doctor: [
     ['overview','工作台','home'], ['consultations','问诊','chat'],
-    ['review','审核','clipboard'], ['results','体检','pulse',['records']],
+    ['review','审核','clipboard'], ['appointments','体检','calendar',['results','records']],
     ['account','我的','user',['attendance']]
   ]
 }

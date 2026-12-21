@@ -13,7 +13,7 @@ export const roleDisplay=reactive({student:'',doctor:'',admin:''})
 // 功能模块 · 学生端、医生端与管理员端工作台开发
 export const menus={
  student:[['overview','健康首页','grid'],['doctors','找医生','hospital'],['appointments','体检预约','calendar'],['consultations','健康问诊','chat'],['records','健康档案','folder'],['surveys','健康问卷','clipboard'],['assessments','评级与风险提示','chart'],['profile','个人资料','user']],
- doctor:[['overview','医生工作台','grid'],['attendance','签到与签退','clock'],['consultations','问诊处理','chat'],['review','问卷审核','clipboard'],['results','体检结果录入','pulse'],['records','授权健康档案','folder']],
+ doctor:[['overview','医生工作台','grid'],['attendance','签到与签退','clock'],['consultations','问诊处理','chat'],['review','问卷审核','clipboard'],['appointments','体检预约','calendar'],['results','体检结果录入','pulse'],['records','授权健康档案','folder']],
  admin:[['overview','管理概览','grid'],['users','人员与账号','users'],['doctors','医生管理','hospital'],['hospitals','校医院科室','hospital'],['types','体检类型','pulse'],['schedules','体检排班','calendar'],['appointments','预约管理','calendar'],['consultations','问诊管理','chat'],['records','健康档案','folder'],['surveys','问卷管理','clipboard'],['rules','评估规则','settings'],['assessments','评级与风险记录','chart'],['banners','活动与海报','image'],['audit','操作日志','log']]
 }
 export const toast=ref('');let timer,epoch=0,refreshing
@@ -59,8 +59,13 @@ export const uniqueId=prefix=>prefix+crypto.randomUUID().replaceAll('-','').slic
 export const nowText=()=>`${dayText()} ${new Date().toLocaleTimeString('zh-CN',{hour12:false}).slice(0,5)}`
 export function log(){}
 export async function mutation(path,body,method='POST'){pendingRequests.value++;try{const result=await api(path,{method,body});await refreshWorkspace();return result}finally{pendingRequests.value--}}
-export async function bookSchedule(id){const result=await mutation('/appointments',{scheduleId:id});notify('预约已提交，等待管理员确认。');return state.appointments.find(a=>a.id===result.id)}
+export async function bookSchedule(id){const result=await mutation('/appointments',{scheduleId:id});notify('预约已提交，等待负责医生或管理员确认。');return state.appointments.find(a=>a.id===result.id)}
 export async function cancelAppointment(ap,reason){await mutation(`/appointments/${ap.id}/cancel`,{reason,version:ap.version});notify('预约已取消，名额已释放。')}
+export async function appointmentAction(ap,action,reason){
+ const messages={reject:'已拒绝预约，名额已释放。',arrive:'已核验到场，可以录入体检结果。','check-in':'报到成功，请等候现场医生核验。'}
+ await mutation('/appointments/'+ap.id+'/'+action,{version:ap.version,reason})
+ if(messages[action])notify(messages[action])
+}
 export async function confirmAppointmentApi(ap){await mutation(`/appointments/${ap.id}/confirm`,{version:ap.version});notify('预约已确认。')}
 export async function createConsultation(values){const result=await mutation('/consultations',values);notify('问诊已提交。');return state.consultations.find(c=>c.id===result.id)}
 export async function acceptConsultation(c){await mutation(`/consultations/${c.id}/accept`);notify('接诊成功。')}

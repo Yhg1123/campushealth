@@ -17,7 +17,7 @@ test('时段结束仅改变展示提示，不将未归档的预约标为完成�
  const ended=appointmentWindow(a,guide,{},guide.date,'11:30:00')
  assert.equal(ended.ended,true);assert.equal(ended.upcoming,false);assert.equal(ended.active,true)
  assert.equal(a.status,'已确认')
- assert.equal(appointmentWindow({status:'待确认'},guide,{},'2026-12-10','10:00').canCancel,true)
+ assert.equal(appointmentWindow({status:'待确认'},guide,{},'2026-12-10','10:00').canCancel,false)
  for(const status of ['已取消','已完成'])assert.equal(appointmentWindow({status},guide,{},'2026-12-01','10:00').canCancel,false)
 })
 test('保存的地点和时段不被后台资料覆盖，取消期限按后端使用的当前排班计算',()=>{

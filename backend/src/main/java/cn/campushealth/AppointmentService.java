@@ -25,41 +25,161 @@ public class AppointmentService {
         db.one("SELECT id FROM sys_users WHERE id=? FOR UPDATE",actor.id());
         var s=schedule(scheduleId);open(s);
         conflict(db.count("SELECT COUNT(*) FROM appointment_slots WHERE student_id=? AND schedule_id=?",actor.id(),scheduleId)==0,"你已预约该时段。");
-        // 结束与开始相接时允许连续预约。取消和完成时会释放 appointment_slots。
+        // 已归档预约不再持有活动锁，但仍占用原排班和时段。学生行锁串行化并发提交。
+        conflict(db.count("SELECT COUNT(*) FROM appointments WHERE student_id=? AND schedule_id=? AND status='已完成' AND is_simulated=FALSE",actor.id(),scheduleId)==0,"本时段体检已完成，不能重复预约。");
         conflict(db.count("""
-                SELECT COUNT(*) FROM appointment_slots slot
-                JOIN appointments a ON a.id=slot.appointment_id
-                JOIN exam_schedules other ON other.id=slot.schedule_id
-                WHERE slot.student_id=? AND a.is_simulated=FALSE AND other.exam_date=?
+                SELECT COUNT(*) FROM appointments a
+                JOIN exam_schedules other ON other.id=a.schedule_id
+                WHERE a.student_id=? AND a.is_simulated=FALSE AND a.status IN ('待确认','已确认','已完成') AND other.exam_date=?
                   AND other.start_time < ? AND other.end_time > ?
                 """,actor.id(),s.get("exam_date"),s.get("end_time"),s.get("start_time"))==0,
                 "与已有体检预约时间冲突，请在“我的预约”核对安排或选择其他时段。");
         conflict(db.update("UPDATE exam_schedules SET reserved=reserved+1,version=version+1 WHERE id=? AND reserved<capacity",scheduleId)==1,"该时段名额已满。");
-        String id=id("YY");String number=numbers.insert(map("id",id,"student_id",actor.id(),"schedule_id",scheduleId,"status","待确认","reason","","created_at",now(),"guide_snapshot",db.encode(guides.forSchedule(scheduleId))));
+        String id=id("YY");String number=numbers.insert(map("id",id,"student_id",actor.id(),"schedule_id",scheduleId,"status","待确认","reason","","created_at",now(),"doctor_notice_at",s.get("doctor_id")==null?null:now(),"guide_snapshot",db.encode(guides.forSchedule(scheduleId))));
         db.insert("appointment_slots",map("student_id",actor.id(),"schedule_id",scheduleId,"appointment_id",id));auth.audit(actor,"提交体检预约",id);return Map.of("id",id,"appointmentNumber",number);
     }
-    Map<String,Object> lockAppointment(String id){var lookup=db.one("SELECT schedule_id FROM appointments WHERE id=?",id);schedule(str(lookup,"schedule_id"));return db.one("SELECT * FROM appointments WHERE id=? FOR UPDATE",id);}
+    private record Booking(Map<String,Object> row,Map<String,Object> slot) {}
+
+    private Booking lockAppointment(String id){
+        var lookup=db.one("SELECT schedule_id FROM appointments WHERE id=?",id);
+        var slot=schedule(str(lookup,"schedule_id"));
+        return new Booking(db.one("SELECT * FROM appointments WHERE id=? FOR UPDATE",id),slot);
+    }
+
+    private boolean ended(Map<String,Object> slot){
+        var end=LocalDateTime.of(LocalDate.parse(str(slot,"exam_date")),LocalTime.parse(str(slot,"end_time")));
+        return !LocalDateTime.now(ZONE).isBefore(end);
+    }
+
+    private void checkDoctor(Actor actor,Booking b,boolean allowShared){
+        var slot=b.slot();
+        if(!Objects.equals(actor.hospitalId(),str(slot,"hospital_id")) ||
+                !(actor.id().equals(slot.get("doctor_id")) || (allowShared&&slot.get("doctor_id")==null)) ||
+                (b.row().get("arrived_by")!=null&&!actor.id().equals(b.row().get("arrived_by"))))
+            throw new ApiException(403,"仅负责本次体检的医生可以操作。");
+    }
+
     // 功能模块 · 预约状态流转与名额管理功能开发
-    @Transactional public void confirm(Actor actor,String id,Map<String,Object> request){actor.require("admin");var a=lockAppointment(id);version(a,request);conflict(str(a,"status").equals("待确认"),"该预约当前不可确认。");open(schedule(str(a,"schedule_id")));db.update("UPDATE appointments SET status='已确认',version=version+1 WHERE id=?",id);auth.audit(actor,"确认体检预约",id);}
-    @Transactional public void cancel(Actor actor,String id,Map<String,Object> request){
-        actor.require("student","admin");var a=lockAppointment(id);if(actor.role().equals("student")&&!actor.id().equals(str(a,"student_id")))throw new ApiException(403,"只能取消本人的预约。");version(a,request);
-        conflict(Set.of("待确认","已确认").contains(str(a,"status")),"该预约当前不可取消。");String reason=text(request,"reason",1000);
-        if(actor.role().equals("student")&&str(a,"status").equals("已确认")){var s=schedule(str(a,"schedule_id"));LocalDateTime cutoff=LocalDate.parse(str(s,"exam_date")).minusDays(1).atTime(18,0);conflict(!LocalDateTime.now(ZONE).isAfter(cutoff),"该预约已超过取消截止时间，请联系管理员。");}
+    @Transactional public void confirm(Actor actor,String id,Map<String,Object> request){
+        actor.require("admin","doctor");
+        var b=lockAppointment(id);
+        if(actor.role().equals("doctor"))checkDoctor(actor,b,false);
+        version(b.row(),request);
+        conflict(!bool(b.row().get("is_simulated"))&&"待确认".equals(b.row().get("status")),"该预约当前不可确认。");
+        open(b.slot());
+        db.update("UPDATE appointments SET status='已确认',student_notice_at=?,doctor_notice_at=?,version=version+1 WHERE id=?",
+            now(),actor.role().equals("admin")?now():null,id);
+        auth.audit(actor,"确认体检预约",id);
+    }
+
+    private void release(Booking b,String status,String reason,boolean studentNotice,boolean doctorNotice){
+        String id=str(b.row(),"id");
         conflict(db.update("DELETE FROM appointment_slots WHERE appointment_id=?",id)==1,"预约名额记录不一致，请联系管理员。");
-        conflict(db.update("UPDATE exam_schedules SET reserved=reserved-1,version=version+1 WHERE id=? AND reserved>0",a.get("schedule_id"))==1,"排班名额记录不一致。");
-        db.update("UPDATE appointments SET status='已取消',reason=?,version=version+1 WHERE id=?",reason,id);auth.audit(actor,"取消体检预约",id);
+        conflict(db.update("UPDATE exam_schedules SET reserved=reserved-1,version=version+1 WHERE id=? AND reserved>0",b.slot().get("id"))==1,"排班名额记录不一致。");
+        db.update("UPDATE appointments SET status=?,reason=?,student_notice_at=?,doctor_notice_at=?,version=version+1 WHERE id=?",
+            status,reason,studentNotice?now():null,doctorNotice?now():null,id);
+    }
+
+    @Transactional public void reject(Actor actor,String id,Map<String,Object> request){
+        actor.require("doctor","admin");
+        var b=lockAppointment(id);
+        if(actor.role().equals("doctor"))checkDoctor(actor,b,false);
+        version(b.row(),request);
+        conflict(!bool(b.row().get("is_simulated"))&&"待确认".equals(b.row().get("status"))&&!ended(b.slot()),"仅可拒绝时段内尚未确认的预约。");
+        release(b,"已拒绝",text(request,"reason",1000),true,actor.role().equals("admin"));
+        auth.audit(actor,"拒绝体检预约",id);
+    }
+
+    @Transactional public void cancel(Actor actor,String id,Map<String,Object> request){
+        actor.require("student","admin");
+        var b=lockAppointment(id);
+        var a=b.row();
+        boolean student=actor.role().equals("student");
+        if(student&&!actor.id().equals(str(a,"student_id")))throw new ApiException(403,"只能取消本人的预约。");
+        version(a,request);
+        conflict(Set.of("待确认","已确认").contains(str(a,"status"))&&a.get("arrived_at")==null&&!ended(b.slot()),"该预约当前不可取消。");
+        if(student&&"已确认".equals(a.get("status"))){
+            var cutoff=LocalDate.parse(str(b.slot(),"exam_date")).minusDays(1).atTime(18,0);
+            conflict(!LocalDateTime.now(ZONE).isAfter(cutoff),"该预约已超过取消截止时间，请联系管理员。");
+        }
+        release(b,"已取消",text(request,"reason",1000),!student,true);
+        auth.audit(actor,"取消体检预约",id);
+    }
+
+    // 学生报到只通知医生，不能替代现场核验。
+    @Transactional public void checkIn(Actor actor,String id,Map<String,Object> request){
+        actor.require("student");
+        var b=lockAppointment(id);
+        var a=b.row();
+        if(!actor.id().equals(a.get("student_id")))throw new ApiException(403,"只能为本人预约报到。");
+        version(a,request);
+        conflict(!bool(a.get("is_simulated"))&&"已确认".equals(a.get("status"))&&a.get("arrived_at")==null&&a.get("checked_in_at")==null,"当前预约不需要重复报到。");
+        var clock=LocalDateTime.now(ZONE);
+        conflict(clock.toLocalDate().toString().equals(str(b.slot(),"exam_date"))&&
+            !clock.toLocalTime().isBefore(LocalTime.parse(str(b.slot(),"start_time")))&&!ended(b.slot()),"请在预约时段内到场后报到。");
+        db.update("UPDATE appointments SET checked_in_at=?,doctor_notice_at=?,student_notice_at=NULL,version=version+1 WHERE id=?",now(),now(),id);
+        auth.audit(actor,"学生体检报到",id);
+    }
+
+    // 由现场医生核验到场，已到场的预约允许在结束后补录检查结果。
+    @Transactional public void arrive(Actor actor,String id,Map<String,Object> request){
+        actor.require("doctor");
+        var b=lockAppointment(id);
+        checkDoctor(actor,b,true);
+        version(b.row(),request);
+        conflict(!bool(b.row().get("is_simulated"))&&"已确认".equals(b.row().get("status"))&&b.row().get("arrived_at")==null,"仅可核验已确认且尚未到场的预约。");
+        conflict(today().toString().equals(str(b.slot(),"exam_date"))&&!ended(b.slot()),"请在预约当天、时段结束前核验到场。");
+        db.update("UPDATE appointments SET arrived_at=?,arrived_by=?,doctor_notice_at=NULL,student_notice_at=?,version=version+1 WHERE id=?",now(),actor.id(),now(),id);
+        auth.audit(actor,"确认体检到场",id);
+    }
+
+    @Transactional public void readNotice(Actor actor,String id,Map<String,Object> request){
+        actor.require("student","doctor");
+        var b=lockAppointment(id);
+        boolean student=actor.role().equals("student");
+        if(student&&!actor.id().equals(b.row().get("student_id")))throw new ApiException(403,"只能查看自己的预约消息。");
+        if(!student)checkDoctor(actor,b,false);
+        version(b.row(),request);
+        db.update(student?"UPDATE appointments SET student_notice_at=NULL WHERE id=?":"UPDATE appointments SET doctor_notice_at=NULL WHERE id=?",id);
+    }
+
+    // 后台定时清理，读取工作台时也核对一次。与确认、取消及到场沿用相同的锁顺序。
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay=30000,initialDelay=30000)
+    @Transactional public void expireDue(){
+        var clock=LocalDateTime.now(ZONE);
+        var due=db.list("""
+            SELECT a.id FROM appointments a JOIN exam_schedules s ON a.schedule_id=s.id
+            WHERE a.status IN ('待确认','已确认') AND a.arrived_at IS NULL AND a.is_simulated=FALSE
+              AND (s.exam_date<? OR (s.exam_date=? AND s.end_time<=?))
+            ORDER BY s.id,a.id LIMIT 200
+            """,clock.toLocalDate(),clock.toLocalDate(),clock.toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")));
+        for(var item:due){
+            String id=str(item,"id");
+            var b=lockAppointment(id);
+            var a=b.row();
+            if(a.get("arrived_at")!=null||!Set.of("待确认","已确认").contains(a.get("status"))||!ended(b.slot()))continue;
+            String reason="待确认".equals(a.get("status"))?"时段结束前未确认预约":a.get("checked_in_at")!=null?"已报到但时段内未完成现场核验，请联系科室":"时段结束前未核验到场";
+            release(b,"已过期",reason,true,false);
+            auth.audit(null,"体检预约过期",id,reason+"，已释放名额");
+        }
     }
     double measure(Map<String,Object> request,String key,double min,double max){try{double n=Double.parseDouble(str(request,key));require(Double.isFinite(n)&&n>=min&&n<=max,key+" 超出允许范围。");return n;}catch(NumberFormatException e){throw new ApiException(400,key+" 必须为有效数值。");}}
     // 功能模块 · 体检结果录入与健康档案管理开发
     @Transactional public void result(Actor actor,String id,Map<String,Object> request){
-        actor.require("doctor");var a=lockAppointment(id);var s=schedule(str(a,"schedule_id"));if(!actor.hospitalId().equals(str(s,"hospital_id"))||(s.get("doctor_id")!=null&&!actor.id().equals(str(s,"doctor_id"))))throw new ApiException(403,"只能录入分配给本人或本院未分配医生的体检结果。");version(a,request);conflict(str(a,"status").equals("已确认"),"只有已确认且尚未录入结果的预约可以归档。");
+        actor.require("doctor");
+        var b=lockAppointment(id);
+        checkDoctor(actor,b,true);
+        var a=b.row();var s=b.slot();
+        version(a,request);
+        conflict("已确认".equals(a.get("status"))&&!bool(a.get("is_simulated")),"只有已确认且尚未录入结果的预约可以归档。");
         LocalDate date=LocalDate.parse(text(request,"date",10));require(!date.isAfter(today())&&!date.isBefore(LocalDate.parse(str(s,"exam_date"))),"测量日期不能晚于今天或早于预约体检日期。");
         double height=measure(request,"height",50,250),weight=measure(request,"weight",10,300),systolic=measure(request,"systolic",40,260),diastolic=measure(request,"diastolic",20,200);require(systolic>diastolic,"收缩压必须大于舒张压。");String summary=text(request,"summary",4000);
+        conflict(a.get("arrived_at")!=null,"请先核验学生到场，再录入体检结果。");
         db.insert("exam_results",map("appointment_id",id,"doctor_id",actor.id(),"measured_on",date.toString(),"height",height,"weight",weight,"systolic",systolic,"diastolic",diastolic,"summary",summary,"created_at",now()));
         var metrics=map("height",height,"weight",weight,"systolic",systolic,"diastolic",diastolic);
         if(bool(request.get("recommendConsultation")))metrics.put("recommendConsultation",true);
         db.insert("health_records",map("id",id("JK"),"student_id",a.get("student_id"),"type","体检结果","title",(a.get("guide_snapshot")==null?db.one("SELECT name FROM exam_types WHERE id=?",s.get("type_id")).get("name"):db.object(db.decode(a.get("guide_snapshot"))).get("typeName")),"record_date",date.toString(),"source_id",id,"operator_name",actor.name(),"summary",summary,"values_json",db.encode(metrics)));
-        db.update("UPDATE appointments SET status='已完成',exam_date=?,version=version+1 WHERE id=?",date.toString(),id);
+        db.update("UPDATE appointments SET status='已完成',exam_date=?,student_notice_at=?,doctor_notice_at=NULL,version=version+1 WHERE id=?",date.toString(),now(),id);
         // A completed appointment keeps its historical consumption but is no longer an active duplicate lock.
         db.update("DELETE FROM appointment_slots WHERE appointment_id=?",id);auth.audit(actor,"录入体检结果并归档",id);
     }

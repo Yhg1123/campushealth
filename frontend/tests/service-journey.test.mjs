@@ -10,7 +10,7 @@ const prior={id:'a1',scheduleId:'s2',status:'待确认',slot:{date,start:'09:30'
 
 test('跨科室同一时段、交叉和完全覆盖均冲突，已约的原时段可查看',()=>{
   for(const [start,end] of [['08:00','09:01'],['09:00','10:00'],['08:00','11:00'],['09:12','09:30'],['09:59','10:10']]){
-    for(const status of ['待确认','已确认']){
+    for(const status of ['待确认','已确认','已完成']){
       const appointment={...prior,status,slot:{date,start,end}}
       assert.equal(slotState(slot,[appointment],date),'conflict')
       assert.equal(overlappingAppointment(slot,[appointment]),appointment)
@@ -21,8 +21,8 @@ test('跨科室同一时段、交叉和完全覆盖均冲突，已约的原时�
   assert.equal(slotState(slot,[prior],date,'10:00'),'ended')
 })
 
-test('相邻日期、首尾相接、已取消、已完成和模拟记录不占用其他时段',()=>{
-  for(const change of [{status:'已取消'},{status:'已完成'},{isSimulated:true},
+test('相邻日期、首尾相接、已取消、已过期和模拟记录不占用其他时段',()=>{
+  for(const change of [{status:'已取消'},{status:'已过期'},{isSimulated:true},
     {slot:{...prior.slot,date:'2026-12-22'}},{slot:{date,start:'08:00',end:'09:00:00'}},
     {slot:{date,start:'10:00:00',end:'11:00:00'}}]){
     assert.equal(slotState(slot,[{...prior,...change}],date),'available')
@@ -45,10 +45,11 @@ test('预约直达日期必须存在且能展示完整一周',()=>{
   }
 })
 
-test('医生待录入只收录体检当日及以前已确认的正式预约',()=>{
+test('医生待录入只收录已核验到场的正式预约',()=>{
   const confirmed={status:'已确认'}
-  assert.equal(examPhase(confirmed,slot,date),'ready')
-  assert.equal(examPhase(confirmed,slot,'2026-12-22'),'ready')
+  assert.equal(examPhase(confirmed,slot,date),'arrival')
+  assert.equal(examPhase({...confirmed,arrivedAt:date},slot,date),'ready')
+  assert.equal(examPhase({...confirmed,arrivedAt:date},slot,'2026-12-22'),'ready')
   assert.equal(examPhase(confirmed,slot,'2026-12-20'),'upcoming')
   assert.equal(examPhase({...confirmed,isSimulated:true},slot,date),'')
   assert.equal(examPhase(confirmed,null,date),'')

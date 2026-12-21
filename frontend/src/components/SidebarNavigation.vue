@@ -16,7 +16,7 @@ const definitions = {
   ],
   doctor: [
     ['workspace', '工作空间', 'grid', ['overview', 'attendance']],
-    ['care', '诊疗服务', 'pulse', ['consultations', 'results']],
+    ['care', '诊疗服务', 'pulse', ['consultations', 'appointments', 'results']],
     ['records', '问卷与档案', 'clipboard', ['review', 'records']]
   ],
   student: [

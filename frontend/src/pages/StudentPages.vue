@@ -8,6 +8,7 @@ import StatusTag from '../components/StatusTag.vue'
 import ConsultationWorkspace from '../components/ConsultationWorkspace.vue'
 import AppointmentBooking from '../components/AppointmentBooking.vue'
 import MyAppointments from '../components/MyAppointments.vue'
+import AppointmentNotices from '../components/AppointmentNotices.vue'
 import RiskAssessment from '../components/RiskAssessment.vue'
 import SurveySubmissionDetail from '../components/SurveySubmissionDetail.vue'
 import HealthRecords from '../components/HealthRecords.vue'
@@ -34,7 +35,7 @@ const myAppointments=computed(()=>state.appointments.filter(x=>x.studentId===cur
 // 预约列表保留提交时的指引，时段冲突使用服务端当前排班。
 const bookingAppointments=computed(()=>{
  const slots=new Map(state.schedules.map(s=>[s.id,s]))
- return myAppointments.value.filter(a=>['待确认','已确认'].includes(a.status))
+ return myAppointments.value.filter(a=>!a.isSimulated&&['待确认','已确认','已完成'].includes(a.status))
    .map(a=>({...a,slot:slots.get(a.scheduleId)}))
 })
 const myConsultations=computed(()=>state.consultations.filter(x=>x.studentId===currentUser.value.id))
@@ -68,7 +69,7 @@ const activeSurveys=computed(()=>state.surveys.filter(x=>x.status==='已发布'&
 const submissionDetail=computed(()=>mySubmissions.value.find(s=>s.id===routeQuery.value.submission))
 const completedQuestions=computed(()=>chosenSurvey.value?.questions.filter(q=>Array.isArray(answers.value[q.id])?answers.value[q.id].length:String(answers.value[q.id]||'').trim()).length||0)
 watch(currentPage,()=>{surveyError.value=''})
-function book(s){openForm({title:'确认体检预约',description:`${hospitalName(s.hospitalId)} · ${typeName(s.typeId)}\n${s.date} ${s.start}–${s.end}。\n负责医生：${s.doctorId?userName(s.doctorId):'本院体检医生协作接待'}\n报到地点：${s.checkinLocation||state.hospitals.find(h=>h.id===s.hospitalId)?.address||'请联系服务科室确认'}\n请核对安排，提交后等待管理员确认。`,submitText:'提交预约',onSubmit:async()=>{const a=await bookSchedule(s.id);navigate('appointments',{appointment:a.id})}})}
+function book(s){openForm({title:'确认体检预约',description:`${hospitalName(s.hospitalId)} · ${typeName(s.typeId)}\n${s.date} ${s.start}–${s.end}。\n负责医生：${s.doctorId?userName(s.doctorId):'本院体检医生协作接待'}\n报到地点：${s.checkinLocation||state.hospitals.find(h=>h.id===s.hospitalId)?.address||'请联系服务科室确认'}\n请核对安排，提交后等待负责医生或管理员确认。`,submitText:'提交预约',onSubmit:async()=>{const a=await bookSchedule(s.id);navigate('appointments',{appointment:a.id})}})}
 function cancel(a){openForm({title:'取消体检预约',description:'取消后释放本次预约名额，历史记录会保留。',fields:[{key:'reason',label:'取消原因',type:'textarea',required:true,wide:true}],submitText:'确认取消',onSubmit:async v=>{
  await cancelAppointment(a,v.reason)
  replacePageQuery('appointments',{appointment:a.id})
@@ -133,6 +134,7 @@ watch([currentPage,()=>routeQuery.value.survey],()=>{chosenSurvey.value=null;if(
    :aria-current="page.id===currentPage?'page':undefined" @click.exact.prevent="navigate(page.id)">{{page.label}}</a>
  </nav>
  <template v-if="currentPage==='overview'">
+ <AppointmentNotices/>
  <StudentOverview :mobile="mobile" @poster="openPoster" :banner="currentBanner" :banner-count="banners.length" :banner-index="bannerIndex" @appointments="openOverviewAppointments" @surveys="openOverviewSurveys()" @survey="openOverviewSurveys" @consult="openOverviewConsult" @followup="navigate('profile',{focus:'followup'})"/>
  </template>
  <DoctorFinder v-else-if="mobile&&currentPage==='doctors'" :schedules="availableSchedules" :appointments="bookingAppointments" :today="bookingToday" @consult="newConsultation"/>

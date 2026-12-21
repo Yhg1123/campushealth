@@ -3,7 +3,7 @@ import {computed,nextTick,ref,watch} from 'vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'
 import CheckupGuide from './CheckupGuide.vue'
-import {state,DEMO_DAY,navigate,routeQuery,replacePageQuery} from '../store'
+import {state,DEMO_DAY,appointmentAction,confirmAction,navigate,routeQuery,replacePageQuery} from '../store'
 import {checkupGuide} from '../checkup-guide.mjs'
 import {appointmentWindow} from '../appointment-utils.mjs'
 import {dateLabel,weekday} from '../booking-utils.mjs'
@@ -23,7 +23,7 @@ const entries=computed(()=>props.appointments.map(appointment=>{
 const matches=(entry,key)=>key==='all'||key==='upcoming'&&entry.window.upcoming||key===entry.appointment.status
 const filters=computed(()=>[
  {id:'all',label:'全部预约'}, {id:'upcoming',label:'待参加'}, {id:'待确认',label:'待确认'},
- {id:'已完成',label:'已完成'}, {id:'已取消',label:'已取消'}
+ {id:'已确认',label:'已确认'}, {id:'已完成',label:'已完成'}, {id:'已取消',label:'已取消'}, {id:'已拒绝',label:'已拒绝'}, {id:'已过期',label:'已过期'}
 ].map(item=>({...item,count:entries.value.filter(entry=>matches(entry,item.id)).length})))
 const filter=computed(()=>filters.value.some(f=>f.id===routeQuery.value.filter)?routeQuery.value.filter:'all')
 const filtered=computed(()=>{
@@ -33,9 +33,20 @@ const filtered=computed(()=>{
 const selected=computed(()=>props.appointmentId
  ? filtered.value.find(entry=>entry.appointment.id===props.appointmentId)
  : filtered.value[0])
+const inactive=a=>['已取消','已拒绝','已过期'].includes(a?.status)
+const canCheckIn=computed(()=>{
+ const a=selected.value?.appointment,s=scheduleForAppointment(a)
+ return a?.status==='已确认'&&!a.isSimulated&&!a.arrivedAt&&!a.checkedInAt&&s&&s.date===state.serverDate&&
+   state.serverTime?.slice(0,5)>=s.start&&state.serverTime.slice(0,5)<s.end
+})
+function scheduleForAppointment(a){return state.schedules.find(s=>s.id===a?.scheduleId)}
+function checkIn(a){
+ const copy={...a}
+ confirmAction('确认到场报到','请在到达报到地点后操作，并向现场医生出示预约编号。',()=>appointmentAction(copy,'check-in'),'确认报到')
+}
 const rebookQuery=computed(()=>{
  const original=selected.value?.appointment
- if(original?.status!=='已取消'||original.isSimulated)return
+ if(!inactive(original)||original.isSimulated)return
  const slot=state.schedules.find(s=>s.id===original.scheduleId)
  if(slot&&props.bookable.some(s=>s.hospitalId===slot.hospitalId&&s.typeId===slot.typeId)){
   return {hospital:slot.hospitalId,type:slot.typeId,available:'1'}
@@ -71,9 +82,11 @@ async function select(entry){
  if(matchMedia('(max-width:760px)').matches)detailArea.value?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})
 }
 function timingLabel(entry){
- if(entry.appointment.status==='已取消')return '已取消，无需按此安排到场'
+ if(inactive(entry.appointment))return entry.appointment.status+'，无需按此安排到场'
+ if(entry.appointment.arrivedAt&&entry.appointment.status==='已确认')return '已到场，等待检查结果'
+ if(entry.appointment.checkedInAt&&entry.appointment.status==='已确认')return '已报到，等待医生核验'
  if(entry.appointment.status==='已完成')return '检查已完成，可查看归档结果'
- if(entry.window.ended)return '时段已过，完成情况待核对'
+ if(entry.window.ended)return '时段已结束'
  if(entry.appointment.status==='待确认')return '等待确认后再按安排到场'
  if(entry.guide.date===(state.serverDate||DEMO_DAY))return '今天体检，请按预约时段到场'
  return '已确认，请提前查看准备要求'
@@ -103,8 +116,8 @@ const dateParts=value=>value?{month:Number(value.slice(5,7)),day:Number(value.sl
     <div class="appointment-detail-toolbar"><span><UiIcon name="calendar" :size="15"/>{{selected.guide.date?dateLabel(selected.guide.date):'体检日期待安排'}}<small>{{timingLabel(selected)}}</small></span><button type="button" class="link-button appointment-back" @click="listArea?.scrollIntoView({block:'start'})">返回预约列表</button></div>
     <CheckupGuide :appointment="selected.appointment"/>
     <div class="appointment-management">
-     <div class="appointment-management-main"><div><strong>{{selected.window.cancellationClosed?'已超过自行取消期限':selected.appointment.status==='已取消'?'本次预约已取消':selected.appointment.status==='已完成'?'本次体检已归档':'需要调整安排？'}}</strong><p v-if="selected.window.cancellationClosed">需要调整或核对进度，请联系服务科室或管理员。</p><p v-else-if="selected.window.canCancel">{{selected.appointment.status==='已确认'?`可在 ${selected.window.cancelDeadline.slice(0,16)} 前取消。`:'待确认预约可取消，取消后释放本次名额。'}}</p><p v-else-if="selected.appointment.status==='已取消'">{{rebookQuery?'可重新选择本科室的同类体检时段。':'如需体检，可重新查看开放的体检安排。'}}</p><p v-else>可以在健康档案查看本次检查结果。</p></div><div class="appointment-management-actions"><a v-if="phone" class="btn btn-small" :href="'tel:'+phone"><UiIcon name="phone" :size="14"/>联系科室</a><button v-if="rebookQuery" class="btn btn-small btn-soft" type="button" @click="navigate('appointments',rebookQuery)">重新预约同类体检</button><button v-if="selected.window.canCancel" class="btn btn-small appointment-cancel" type="button" @click="emit('cancel',selected.appointment)">取消预约</button><button v-if="selected.appointment.status==='已完成'&&state.records.some(r=>r.sourceId===selected.appointment.id)" type="button" class="btn btn-small" @click="navigate('records',{source:selected.appointment.id})">查看档案</button></div></div>
-     <p v-if="selected.appointment.reason" class="appointment-reason">取消说明：{{selected.appointment.reason}}</p>
+     <div class="appointment-management-main"><div v-if="selected.appointment.status==='已确认'&&(selected.appointment.arrivedAt||selected.appointment.checkedInAt||canCheckIn)"><strong>{{selected.appointment.arrivedAt?'医生已核验到场':selected.appointment.checkedInAt?'已报到，请等候医生核验':'到达报到地点后请签到'}}</strong><p>请向现场医生出示本次预约编号。</p></div><div v-else><strong>{{selected.window.cancellationClosed?'已超过自行取消期限':inactive(selected.appointment)?'本次预约'+selected.appointment.status:selected.appointment.status==='已完成'?'本次体检已归档':'需要调整安排？'}}</strong><p v-if="selected.window.cancellationClosed">需要调整或核对进度，请联系服务科室或管理员。</p><p v-else-if="selected.window.canCancel">{{selected.appointment.status==='已确认'?`可在 ${selected.window.cancelDeadline.slice(0,16)} 前取消。`:'待确认预约可取消，取消后释放本次名额。'}}</p><p v-else-if="inactive(selected.appointment)">{{rebookQuery?'可重新选择本科室的同类体检时段。':'如需体检，可重新查看开放的体检安排。'}}</p><p v-else>可以在健康档案查看本次检查结果。</p></div><div class="appointment-management-actions"><button v-if="canCheckIn" class="btn btn-primary btn-small" @click="checkIn(selected.appointment)">我已到场</button><a v-if="phone" class="btn btn-small" :href="'tel:'+phone"><UiIcon name="phone" :size="14"/>联系科室</a><button v-if="rebookQuery" class="btn btn-small btn-soft" type="button" @click="navigate('appointments',rebookQuery)">重新预约同类体检</button><button v-if="selected.window.canCancel" class="btn btn-small appointment-cancel" type="button" @click="emit('cancel',selected.appointment)">取消预约</button><button v-if="selected.appointment.status==='已完成'&&state.records.some(r=>r.sourceId===selected.appointment.id)" type="button" class="btn btn-small" @click="navigate('records',{source:selected.appointment.id})">查看档案</button></div></div>
+     <p v-if="selected.appointment.reason" class="appointment-reason">{{selected.appointment.status==='已取消'?'取消说明':'处理说明'}}：{{selected.appointment.reason}}</p>
      <details class="appointment-reference"><summary>预约编号与提交信息</summary><dl><div><dt>预约编号</dt><dd>{{selected.appointment.appointmentNumber}}</dd></div><div><dt>提交时间</dt><dd>{{selected.appointment.createdAt}}</dd></div></dl></details>
     </div>
    </section>

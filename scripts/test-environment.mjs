@@ -28,6 +28,8 @@ export async function isolatedEnvironment({liveAi=false}={}){
   await mkdir(join(root,'frontend','test-results'),{recursive:true});const log=openSync(join(root,'frontend','test-results','backend.log'),'a')
   try{backend=spawn('java',['-Dfile.encoding=UTF-8','-Duser.timezone=Asia/Shanghai','-jar',jar],{cwd:root,windowsHide:true,stdio:['ignore',log,log],env:{...process.env,CAMPUS_API_PORT:String(apiPort),CAMPUS_MEDIA_ROOT:join(root,'frontend','test-results',name,'media'),CAMPUS_DB_URL:`jdbc:mysql://127.0.0.1:${database.port}/${name}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true`,CAMPUS_DB_USER:database.user,CAMPUS_DB_PASSWORD:database.password,CAMPUS_INITIAL_PASSWORD:'Campus@2026',CAMPUS_PROJECT_ID:'ui-integration',CAMPUS_HEALTH_INSTANCE:name,...aiEnvironment}})}finally{closeSync(log)}
   let ready=false;for(let i=0;i<120;i++){if(backend.exitCode!==null)throw Error('UI测试后端启动失败。');try{const healthResponse=await fetch(`http://127.0.0.1:${apiPort}/api/health`,{signal:AbortSignal.timeout(900)});if(healthResponse.ok){const health=await healthResponse.json();if(health.instanceId===name&&health.pid===backend.pid){ready=true;break}}}catch{}await delay(300)}assert.ok(ready,'UI测试服务启动超时')
+  // 为独立浏览器测试保留一条到场后等待补录结果的历史预约。
+  await databaseQuery("UPDATE "+name+".appointments SET arrived_at=NOW(),arrived_by='D001' WHERE id='YY20261129003'")
   proxy=createPreviewServer({apiPort,instanceId:name,isolated:true});await new Promise((done,reject)=>{proxy.once('error',reject);proxy.listen({port:frontPort,host:'127.0.0.1',backlog:2048},done)})
   return{url:`http://127.0.0.1:${frontPort}/`,apiPort,database:name,proxy,fixture,close}
  }catch(error){await close();throw error}

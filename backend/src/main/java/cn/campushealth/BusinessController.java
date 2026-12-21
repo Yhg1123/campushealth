@@ -9,7 +9,7 @@ public class BusinessController {
     final WorkspaceService views;final AppointmentService appointments;final ConsultationService consultations;final SurveyService surveys;final AdminService admin;final ReferralService referrals;final HealthFollowupService healthFollowups;
     public BusinessController(WorkspaceService views,AppointmentService appointments,ConsultationService consultations,SurveyService surveys,AdminService admin,ReferralService referrals,HealthFollowupService healthFollowups){this.views=views;this.appointments=appointments;this.consultations=consultations;this.surveys=surveys;this.admin=admin;this.referrals=referrals;this.healthFollowups=healthFollowups;}
     static Object ok(){return Map.of("message","操作成功。");}
-    @GetMapping("/workspace") public Object workspace(@RequestAttribute Actor actor){return views.workspace(actor);}
+    @GetMapping("/workspace") public Object workspace(@RequestAttribute Actor actor){appointments.expireDue();return views.workspace(actor);}
     @GetMapping("/admin/export") public Object export(@RequestAttribute Actor actor){actor.require("admin");return Map.of("format","campus-health-database-export","version",2,"exportedAt",java.time.Instant.now().toString(),"data",views.workspace(actor));}
     @GetMapping("/admin/students/{studentId}/profile") public Object studentProfile(@RequestAttribute Actor actor,@PathVariable String studentId){actor.require("admin");views.requireStudentAccess(actor,studentId);return views.profile(studentId,false);}
     // 功能模块 · 问诊与健康档案模块基础开发
@@ -23,6 +23,10 @@ public class BusinessController {
     @PostMapping("/health-followups") public Object healthFollowup(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return healthFollowups.add(actor,body);}
     @PostMapping("/appointments") public Object book(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return appointments.book(actor,body);}
     @PostMapping("/appointments/{id}/confirm") public Object confirm(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.confirm(actor,id,body);return ok();}
+    @PostMapping("/appointments/{id}/reject") public Object reject(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.reject(actor,id,body);return ok();}
+    @PostMapping("/appointments/{id}/check-in") public Object checkIn(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.checkIn(actor,id,body);return ok();}
+    @PostMapping("/appointments/{id}/arrive") public Object arrive(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.arrive(actor,id,body);return ok();}
+    @PostMapping("/appointments/{id}/read") public Object readNotice(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.readNotice(actor,id,body);return ok();}
     @PostMapping("/appointments/{id}/cancel") public Object cancel(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.cancel(actor,id,body);return ok();}
     @PostMapping("/appointments/{id}/result") public Object result(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.result(actor,id,body);return ok();}
     @PostMapping("/consultations") public Object consultation(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return consultations.create(actor,body);}

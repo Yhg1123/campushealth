@@ -23,7 +23,7 @@ function slotStatus(summary){
  return slot?slotState(slot,props.appointments,props.today,state.serverTime):'closed'
 }
 function label(slot){
- return {booked:'已预约 · 查看',conflict:'时间冲突 · 查看',ended:'已结束',full:'已满额',closed:'已关闭',available:'余 '+slot.remaining+' 位'}[slotStatus(slot)]
+ return {completed:'已完成 · 查看',booked:'已预约 · 查看',conflict:'时间冲突 · 查看',ended:'已结束',full:'已满额',closed:'已关闭',available:'余 '+slot.remaining+' 位'}[slotStatus(slot)]
 }
 function book(d,slot){
  if(slot){

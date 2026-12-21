@@ -169,6 +169,8 @@ module.exports = async ({ browser, login, output, mark }) => {
       await doctorDock.getByText('审核',{exact:true}).tap()
       await clinician.locator('.answer-list').waitFor()
       await doctorDock.getByText('体检',{exact:true}).tap()
+      await clinician.locator('.clinic-inbox').waitFor()
+      await clinician.locator('.exam-nav').getByRole('button',{name:'体检结果录入'}).tap()
       await clinician.locator('.mobile-exams').waitFor()
       assert.ok(await clinician.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       mark('医生手机接诊、回复、签到、问卷审核与结果录入入口')

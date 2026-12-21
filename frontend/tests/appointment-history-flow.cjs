@@ -17,8 +17,12 @@ module.exports=async({page,booking,snapshot,output,fill,dialog,mark})=>{
  await search.fill('没有这种体检安排');await page.getByRole('heading',{name:'暂无符合条件的预约',exact:true}).waitFor();await page.getByRole('button',{name:'查看全部预约',exact:true}).click()
  await page.getByRole('group',{name:'筛选我的预约'}).getByRole('button',{name:/^待参加/}).click();assert.equal(await page.locator(`[data-appointment-id="${booking.id}"]`).count(),1)
  await page.getByRole('group',{name:'筛选我的预约'}).getByRole('button',{name:/^全部预约/}).click()
- const data=await snapshot(),past=data.appointments.find(a=>a.status==='已确认'&&(a.guide?.date||data.schedules.find(s=>s.id===a.scheduleId)?.date)<data.serverDate)
- if(past){await page.locator(`[data-appointment-id="${past.id}"]`).click();assert.match(await detail.locator('.guide-status').innerText(),/时段已过.*待核对/s);assert.equal(await detail.getByRole('button',{name:'取消预约',exact:true}).count(),0);assert.match(await detail.innerText(),/已超过自行取消期限/)}
+ const past=(await snapshot()).appointments.find(a=>a.status==='已过期')
+ if(past){
+  await page.locator('[data-appointment-id="'+past.id+'"]').click()
+  assert.match(await detail.locator('.guide-status').innerText(),/已过期/)
+  assert.equal(await detail.getByRole('button',{name:'取消预约',exact:true}).count(),0)
+ }
  await page.locator(`[data-appointment-id="${booking.id}"]`).click();await page.screenshot({path:path.join(output,'server-my-appointments.png'),fullPage:true})
  await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>document.querySelector('.sidebar').getBoundingClientRect().right<=1);await page.evaluate(()=>scrollTo(0,0));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
  await page.locator(`[data-appointment-id="${booking.id}"]`).click();await page.waitForFunction(()=>{const top=document.querySelector('.appointment-detail')?.getBoundingClientRect().top;return top>=60&&top<100});assert.ok(await detail.evaluate(el=>el.getBoundingClientRect().top>=60&&el.getBoundingClientRect().top<100),'手机选择后应直接定位到安排详情')
@@ -38,5 +42,5 @@ module.exports=async({page,booking,snapshot,output,fill,dialog,mark})=>{
  mark('取消后直达同科室同项目的可约时段，不重复创建订单，返回定位原预约')
  await page.getByRole('group',{name:'筛选我的预约'}).getByRole('button',{name:/^已取消/}).click();assert.equal(await page.locator(`[data-appointment-id="${booking.id}"]`).count(),1)
  await page.getByRole('button',{name:'预约新的体检',exact:true}).click();await page.locator('.appointment-booking').waitFor()
- mark('我的预约按日期选卡、地点流程直接展示、搜索筛选、过期核对提示、手机定位与取消后同步')
+ mark('我的预约按日期选卡、地点流程直接展示、搜索筛选、过期状态、手机定位与取消后同步')
 }

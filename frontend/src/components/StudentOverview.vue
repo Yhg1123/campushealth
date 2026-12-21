@@ -19,7 +19,7 @@ const myAppointments=computed(()=>state.appointments.filter(item=>item.studentId
 const arrangement=appointment=>checkupGuide(state,state.schedules.find(slot=>slot.id===appointment.scheduleId),appointment)
 const upcoming=computed(()=>myAppointments.value.filter(appointment=>{
  const guide=arrangement(appointment)
- return !appointment.isSimulated&&['待确认','已确认'].includes(appointment.status)&&guide.date&&(guide.date>today.value||(guide.date===today.value&&(!state.serverTime||guide.end?.slice(0,5)>state.serverTime.slice(0,5))))
+ return !appointment.arrivedAt&&!appointment.isSimulated&&['待确认','已确认'].includes(appointment.status)&&guide.date&&(guide.date>today.value||(guide.date===today.value&&(!state.serverTime||guide.end?.slice(0,5)>state.serverTime.slice(0,5))))
 }).sort((a,b)=>{const x=arrangement(a),y=arrangement(b);return `${x.date} ${x.start}`.localeCompare(`${y.date} ${y.start}`)}))
 const liveConsultations=computed(()=>state.consultations.filter(item=>item.studentId===currentUser.value.id&&!item.isSimulated&&['待接诊','进行中'].includes(item.status)).sort((a,b)=>(b.messages?.at(-1)?.at||b.createdAt).localeCompare(a.messages?.at(-1)?.at||a.createdAt)))
 const submissions=computed(()=>state.submissions.filter(item=>item.studentId===currentUser.value.id&&!item.isSimulated))
