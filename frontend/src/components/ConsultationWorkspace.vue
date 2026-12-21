@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import AiReplyText from './AiReplyText.vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'
 import ConsultationAssistantPanel from './ConsultationAssistantPanel.vue'
@@ -225,7 +226,7 @@ async function submit() {
         </details>
         <div v-for="(m,i) in conversation.messages" :key="m.id||i" class="message" :class="{self:self(m),ai:m.sender==='AI助手'}">
           <span class="avatar" :class="m.sender==='医生'?'doctor':''"><UiIcon v-if="m.sender==='AI助手'" name="sparkles" :size="15"/><template v-else>{{initial(self(m)?currentUser.name:identity)}}</template></span>
-          <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><time>{{ m.at }}</time></div><p class="bubble">{{ displayMessage(m) }}</p><small v-if="m.sender==='AI助手'" class="ai-message-source">{{m.model==='local-example'?'案例参考回复 · 需医生核实':'智能生成 · 待医生核实'}}</small></div>
+          <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><time>{{ m.at }}</time></div><AiReplyText v-if="m.sender==='AI助手'" class="bubble" :text="displayMessage(m)"/><p v-else class="bubble">{{ displayMessage(m) }}</p><small v-if="m.sender==='AI助手'" class="ai-message-source">{{m.model==='local-example'?'案例参考回复 · 需医生核实':'智能生成 · 待医生核实'}}</small></div>
         </div>
         <AiReplyProgress v-if="aiWaiting&&!isDoctor" :conversation="conversation" @content="progressContent"/>
         <div v-if="conversation.summary" class="consultation-summary"><strong>病历摘要</strong><p>{{ displaySummary(conversation.summary) }}</p></div>

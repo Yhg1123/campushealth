@@ -8,6 +8,7 @@ export async function testAssistant({student,other,doctor,fixture,databaseQuery,
  const created=await student.post('/consultations',{subject:'AI候诊隔离验证',content:'课程测试：运动后不适，姓名翁子衡，账号DEMO-S001，测试联系方式13800000000。',aiEnabled:true})
  let c=await wait(async()=>{const c=await read(created.id);return aiCount(c)===1&&c},'first response')
  assert.equal(c.status,'待接诊');assert.ok(!c.doctorId);assert.equal(c.messages.at(-1).senderId,null);assert.equal(c.messages.at(-1).provider,'DeepSeek');assert.equal(c.aiBrief,undefined)
+ assert.match(c.messages.at(-1).content,/3）目前还有其他不适吗？\n\n若方便，/,'候诊回复应保留分段')
  const upstream=fixture.calls.find(call=>call.messages.at(-1).content.includes('运动后不适')).messages.at(-1).content
  for(const identifier of ['翁子衡','DEMO-S001','13800000000'])assert.ok(!upstream.includes(identifier),'Identifier must be redacted')
  assert.ok(!(await other.get()).consultations.some(item=>item.id===c.id));await other.put('/ai/consultations/'+c.id+'/assistant',{enabled:false},403);await other.post('/ai/consultations/'+c.id+'/assistant/retry',{},403);await doctor.put('/ai/consultations/'+c.id+'/assistant',{enabled:false},403);await student.put('/ai/doctor-presence',{available:true},403)

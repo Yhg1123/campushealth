@@ -10,7 +10,7 @@ export async function startAiTestProvider(){
   const content=body.messages?.at(-1)?.content||''
   if(content.includes('AI_FIXTURE_SLOW'))await new Promise(done=>setTimeout(done,2200))
   if(content.includes('AI_FIXTURE_FAIL')){response.writeHead(503,{'Content-Type':'application/json'});response.end(JSON.stringify({error:'Isolated fixture failure'}));return}
-  const answer=body.response_format?JSON.stringify({reply:'我先帮你整理信息，等待医生进一步了解。请补充不适何时开始、持续多久，以及目前有无其他不适。若有紧急不适，请立即寻求急救，不要等待在线回复。',doctorBrief:'主诉与时间线：学生咨询身体不适，起始时间需补充。\n已知事实：以本次学生原始消息为准。\n缺失资料：持续时间、变化和伴随不适。\n需人工核实：由负责医生核对，不作确定诊断。'}):'隔离测试摘要：请由医生核对学生原始资料。'
+  const answer=body.response_format?JSON.stringify({reply:'我先帮你整理信息，等待医生进一步了解。请补充以下三点：1）不适是从什么时候开始的？2）每次持续多久？3）目前还有其他不适吗？\n\n若方便，可以把最近几天的变化也记录下来。\n\n若有紧急不适，请立即寻求急救，不要等待在线回复。',doctorBrief:'主诉与时间线：学生咨询身体不适，起始时间需补充。\n已知事实：以本次学生原始消息为准。\n缺失资料：持续时间、变化和伴随不适。\n需人工核实：由负责医生核对，不作确定诊断。'}):'隔离测试摘要：请由医生核对学生原始资料。'
   if(body.stream){
    response.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache'});response.flushHeaders()
    const frame=value=>response.write('data: '+JSON.stringify(value)+'\n\n')

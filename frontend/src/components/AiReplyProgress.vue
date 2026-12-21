@@ -2,6 +2,7 @@
 import {computed,onBeforeUnmount,ref,watch} from 'vue'
 import {api} from '../api.mjs'
 import {refreshWorkspace} from '../store'
+import AiReplyText from './AiReplyText.vue'
 import UiIcon from './UiIcon.vue'
 const props=defineProps({conversation:Object})
 const emit=defineEmits(['content'])
@@ -37,7 +38,7 @@ onBeforeUnmount(()=>{epoch++;clearTimeout(pollTimer);clearInterval(clockTimer)})
  <section class="assistant-progress" aria-label="智能回复处理进度">
   <header><span class="progress-mark"><UiIcon name="sparkles" :size="18"/></span><div><strong role="status" aria-live="polite">{{title}}</strong><small>深度求索 · 处理进度</small></div><time>已等待 {{elapsed}} 秒</time></header>
   <ol class="ai-progress-steps" aria-label="回复处理阶段"><li v-for="(label,index) in labels" :key="label" :class="{active:stageIndex===index,complete:stageIndex>index}"><i><UiIcon v-if="stageIndex>index" name="check" :size="10"/><template v-else>{{index+1}}</template></i>{{label}}</li></ol>
-  <p v-if="progress.text" class="ai-progress-preview">{{progress.text}}<span v-if="progress.stage==='generating'" class="ai-writing-cursor" aria-hidden="true"></span></p>
+  <AiReplyText v-if="progress.text" class="ai-progress-preview" :text="progress.text"><span v-if="progress.stage==='generating'" class="ai-writing-cursor" aria-hidden="true"></span></AiReplyText>
   <div v-else class="ai-progress-placeholder" aria-hidden="true"><span></span><span></span><span></span></div>
   <p class="ai-progress-note">{{disconnected?'进度连接暂时中断，正在重连；你的消息已保留。':elapsed>=15&&!progress.text?'请求仍在处理中，你可以继续补充情况；医生仍可随时接诊。':'生成中的内容尚未完成，最终请由医生核实。'}}</p>
  </section>
