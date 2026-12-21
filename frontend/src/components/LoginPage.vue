@@ -56,7 +56,7 @@ async function login() {
         <p v-if="help" class="login-help" role="status">请联系系统管理员重置密码。重置后首次登录需要修改初始密码。</p>
         <p v-if="error" class="form-error" role="alert">{{ error }}</p>
         <button class="btn btn-primary login-submit" type="submit" :disabled="busy"><span>{{ busy ? '正在登录…' : '登录平台' }}</span><UiIcon v-if="!busy" name="arrow" :size="18" /></button>
-        <p class="registration-switch">还没有账号？<button class="link-button" type="button" @click="registering = true">注册账号</button></p>
+        <p class="registration-switch">还没有账号？<button class="link-button" type="button" @click="registering = true">学生注册</button></p>
       </form>
     </section>
 

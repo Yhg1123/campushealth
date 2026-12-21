@@ -14,7 +14,7 @@ public class BusinessController {
     @GetMapping("/admin/students/{studentId}/profile") public Object studentProfile(@RequestAttribute Actor actor,@PathVariable String studentId){actor.require("admin");views.requireStudentAccess(actor,studentId);return views.profile(studentId,false);}
     // 功能模块 · 问诊与健康档案模块基础开发
     @GetMapping("/health-records/{studentId}") public Object records(@RequestAttribute Actor actor,@PathVariable String studentId){views.requireStudentAccess(actor,studentId);return views.rows("SELECT id,type,title,record_date AS date,source_id AS sourceId,operator_name AS operator,summary,values_json AS `values` FROM health_records WHERE student_id=? ORDER BY record_date DESC",studentId);}
-    // 功能模块 · 用户信息管理与注册审核功能开发
+    // 功能模块 · 用户信息管理与账号分配
     @PutMapping("/profile") public Object profile(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){admin.profile(actor,body);return ok();}
     @PostMapping("/health-followups") public Object healthFollowup(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return healthFollowups.add(actor,body);}
     @PostMapping("/appointments") public Object book(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return appointments.book(actor,body);}
@@ -32,7 +32,6 @@ public class BusinessController {
     @PostMapping("/surveys/{id}/submissions") public Object submit(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){return surveys.submit(actor,id,body);}
     @PostMapping("/submissions/{id}/review") public Object review(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){surveys.review(actor,id,body);return ok();}
     @PostMapping("/referrals") public Object referral(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return referrals.create(actor,body);}
-    @PostMapping("/admin/users/{id}/registration-review") public Object reviewRegistration(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){admin.reviewRegistration(actor,id,body);return ok();}
     @PostMapping("/admin/{kind}") public Object create(@RequestAttribute Actor actor,@PathVariable String kind,@RequestBody Map<String,Object> body){return admin.save(actor,kind,null,body);}
     @PutMapping("/admin/{kind}/{id}") public Object update(@RequestAttribute Actor actor,@PathVariable String kind,@PathVariable String id,@RequestBody Map<String,Object> body){return admin.save(actor,kind,id,body);}
     @PostMapping("/admin/{kind}/{id}/status") public Object toggle(@RequestAttribute Actor actor,@PathVariable String kind,@PathVariable String id,@RequestBody Map<String,Object> body){admin.toggle(actor,kind,id,body);return ok();}

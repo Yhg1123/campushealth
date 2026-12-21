@@ -83,6 +83,12 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'打开导航',exact:true}).click();await page.locator('[data-nav-group="assessment"] .nav-group-toggle').click();assert.equal(await page.getByRole('navigation').getByRole('button',{name:'问卷管理',exact:true}).isVisible(),true);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:path.join(output,'server-sidebar-groups-mobile.png'),fullPage:false});await nav('问卷管理');assert.equal(await page.locator('.sidebar').evaluate(el=>el.classList.contains('expanded')),false);await page.setViewportSize({width:1440,height:1000})
  mark('侧栏按业务下拉分组、键盘展开收起、刷新与直达定位、手机导航及紧凑图标模式')
  async function checkSearchSpacing(page,label){
+  // 等待媒体查询切换到对应布局，避免测量已被 Vue 替换的搜索框。
+  await page.waitForFunction(()=>{
+   const shell=document.querySelector('.app-shell')
+   const role=shell.dataset.role
+   return role==='admin'||shell.classList.contains(role+'-h5')===matchMedia('(max-width: 760px)').matches
+  })
   const fields=await page.locator('.search-input:visible, .finder-tools label:visible').evaluateAll(wrappers=>wrappers.map(wrapper=>{
    const icon=wrapper.querySelector('svg').getBoundingClientRect()
    const input=wrapper.querySelector('input'),box=input.getBoundingClientRect()
@@ -129,9 +135,28 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  await nav('校医院科室');assert.ok(await page.locator('[data-clinic-id="CD_EXAM"]').count());assert.equal(await page.locator('[data-clinic-id="H002"]').count(),0);await page.getByRole('button',{name:'院外协作机构',exact:true}).click();await page.locator('[data-clinic-id="H002"]').waitFor();assert.match(await page.locator('.clinic-directory').innerText(),/不向学生开放直接预约/);await page.getByRole('button',{name:'校医院科室',exact:true}).last().click();await page.locator('[data-clinic-id="CD_EXAM"]').getByRole('button',{name:'查看排班',exact:true}).click();await page.locator('.schedule-card').first().waitFor();assert.ok(await page.locator('.schedule-card').count()>0);await page.getByRole('button',{name:'重置',exact:true}).click();assert.ok((await page.locator('.schedule-card').count())>0);await page.screenshot({path:path.join(output,'server-schedule-modules.png'),fullPage:true});await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:path.join(output,'server-schedule-modules-mobile.png'),fullPage:true});await page.setViewportSize({width:1440,height:1024})
  mark('校内科室与院外协作分离、模块化排班和跨页筛选清晰可用')
  // 联调入口 · 用户认证与权限模块联调
- const applyContext=await browser.newContext({viewport:{width:1280,height:900},locale:'zh-CN',reducedMotion:'reduce'}),applyPage=await applyContext.newPage();await applyPage.goto(base);await applyPage.getByRole('button',{name:'注册账号',exact:true}).click();await applyPage.getByLabel('注册身份',{exact:true}).selectOption('doctor');await applyPage.getByLabel('所属科室',{exact:true}).selectOption('H001');for(const[label,value]of [['姓名','浏览器注册医生'],['联系电话','18812345678'],['注册账号','DOCREGUI001'],['设置密码','CampusApply@2026'],['确认密码','CampusApply@2026']])await applyPage.getByLabel(label,{exact:true}).fill(value);await applyPage.getByRole('button',{name:'提交注册申请',exact:true}).click();await applyPage.getByLabel('注册申请已提交',{exact:true}).waitFor();assert.equal((await applyPage.request.get(base+'api/workspace')).status(),401);await applyPage.screenshot({path:path.join(output,'server-registration-pending.png'),fullPage:true})
- page=pages.admin;await nav('人员与账号');await page.reload();await page.locator('.app-shell').waitFor();await page.getByRole('button',{name:'重置',exact:true}).click();await page.getByLabel('搜索账号',{exact:true}).fill('DOCREGUI001');await page.getByRole('row').filter({hasText:'DOCREGUI001'}).getByRole('button',{name:'审核注册',exact:true}).click();await dialog('保存审核结果');await login(applyPage,'doctor','DOCREGUI001','CampusApply@2026');assert.equal((await snapshot(applyPage)).currentUser.role,'doctor');await applyContext.close();page=pages.admin
- mark('学生医生管理员注册身份可选，医生申请审批后由账号自动进入医生工作台')
+ page=pages.admin;await nav('人员与账号');await page.reload();await page.locator('.app-shell').waitFor()
+ await page.getByRole('button',{name:'重置',exact:true}).click()
+ for(const [role,label,number] of [['doctor','医生','DOCREGUI001'],['admin','管理员','ADMINREGUI001']]){
+  const staffPassword='Init9'+require('node:crypto').randomBytes(12).toString('hex')
+  await page.getByRole('button',{name:'新增账号',exact:true}).click()
+  const form=page.getByRole('dialog')
+  assert.equal(await form.getByLabel('初始密码').inputValue(),'')
+  assert.equal(await form.getByLabel('医生所属科室').count(),0)
+  await form.getByLabel('角色').selectOption(label)
+  if(role==='doctor')await form.getByLabel('医生所属科室').selectOption('H001')
+  else assert.equal(await form.getByLabel('医生所属科室').count(),0)
+  for(const [field,value] of [['姓名','后台分配'+label],['学号 / 工号',number],['班级 / 所属单位','校医院'],['联系方式','未填写'],['初始密码',staffPassword]])await fill(field,value)
+  await dialog('保存')
+  const staffContext=await browser.newContext({viewport:{width:1280,height:900},locale:'zh-CN',reducedMotion:'reduce'})
+  const staffPage=await staffContext.newPage()
+  await login(staffPage,role,number,staffPassword)
+  await staffPage.locator('.password-notice').waitFor()
+  const {currentUser}=await snapshot(staffPage)
+  assert.equal(currentUser.role,role);assert.equal(currentUser.mustChangePassword,true)
+  await staffContext.close()
+ }
+ mark('管理员直接创建医生和管理员账号，医生须分配科室，新账号首次登录提示改密')
 
  page=pages.student;await nav('健康档案');const archiveText=await page.locator('.timeline').innerText();assert.doesNotMatch(archiveText,/课程模拟|课程测试数据|模拟回答/);assert.match(await page.locator('.two-column aside').innerText(),/系统整理的案例资料/);await page.locator('.timeline-item').first().getByRole('button',{name:'查看详情'}).click();assert.doesNotMatch(await page.locator('.timeline-item').first().innerText(),/课程模拟|课程测试数据|模拟回答/)
  mark('学生健康档案列表与详情隐藏课程类标记并保留案例来源说明')
@@ -179,12 +204,19 @@ assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await
  await page.screenshot({path:path.join(output,'server-members.png'),fullPage:true})
  mark('人员管理实际显示六位组员及统本软件2406班')
  const registerContext=await browser.newContext({viewport:{width:1280,height:900},locale:'zh-CN',reducedMotion:'reduce'}),registerPage=await registerContext.newPage();page=registerPage
- await page.goto(base);await page.getByRole('button',{name:'注册账号',exact:true}).click();await page.locator('.register-form').waitFor()
+ await page.goto(base);await page.getByRole('button',{name:'学生注册',exact:true}).click();await page.locator('.register-form').waitFor()
+ await page.getByRole('heading',{name:'学生注册',exact:true}).waitFor()
+ assert.equal(await page.locator('.register-form select').count(),0)
+ assert.match(await page.locator('.register-form').innerText(),/医生和管理员账号由管理员统一分配/)
  for(const[label,value]of [['姓名','注册浏览器测试学生'],['联系电话','18812345678'],['班级','注册测试班'],['注册账号','DEMO-S002'],['设置密码','CampusReg@2026'],['确认密码','CampusWrong@2026']])await page.getByLabel(label,{exact:true}).fill(value)
  await page.getByRole('button',{name:'注册并登录',exact:true}).click();await page.getByRole('alert').waitFor();assert.match(await page.getByRole('alert').innerText(),/不一致/)
  await page.getByLabel('确认密码',{exact:true}).fill('CampusReg@2026');await page.getByRole('button',{name:'注册并登录',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.register-form [role="alert"]')?.textContent.includes('已存在'))
  await page.getByLabel('注册账号',{exact:true}).fill('REGUI001');assert.equal(await page.getByRole('alert').count(),0);await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.ok(await page.getByLabel('注册账号',{exact:true}).evaluate(input=>input.clientWidth>250));await page.screenshot({path:path.join(output,'server-register-mobile.png'),fullPage:true})
- await page.setViewportSize({width:1280,height:900});await page.screenshot({path:path.join(output,'server-register.png'),fullPage:true});await page.getByRole('button',{name:'注册并登录',exact:true}).click();await page.locator('.app-shell').waitFor()
+ assert.equal(await page.locator('.register-form select').count(),0)
+ await page.setViewportSize({width:1280,height:900});await page.screenshot({path:path.join(output,'server-register.png'),fullPage:true})
+ const registration=page.waitForRequest(r=>r.url().endsWith('/api/auth/register')&&r.method()==='POST')
+ await page.getByRole('button',{name:'注册并登录',exact:true}).click();await page.locator('.app-shell').waitFor()
+ assert.equal(Object.hasOwn((await registration).postDataJSON(),'role'),false)
  const registered=await snapshot();assert.equal(registered.currentUser.role,'student');assert.equal(registered.profile.name,'注册浏览器测试学生');assert.equal(registered.profile.className,'注册测试班');assert.equal(registered.records.length,0);assert.equal(registered.currentUser.mustChangePassword,false)
  await page.reload();await page.locator('.app-shell').waitFor();await page.getByRole('button',{name:'退出登录',exact:true}).click();await dialog('确认退出');await page.locator('.login-form').waitFor();await login(page,'student','REGUI001','CampusReg@2026');assert.equal((await snapshot()).profile.studentNo,'REGUI001');await registerContext.close();page=pages.admin
  mark('学生自助注册、密码确认和重名校验、自动登录及刷新重登持久化')
@@ -308,7 +340,7 @@ assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await
  await page.getByRole('button',{name:'转诊建议',exact:true}).waitFor()
  mark('手机查看报告、自主关联问诊、接诊后查阅报告、归档病历后开放转诊')
 
- page=pages.admin;await nav('人员与账号');await page.getByRole('button',{name:'新增账号',exact:true}).click();await page.screenshot({path:path.join(output,'server-state-account-form.png'),fullPage:true});for(const[label,value]of [['姓名','浏览器测试账号'],['学号 / 工号','UITEST001'],['班级 / 所属单位','测试班'],['联系方式','未填写']])await fill(label,value);await dialog('保存')
+ page=pages.admin;await nav('人员与账号');await page.getByRole('button',{name:'新增账号',exact:true}).click();await page.screenshot({path:path.join(output,'server-state-account-form.png'),fullPage:true});for(const[label,value]of [['姓名','浏览器测试账号'],['学号 / 工号','UITEST001'],['班级 / 所属单位','测试班'],['联系方式','未填写'],['初始密码','Campus@2026']])await fill(label,value);await dialog('保存')
  const temporaryContext=await browser.newContext({viewport:{width:1280,height:900},locale:'zh-CN'}),temporary=await temporaryContext.newPage();await login(temporary,'student','UITEST001');await temporary.locator('.password-notice').waitFor();await temporary.getByRole('button',{name:'立即修改',exact:true}).click();await temporary.screenshot({path:path.join(output,'server-account-security.png'),fullPage:false})
  for(const[label,value]of [['当前密码','Campus@2026'],['新密码','CampusChanged@2026'],['再次输入新密码','CampusChanged@2026']])await temporary.getByRole('dialog').getByLabel(new RegExp('^'+label)).fill(value)
  await temporary.getByRole('dialog').getByRole('button',{name:'修改并重新登录',exact:true}).click();await temporary.locator('.login-form').waitFor();await login(temporary,'student','UITEST001','CampusChanged@2026');assert.equal((await snapshot(temporary)).profile.name,'浏览器测试账号');await temporaryContext.close()

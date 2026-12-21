@@ -37,7 +37,7 @@ window.addEventListener('hashchange',syncRoute)
 function merge(data){for(const[key,value]of Object.entries(data)){if(key==='currentUser'){currentUser.value=value;role.value=value.role;roleDisplay[value.role]=value.name;continue}if(Array.isArray(value)&&value.every(x=>x&&typeof x==='object'&&x.id!==undefined)){const prior=new Map((state[key]||[]).map(x=>[x.id,x]));state[key]=value.map(item=>{const existing=prior.get(item.id);return existing?Object.assign(existing,item):item})}else if(key==='profile')Object.assign(state.profile,value);else state[key]=value}storageStatus.error='';storageStatus.lastSaved=new Date().toLocaleTimeString('zh-CN',{hour12:false});syncRoute()}
 export async function refreshWorkspace(){if(refreshing)return refreshing;const generation=epoch;refreshing=(async()=>{try{const data=await api('/workspace');if(generation===epoch&&role.value)merge(data);return data}catch(error){if(error.status!==401)storageStatus.error=error.message;throw error}finally{refreshing=null}})();return refreshing}
 export async function loginAccount(username,password){epoch++;const result=await api('/auth/login',{method:'POST',body:{username,password}});setCsrfToken(result.csrfToken);merge(await api('/workspace'));Object.assign(aiStatus,await api('/ai/status'));dataRevision.value++;navigate();return result.user}
-export async function registerAccount(values){epoch++;const result=await api('/auth/register',{method:'POST',body:values});if(result.pendingApproval)return result;setCsrfToken(result.csrfToken);merge(await api('/workspace'));Object.assign(aiStatus,await api('/ai/status'));dataRevision.value++;navigate();return result.user}
+export async function registerAccount(values){epoch++;const result=await api('/auth/register',{method:'POST',body:values});setCsrfToken(result.csrfToken);merge(await api('/workspace'));Object.assign(aiStatus,await api('/ai/status'));dataRevision.value++;navigate();return result.user}
 function clearSession(){epoch++;setCsrfToken('');currentUser.value=null;role.value='';Object.assign(state,empty());currentPage.value='login';routeQuery.value={};location.hash='/login';modal.open=false;dataRevision.value++}
 window.addEventListener('campus-auth-expired',()=>{if(role.value){clearSession();notify('登录已过期，请重新登录。')}})
 export async function logout(){try{await api('/auth/logout',{method:'POST'});clearSession()}catch(error){notify(error.message)}}
@@ -45,9 +45,10 @@ export async function bootstrap(){try{const result=await api('/auth/me');setCsrf
 export function setRole(){notify('请退出当前账号，再登录其他身份。')}
 export async function retryPersistence(){try{await(role.value?refreshWorkspace():bootstrap());notify('已重新连接服务器。')}catch(error){notify(error.message)}}
 export const modal=reactive({open:false,title:'',description:'',fields:[],values:{},error:'',submitText:'保存',onSubmit:null,busy:false})
+export const visibleModalFields=computed(()=>modal.fields.filter(f=>!f.visible||f.visible(modal.values)))
 export function openForm({title,description='',fields=[],values={},submitText='保存',onSubmit}){Object.assign(modal,{open:true,title,description,fields,values:{...values},error:'',submitText,onSubmit})}
 export function closeModal(){if(!modal.busy)modal.open=false}
-export async function submitModal(){if(modal.busy)return;for(const f of modal.fields){const value=modal.values[f.key];if((typeof f.required==='function'?f.required(modal.values):f.required)&&!String(value??'').trim()){modal.error=`请填写${f.label}`;return}if(f.type==='number'&&value!==''&&value!=null&&(!Number.isFinite(Number(value))||(f.min!=null&&Number(value)<Number(f.min))||(f.max!=null&&Number(value)>Number(f.max)))){modal.error=`${f.label}超出允许范围`;return}}
+export async function submitModal(){if(modal.busy)return;for(const f of visibleModalFields.value){const value=modal.values[f.key];if((typeof f.required==='function'?f.required(modal.values):f.required)&&!String(value??'').trim()){modal.error=`请填写${f.label}`;return}if(f.type==='number'&&value!==''&&value!=null&&(!Number.isFinite(Number(value))||(f.min!=null&&Number(value)<Number(f.min))||(f.max!=null&&Number(value)>Number(f.max)))){modal.error=`${f.label}超出允许范围`;return}}
  modal.busy=true;try{const result=await modal.onSubmit?.(modal.values);if(result!==false)modal.open=false}catch(error){modal.error=error.message;if(error.status===409)await refreshWorkspace().catch(()=>{})}finally{modal.busy=false}}
 export function confirmAction(title,description,action,submitText='确认'){openForm({title,description,submitText,onSubmit:action})}
 export const userName=id=>state.users.find(x=>x.id===id)?.name||'未分配'
@@ -69,7 +70,6 @@ export async function withdrawConsultation(c){await mutation(`/consultations/${c
 export async function submitSurveyApi(s,answers){await mutation(`/surveys/${s.id}/submissions`,{version:s.version,answers});notify('问卷已保存，等待审核。')}
 export async function reviewSubmissionApi(s,approve,comment){await mutation(`/submissions/${s.id}/review`,{approve,comment});notify(approve?'审核通过，评估与档案已生成。':'问卷已退回。')}
 export async function saveExamResult(ap,values){await mutation(`/appointments/${ap.id}/result`,{...values,version:ap.version});notify('体检结果与健康档案已保存。')}
-export async function reviewRegistration(user,approve,note=''){await mutation(`/admin/users/${user.id}/registration-review`,{approve,note,version:user.version});notify(approve?'注册申请已通过。':'注册申请已退回。')}
 export async function createReferral(values){await mutation('/referrals',values);notify('转诊建议已保存到学生档案。')}
 export function referralForm(sourceId){
  const options=state.hospitals.filter(h=>h.enabled&&h.kind==='external').map(h=>({value:h.id,label:h.name}))

@@ -20,7 +20,6 @@ public class AuthController {
     // 功能模块 · 用户注册与登录功能实现
     @PostMapping(value="/auth/login",consumes="application/json") public Object login(@RequestBody Map<String,Object> body,HttpServletRequest request,HttpServletResponse response){return auth.login(body,request,response);}
     @PostMapping(value="/auth/register",consumes="application/json") public Object register(@RequestBody Map<String,Object> body,HttpServletRequest request,HttpServletResponse response){return auth.register(body,request,response);}
-    @GetMapping("/auth/registration-options") public Object registrationOptions(){return map("departments",db.list("SELECT id,name,description FROM hospitals WHERE enabled=TRUE AND service_kind='campus' ORDER BY id"));}
     @GetMapping("/auth/me") public Object me(@RequestAttribute Actor actor,@RequestAttribute String csrfToken){return map("user",actor.view(),"csrfToken",csrfToken);}
     @PostMapping("/auth/logout") public Object logout(@RequestAttribute Actor actor,HttpServletRequest request,HttpServletResponse response){if(actor.role().equals("doctor"))db.update("UPDATE doctor_presence SET is_available=FALSE WHERE doctor_id=?",actor.id());auth.logout(request,response);return Map.of("message","已退出登录。");}
     @PostMapping(value="/auth/password",consumes="application/json") public Object password(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body,HttpServletRequest request,HttpServletResponse response){auth.changePassword(actor,body,request,response);return Map.of("message","密码已修改，请重新登录。");}

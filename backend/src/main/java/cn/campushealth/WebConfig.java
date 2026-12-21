@@ -20,7 +20,7 @@ public class WebConfig implements WebMvcConfigurer {
         @Override public boolean preHandle(HttpServletRequest request,HttpServletResponse response,Object handler){
             response.setHeader("Cache-Control","no-store");response.setHeader("X-Content-Type-Options","nosniff");
             boolean write=!java.util.Set.of("GET","HEAD","OPTIONS").contains(request.getMethod());
-            if(java.util.Set.of("/api/health","/api/auth/login","/api/auth/register","/api/auth/registration-options").contains(request.getRequestURI()))return true;
+            if(java.util.Set.of("/api/health","/api/auth/login","/api/auth/register").contains(request.getRequestURI()))return true;
             Map<String,Object> session=auth.session(request);Actor actor=Actor.from(session);request.setAttribute("actor",actor);request.setAttribute("csrfToken",session.get("csrf_token"));
             if(write&&actor.mustChangePassword()&&!request.getRequestURI().equals("/api/auth/password")&&!request.getRequestURI().equals("/api/auth/logout"))throw new ApiException(403,"首次登录请先修改初始密码。");
             if(write){String sent=request.getHeader("X-CSRF-Token"),expected=Database.str(session,"csrf_token");if(sent==null||!MessageDigest.isEqual(sent.getBytes(StandardCharsets.UTF_8),expected.getBytes(StandardCharsets.UTF_8)))throw new ApiException(403,"安全校验失败，请刷新后重试。");}

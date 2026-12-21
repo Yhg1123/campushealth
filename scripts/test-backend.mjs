@@ -56,17 +56,30 @@ try{
  mark('个人既往情况与当前关注写入MySQL、自我记录保存及学生间数据隔离')
  const dialogueExamples=initial.consultations.filter(c=>c.id.startsWith('CDLG_'));assert.equal(dialogueExamples.length,12);assert.ok(dialogueExamples.every(c=>c.isSimulated&&c.status==='已结束'&&!c.aiEnabled&&c.messages.length===7));assert.ok(dialogueExamples.every(c=>c.messages.filter(m=>m.sender==='AI助手').length===2&&c.messages.filter(m=>m.sender==='AI助手').every(m=>m.model==='local-example'&&m.content.startsWith('课程模拟 · AI候诊示例'))));assert.ok(dialogueExamples.every(c=>c.aiBrief?.example&&c.aiBrief.text.includes('课程模拟交接示例')));assert.ok((await s1.get()).consultations.filter(c=>c.id.startsWith('CDLG_S001_')).length===2)
  mark('课程模拟多轮问诊、预置AI回复与交接摘要明确标识，全部只读且不调用模型')
- const registrationOptions=await anonymous.get('/auth/registration-options');assert.ok(registrationOptions.departments.some(d=>d.id==='H001'));assert.ok(!registrationOptions.departments.some(d=>d.id==='H002'))
  const impersonation=await anonymous.post('/auth/login',{username:'DEMO-S001',password:'Campus@2026',role:'admin'});assert.equal(impersonation.user.role,'student')
- const doctorApplication={role:'doctor',name:'注册医生申请示例',phone:'18812345678',username:'APPLYDOC001',department:'注册科室',hospitalId:'H001',password:'CampusApply@2026',confirmPassword:'CampusApply@2026'}
- const pendingDoctor=await anonymous.post('/auth/register',doctorApplication);assert.equal(pendingDoctor.pendingApproval,true);assert.equal(pendingDoctor.csrfToken,undefined);await anonymous.request('/workspace',{expect:401})
- await anonymous.post('/auth/login',{username:doctorApplication.username,password:doctorApplication.password},403)
- let pendingUser=(await admin.get()).users.find(u=>u.number===doctorApplication.username);assert.equal(pendingUser.enabled,false);assert.equal(pendingUser.registrationStatus,'pending');await d1.post('/admin/users/'+pendingUser.id+'/registration-review',{approve:true,version:pendingUser.version},403)
- await admin.post('/admin/users/'+pendingUser.id+'/status',{enabled:true,version:pendingUser.version},400);await admin.post('/admin/users/'+pendingUser.id+'/registration-review',{approve:true,note:'已核对申请。',version:pendingUser.version});const acceptedDoctor=await new Client().login(doctorApplication.username,doctorApplication.password);assert.equal(acceptedDoctor.user.role,'doctor');assert.equal(acceptedDoctor.user.hospitalId,'H001')
- const adminApplication=await anonymous.post('/auth/register',{...doctorApplication,role:'admin',username:'APPLYADMIN001'});assert.equal(adminApplication.pendingApproval,true);pendingUser=(await admin.get()).users.find(u=>u.number==='APPLYADMIN001');await admin.post('/admin/users/'+pendingUser.id+'/registration-review',{approve:false,note:'申请资料需进一步核对。',version:pendingUser.version});await anonymous.post('/auth/login',{username:'APPLYADMIN001',password:doctorApplication.password},403);pendingUser=(await admin.get()).users.find(u=>u.number==='APPLYADMIN001');await admin.post('/admin/users/'+pendingUser.id+'/status',{enabled:true,version:pendingUser.version},400);await admin.post('/admin/users/'+pendingUser.id+'/registration-review',{approve:true,note:'复核通过。',version:pendingUser.version});assert.equal((await new Client().login('APPLYADMIN001',doctorApplication.password)).user.role,'admin')
+ const staffPassword='Init9'+randomBytes(12).toString('hex')
+ for(const [role,label,username] of [['doctor','医生','ASSIGNEDDOC001'],['admin','管理员','ASSIGNEDADMIN001']]){
+  const person={name:'分配账号测试'+label,phone:'18812345678',department:'校医院',hospitalId:'H001'}
+  const denied=await anonymous.request('/auth/register',{method:'POST',expect:400,body:{
+   ...person,role,username,password:staffPassword,confirmPassword:staffPassword
+  }})
+  assert.match(denied.value.message,/仅限学生/)
+  assert.equal(denied.response.headers.get('set-cookie'),null)
+  const payload={...person,role:label,number:username,enabled:true,initialPassword:staffPassword}
+  await anonymous.post('/admin/users',payload,401)
+  await s1.post('/admin/users',payload,403)
+  await d1.post('/admin/users',payload,403)
+  assert.ok(!(await admin.get()).users.some(u=>u.number===username),'拒绝的申请不能生成账号')
+  await admin.post('/admin/users',payload)
+  const assigned=await new Client().login(username,staffPassword)
+  assert.equal(assigned.user.role,role)
+  assert.equal(assigned.user.mustChangePassword,true)
+  assert.equal(assigned.user.hospitalId,role==='doctor'?'H001':'')
+ }
+ mark('拒绝公开注册医生及管理员，只有管理员能分配账号，首次登录须改密')
  await s1.request('/admin/students/S002/profile',{expect:403});assert.equal((await admin.get('/admin/students/S002/profile')).id,'S002')
  await s1.post('/appointments',{scheduleId:'SC003'},409).then(value=>assert.match(value.message,/院外/));await admin.post('/admin/schedules',{hospitalId:'H002',typeId:'E001',doctorId:'D002',date:initial.serverDate,start:'00:00',end:'23:59',capacity:2,status:'开放'},400)
- mark('自动识别数据库身份、三类注册及高权限账号审核、科室公开选项和档案访问控制')
+ mark('自动识别数据库身份、科室预约范围及档案访问控制')
 
  const simulated=initial.submissions.filter(s=>s.id.startsWith('CHSIM_'));assert.equal(simulated.length,18);assert.ok(simulated.every(s=>s.status==='模拟已归档'));assert.equal(initial.assessments.filter(a=>a.id.startsWith('CHPG_')&&a.isSimulated&&a.dimensions.length===4).length,18)
  const lifestyle=initial.surveys.find(s=>s.id==='CHLIFE_V3');assert.equal(lifestyle.questions.length,10);assert.equal(lifestyle.assessmentMethod,'campus-lifestyle-v1');assert.ok(lifestyle.questions.filter(q=>q.scoring).every(q=>q.required&&q.type==='单选'))
