@@ -12,7 +12,7 @@ module.exports=async function testAvatar(page,output){
  await canvas.press('Space')
  const yawBefore=await avatar.getAttribute('data-yaw')
  await canvas.press('ArrowRight')
- assert.ok(Number(await avatar.getAttribute('data-yaw'))-Number(yawBefore)>20)
+ await page.waitForFunction(before=>Number(document.querySelector('.health-profile-3d').dataset.yaw)-Number(before)>20,yawBefore)
  const box=await canvas.boundingBox()
  await page.mouse.move(box.x+box.width*.4,box.y+box.height*.5);await page.mouse.down()
  const beforeDrag=Number(await avatar.getAttribute('data-yaw'))
@@ -27,6 +27,28 @@ module.exports=async function testAvatar(page,output){
  const session=await(await page.request.get(api+'auth/me')).json()
  const headers={Origin:new URL(page.url()).origin,'X-CSRF-Token':session.csrfToken}
  try{
+  for(const [gender,model] of [['男','male'],['女','female'],['其他','neutral'],['未填写','neutral']]){
+   const response=await page.request.put(api+'profile',{headers,data:{...original,gender,currentConcern:'最近感觉压力很大。'}})
+   assert.equal(response.status(),200)
+   await page.reload()
+   await page.waitForFunction(()=>document.querySelector('.health-profile-3d')?.dataset.renderReady==='true')
+   assert.equal(await avatar.getAttribute('data-model'),model)
+   assert.equal(await avatar.getAttribute('data-pose'),'stress')
+   const models=await page.evaluate(()=>performance.getEntriesByType('resource').map(r=>new URL(r.name).pathname).filter(p=>p.endsWith('.glb')))
+   assert.equal(models.length,1)
+   assert.ok(models[0].includes('campus-'+model))
+   await avatar.screenshot({path:path.join(output,`server-avatar-${model}.png`)})
+   if(gender==='女'){
+    const desktop=page.viewportSize()
+    for(const width of [390,320]){
+     await page.setViewportSize({width,height:844})
+     await canvas.scrollIntoViewIfNeeded()
+     assert.ok(await avatar.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().right<=innerWidth))
+     await avatar.screenshot({path:path.join(output,`server-avatar-mobile-${width}.png`)})
+    }
+    await page.setViewportSize(desktop)
+   }
+  }
   for(const [id,concern] of Object.entries({rest:'暂时没有需要持续观察的问题。',tired:'最近感到疲惫。',head:'这两天头部不适。',abdomen:'今天腹部不适。',knee:'运动后膝盖不适。',stress:'最近感觉压力很大。'})){
    const response=await page.request.put(api+'profile',{headers,data:{...original,currentConcern:concern}})
    assert.equal(response.status(),200)

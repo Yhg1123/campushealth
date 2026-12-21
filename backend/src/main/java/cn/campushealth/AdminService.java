@@ -11,23 +11,44 @@ import static cn.campushealth.ApiException.*;
 public class AdminService {
     final Database db;final AuthService auth;final AppointmentService appointments;final PosterService posters;
     public AdminService(Database db,AuthService auth,AppointmentService appointments,PosterService posters){this.db=db;this.auth=auth;this.appointments=appointments;this.posters=posters;}
-    String table(String kind){return switch(kind){case "users"->"sys_users";case "hospitals"->"hospitals";case "types"->"exam_types";case "schedules"->"exam_schedules";case "rules"->"assessment_rules";case "banners"->"homepage_banners";default->throw new ApiException(404,"管理分类不存在。");};}
-    void activeHospital(String id){require(db.count("SELECT COUNT(*) FROM hospitals WHERE id=? AND enabled=TRUE",id)==1,"请选择启用的医院。");}
+    String auditKind(String kind){return kind.equals("login-banners")?"登录页海报":kind;}
+    String table(String kind){return switch(kind){case "users"->"sys_users";case "hospitals"->"hospitals";case "types"->"exam_types";case "schedules"->"exam_schedules";case "rules"->"assessment_rules";case "banners"->"homepage_banners";case "login-banners"->"login_banners";default->throw new ApiException(404,"管理分类不存在。");};}
+    void activeHospital(String id,String kind){
+        var row=db.optional("SELECT service_kind,enabled FROM hospitals WHERE id=? FOR UPDATE",id);
+        require(row!=null && kind.equals(str(row,"service_kind")) && bool(row.get("enabled")),
+            kind.equals("external")?"请选择启用的院外协作机构。":"请选择启用的校内接诊科室。");
+    }
+    void protectAffiliations(String id,String previousKind,String kind,boolean enabled){
+        if(!enabled || !kind.equals("external"))
+            conflict(db.count("SELECT COUNT(*) FROM sys_users WHERE external_hospital_id=?",id)==0,"此机构仍关联外聘医生，请先在医生管理中调整或解除关联。");
+        if(!previousKind.equals(kind) || (!enabled && previousKind.equals("external")))
+            conflict(db.count("SELECT COUNT(*) FROM sys_users WHERE role='doctor' AND hospital_id=?",id)==0,"此机构仍关联医生，请先为相关医生调整接诊科室。");
+    }
     void protectDoctor(String id){conflict(db.count("SELECT COUNT(*) FROM exam_schedules s WHERE s.doctor_id=? AND ((s.status='开放' AND s.exam_date>=?) OR EXISTS (SELECT 1 FROM appointments a WHERE a.schedule_id=s.id AND a.status IN ('待确认','已确认')))",id,today().toString())==0,"该医生仍有开放排班或未完成预约，请先处理排班和预约。");}
     void protectAdmin(Actor actor,Map<String,Object> prior,boolean enabled){if(prior!=null&&str(prior,"role").equals("admin")&&bool(prior.get("enabled"))&&!enabled){require(!actor.id().equals(str(prior,"id")),"不能停用当前登录的管理员。");require(db.count("SELECT COUNT(*) FROM sys_users WHERE role='admin' AND enabled=TRUE")>1,"至少保留一个启用的管理员。");}}
     @Transactional public Object save(Actor actor,String kind,String requestedId,Map<String,Object> request){
         actor.require("admin");String table=table(kind),id=requestedId==null?id(kind.toUpperCase().substring(0,Math.min(2,kind.length()))):requestedId;
         Map<String,Object> prior=requestedId==null?null:db.one("SELECT * FROM "+table+" WHERE id=? FOR UPDATE",id);var values=new LinkedHashMap<String,Object>();boolean enabled=bool(request.get("enabled"));
-        if(prior!=null&&Set.of("users","hospitals","types","schedules").contains(kind))appointments.version(prior,request);
+        boolean versioned=Set.of("users","hospitals","types","schedules","banners","login-banners").contains(kind);
+        if(prior!=null&&versioned)appointments.version(prior,request);
         switch(kind){
             case "users"->{
                 String name=text(request,"name",80),username=text(request,"number",64),label=text(request,"role",16),role=switch(label){case "学生"->"student";case "医生"->"doctor";case "管理员"->"admin";default->throw new ApiException(400,"账号角色无效。");};
                 require(username.matches("[A-Za-z0-9_@.\\-]{3,64}"),"账号只支持 3–64 位字母、数字及 _ @ . -。");require(prior==null||str(prior,"role").equals(role),"已有账号不能直接更改业务角色。");protectAdmin(actor,prior,enabled);
-                String hospital=role.equals("doctor")?text(request,"hospitalId",48):null;if(hospital!=null)activeHospital(hospital);if(prior!=null&&Set.of("pending","rejected").contains(str(prior,"registration_status")))require(!enabled,"请通过注册申请审核启用该账号。");if(prior!=null&&str(prior,"role").equals("doctor")&&(!enabled||!Objects.equals(hospital,prior.get("hospital_id"))))protectDoctor(id);
+                String hospital=role.equals("doctor")?text(request,"hospitalId",48):null;
+                if(prior!=null&&str(prior,"role").equals("doctor")&&(!enabled||!Objects.equals(hospital,prior.get("hospital_id"))))protectDoctor(id);
+                if(hospital!=null)activeHospital(hospital,"campus");
+                String external=request.containsKey("externalHospitalId")?str(request,"externalHospitalId").trim():prior==null?"":str(prior,"external_hospital_id");
+                if(!external.isEmpty()){
+                    require(role.equals("doctor"),"仅医生账号可以关联院外机构。");
+                    activeHospital(external,"external");
+                }
+                values.put("external_hospital_id",external.isEmpty()?null:external);
+                if(prior!=null&&Set.of("pending","rejected").contains(str(prior,"registration_status")))require(!enabled,"历史申请不能启用，请由管理员新建账号。");
                 values.putAll(map("name",name,"username",username,"role",role,"department",text(request,"department",160),"phone",text(request,"phone",40),"hospital_id",hospital,"enabled",enabled));
                 if(prior==null){String password=text(request,"initialPassword",72);auth.passwordPolicy(password);values.put("password_hash",auth.hashPassword(password));values.put("must_change_password",true);}
             }
-            case "hospitals"->{String kindValue=str(request,"kind");if(kindValue.isEmpty())kindValue=prior==null?"campus":str(prior,"service_kind");require(Set.of("campus","external").contains(kindValue),"服务机构类型无效。");values.put("service_kind",kindValue);values.put("description",str(request,"description"));require(str(request,"description").length()<=1000,"服务说明过长。");values.putAll(map("name",text(request,"name",120),"address",text(request,"address",240),"phone",text(request,"phone",40),"hours",text(request,"hours",160),"enabled",enabled));}
+            case "hospitals"->{String kindValue=str(request,"kind");if(kindValue.isEmpty())kindValue=prior==null?"campus":str(prior,"service_kind");require(Set.of("campus","external").contains(kindValue),"服务机构类型无效。");if(prior!=null)protectAffiliations(id,str(prior,"service_kind"),kindValue,enabled);values.put("service_kind",kindValue);values.put("description",str(request,"description"));require(str(request,"description").length()<=1000,"服务说明过长。");values.putAll(map("name",text(request,"name",120),"address",text(request,"address",240),"phone",text(request,"phone",40),"hours",text(request,"hours",160),"enabled",enabled));}
             case "types"->values.putAll(map("name",text(request,"name",100),"description",text(request,"description",1000),"duration",integer(request,"duration",5,300),"preparation",text(request,"preparation",1000),"service_flow",text(request.containsKey("serviceFlow")?request:map("serviceFlow",prior==null?"提交预约并等待确认\n按预约时间到报到地点核验身份\n按照现场指引完成检查\n医生审核归档后，在健康档案查看结果":prior.get("service_flow")),"serviceFlow",2000),"enabled",enabled));
             case "schedules"->{
                 String hospital=text(request,"hospitalId",48),type=text(request,"typeId",48);boolean opening=str(request,"status").equals("开放");require(db.count("SELECT COUNT(*) FROM hospitals WHERE id=?"+(opening?" AND enabled=TRUE":""),hospital)==1,"请选择有效的医院，开放排班需启用医院。");require(db.count("SELECT COUNT(*) FROM exam_types WHERE id=?"+(opening?" AND enabled=TRUE":""),type)==1,"请选择有效的体检类型，开放排班需启用该类型。");
@@ -38,20 +59,40 @@ public class AdminService {
                 values.putAll(map("hospital_id",hospital,"type_id",type,"exam_date",date.toString(),"start_time",start,"end_time",end,"capacity",capacity,"reserved",reserved,"status",status,"doctor_id",doctor.isEmpty()?null:doctor,"checkin_location",location,"notes",notes));
             }
             case "rules"->{
-                String type=text(request,"type",40);require(Set.of("评级规则","风险提示").contains(type),"规则类型无效。");String series=prior==null?id:str(prior,"series_code");int version=prior==null?1:db.one("SELECT MAX(version) AS n FROM assessment_rules WHERE series_code=?",series).get("n") instanceof Number n?n.intValue()+1:1;
-                values.putAll(map("series_code",series,"name",text(request,"name",160),"type",type,"version",version,"enabled",enabled,"description",text(request,"description",2000),"scoring_method",prior==null?(str(request,"scoringMethod").equals("option-index-v1")?"option-index-v1":null):prior.get("scoring_method")));
-                if(prior!=null){db.update("UPDATE assessment_rules SET enabled=FALSE WHERE series_code=?",series);id=id("R");prior=null;}
+                String type=text(request,"type",40);
+                require(Set.of("评级规则","风险提示").contains(type),"规则类型无效。");
+                require(prior==null||type.equals(str(prior,"type")),"同系列规则的类型不能改变。");
+                String method=str(request,"scoringMethod");
+                require(Set.of("","none","option-index-v1").contains(method),"不支持此计分方式。");
+                require(type.equals("评级规则")||!method.equals("option-index-v1"),"风险提示不能设置评分算法。");
+                String series=prior==null?id:str(prior,"series_code");
+                int version=prior==null?1:((Number)db.one("SELECT MAX(version) AS n FROM assessment_rules WHERE series_code=?",series).get("n")).intValue()+1;
+                values.putAll(map("series_code",series,"name",text(request,"name",160),"type",type,
+                    "version",version,"enabled",enabled,"description",text(request,"description",2000),
+                    "scoring_method",method.equals("option-index-v1")?method:null,
+                    "applies_to",text(request,"appliesTo",300),"source_note",text(request,"sourceNote",500),
+                    "review_steps",text(request,"reviewSteps",1000),"revision_note",text(request,"revisionNote",300)));
+                if(prior!=null){id=id("R");prior=null;}
+                // 未启用的新版本不替换当前规则。
                 if(enabled)db.update("UPDATE assessment_rules SET enabled=FALSE WHERE type=?",type);
             }
-            case "banners"->{if(prior!=null)appointments.version(prior,request);values.putAll(posters.values(request));if(prior!=null)values.put("version",((Number)prior.get("version")).intValue()+1);}
+            case "banners"->values.putAll(posters.values(request));
+            case "login-banners"->values.putAll(posters.loginValues(request));
         }
         if(prior==null){values.put("id",id);db.insert(table,values);if(kind.equals("users")&&str(values,"role").equals("student"))db.insert("student_profiles",map("user_id",id));}
-        else{if(Set.of("users","hospitals","types","schedules").contains(kind))values.put("version",((Number)prior.get("version")).intValue()+1);db.edit(table,id,values);}
-        if(kind.equals("users")&&!enabled)db.update("DELETE FROM auth_sessions WHERE user_id=?",id);auth.audit(actor,(requestedId==null?"新增":"更新")+kind,id);return Map.of("id",id);
+        else{if(versioned)values.put("version",((Number)prior.get("version")).intValue()+1);db.edit(table,id,values);}
+        if(kind.equals("users")&&!enabled)db.update("DELETE FROM auth_sessions WHERE user_id=?",id);
+        auth.audit(actor,(requestedId==null?"新增":"更新")+auditKind(kind),id,AuditDetails.adminChange(kind,values,prior));
+        return Map.of("id",id);
     }
-    @Transactional public void toggle(Actor actor,String kind,String id,Map<String,Object> request){actor.require("admin");require(!kind.equals("schedules"),"请编辑排班的开放状态。");String table=table(kind);var row=db.one("SELECT * FROM "+table+" WHERE id=? FOR UPDATE",id);boolean enabled=bool(request.get("enabled"));if(kind.equals("banners"))appointments.version(row,request);if(kind.equals("users")&&Set.of("pending","rejected").contains(str(row,"registration_status")))require(!enabled,"请先审核注册申请。");require(request.get("enabled") instanceof Boolean,"请指定启用状态。");if(Set.of("users","hospitals","types").contains(kind))appointments.version(row,request);if(kind.equals("users")){protectAdmin(actor,row,enabled);if(!enabled&&str(row,"role").equals("doctor"))protectDoctor(id);if(!enabled)db.update("DELETE FROM auth_sessions WHERE user_id=?",id);}if(kind.equals("rules")&&enabled)db.update("UPDATE assessment_rules SET enabled=FALSE WHERE type=?",row.get("type"));db.update("UPDATE "+table+" SET enabled=?"+(Set.of("users","hospitals","types","banners").contains(kind)?",version=version+1":"")+" WHERE id=?",enabled,id);auth.audit(actor,(enabled?"启用":"停用")+kind,id);}
-    @Transactional public void reviewRegistration(Actor actor,String id,Map<String,Object> request){actor.require("admin");var user=db.one("SELECT * FROM sys_users WHERE id=? FOR UPDATE",id);appointments.version(user,request);conflict(Set.of("pending","rejected").contains(str(user,"registration_status")),"该申请已通过审核。");require(request.get("approve") instanceof Boolean,"请选择审核结果。");boolean approve=bool(request.get("approve"));String note=str(request,"note").trim();require(note.length()<=500&&(approve||!note.isEmpty()),"退回申请时请填写原因。");if(approve&&str(user,"role").equals("doctor"))require(db.count("SELECT COUNT(*) FROM hospitals WHERE id=? AND enabled=TRUE AND service_kind='campus'",user.get("hospital_id"))==1,"医生申请的科室已停用，请先核对科室。");db.update("UPDATE sys_users SET enabled=?,registration_status=?,registration_note=?,registration_reviewed_at=?,version=version+1 WHERE id=?",approve,approve?"approved":"rejected",note,now(),id);auth.audit(actor,approve?"通过注册申请":"退回注册申请",id);}
-    @Transactional public void resetPassword(Actor actor,String id,Map<String,Object> request){actor.require("admin");String password=text(request,"password",72);auth.passwordPolicy(password);db.one("SELECT id FROM sys_users WHERE id=? FOR UPDATE",id);require(!actor.id().equals(id),"请通过修改密码入口修改自己的密码。");db.update("UPDATE sys_users SET password_hash=?,must_change_password=TRUE,version=version+1 WHERE id=?",auth.hashPassword(password),id);db.update("DELETE FROM auth_sessions WHERE user_id=?",id);auth.audit(actor,"重置账号密码",id);}
+    @Transactional public void toggle(Actor actor,String kind,String id,Map<String,Object> request){actor.require("admin");require(!kind.equals("schedules"),"请编辑排班的开放状态。");String table=table(kind);var row=db.one("SELECT * FROM "+table+" WHERE id=? FOR UPDATE",id);boolean enabled=bool(request.get("enabled"));boolean versioned=Set.of("users","hospitals","types","banners","login-banners").contains(kind);if(kind.equals("users")&&Set.of("pending","rejected").contains(str(row,"registration_status")))require(!enabled,"历史申请不能启用，请由管理员新建账号。");require(request.get("enabled") instanceof Boolean,"请指定启用状态。");if(versioned)appointments.version(row,request);
+        if(kind.equals("hospitals")&&!enabled)protectAffiliations(id,str(row,"service_kind"),str(row,"service_kind"),false);
+        if(kind.equals("users")){protectAdmin(actor,row,enabled);if(!enabled&&str(row,"role").equals("doctor"))protectDoctor(id);if(!enabled)db.update("DELETE FROM auth_sessions WHERE user_id=?",id);}if(kind.equals("rules")&&enabled)db.update("UPDATE assessment_rules SET enabled=FALSE WHERE type=?",row.get("type"));db.update("UPDATE "+table+" SET enabled=?"+(versioned?",version=version+1":"")+" WHERE id=?",enabled,id);
+        row.put("enabled",enabled);
+        auth.audit(actor,(enabled?"启用":"停用")+auditKind(kind),id,AuditDetails.adminChange(kind,row,null));
+    }
+    // 功能模块 · 用户信息管理与账号分配
+    @Transactional public void resetPassword(Actor actor,String id,Map<String,Object> request){actor.require("admin");String password=text(request,"password",72);auth.passwordPolicy(password);var account=db.one("SELECT name FROM sys_users WHERE id=? FOR UPDATE",id);require(!actor.id().equals(id),"请通过修改密码入口修改自己的密码。");db.update("UPDATE sys_users SET password_hash=?,must_change_password=TRUE,version=version+1 WHERE id=?",auth.hashPassword(password),id);db.update("DELETE FROM auth_sessions WHERE user_id=?",id);auth.audit(actor,"重置账号密码",id,"重置「"+str(account,"name")+"」的登录密码，下次登录须修改");}
     @Transactional public void profile(Actor actor,Map<String,Object> request){
         actor.require("student");String name=text(request,"name",80),phone=text(request,"phone",40),gender=text(request,"gender",16),birth=str(request,"birth"),allergy=str(request,"allergy"),emergency=str(request,"emergency"),medicalHistory=str(request,"medicalHistory"),currentConcern=str(request,"currentConcern");require(Set.of("男","女","未填写","其他").contains(gender),"性别选项无效。");require(birth.isEmpty()||!LocalDate.parse(birth).isAfter(today()),"出生日期不能晚于今天。");require(phone.equals("未填写")||phone.matches("[0-9*+\\-\\s]{7,20}"),"联系电话格式不正确。");require(allergy.length()<=500&&emergency.length()<=160&&medicalHistory.length()<=2000&&currentConcern.length()<=1000,"资料字段过长。");db.update("UPDATE sys_users SET name=?,phone=?,version=version+1 WHERE id=?",name,phone,actor.id());db.update("UPDATE student_profiles SET gender=?,birth=?,allergy=?,emergency=?,medical_history=?,current_concern=? WHERE user_id=?",gender,birth,allergy,emergency,medicalHistory,currentConcern,actor.id());auth.audit(actor,"修改个人资料",actor.id());
     }

@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url'
 import {homedir} from 'node:os'
 import {createHash} from 'node:crypto'
 
+// 功能模块 · 前后端项目框架与开发环境配置
 export const root=fileURLToPath(new URL('../',import.meta.url))
 export const jar=join(root,'backend','target','campus-health-server.jar')
 const version='3.9.16'

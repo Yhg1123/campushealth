@@ -1,6 +1,7 @@
 <script setup>
 import { computed, watch } from 'vue'
 import UiIcon from './UiIcon.vue'
+// 功能模块 · 前端表单与数据展示组件优化
 const props=defineProps({total:Number,page:{type:Number,default:1},size:{type:Number,default:6}})
 const emit=defineEmits(['update:page'])
 const pages=computed(()=>Math.max(1,Math.ceil(props.total/props.size)))

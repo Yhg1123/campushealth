@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static cn.campushealth.Database.*;
 
+// 测试入口 · 数据库完整性与评分准确性测试
 class LifestyleAssessmentTest {
     final LifestyleAssessment model=new LifestyleAssessment();
     Map<String,Object> question(String id,String dimension,List<Integer> scores){

@@ -8,6 +8,7 @@ directory="/opt/campus-health/releases/$release"
 test "$(realpath "$directory")" = "$directory"
 test -f "$directory/server.jar"
 cd "$directory"
+# 验收入口 · 系统最终版本检查与项目发布整理
 sha256sum -c SHA256SUMS
 tables=$(mysql -NBe "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='campus_health'")
 if test "$tables" -eq 0; then

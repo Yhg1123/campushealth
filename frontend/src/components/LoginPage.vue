@@ -1,23 +1,40 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { api } from '../api.mjs'
+import { loginScene } from '../login-media'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import UiIcon from './UiIcon.vue'
 import { loginAccount } from '../store'
 import { useCarousel } from '../use-carousel'
 import RegisterForm from './RegisterForm.vue'
 
+// 功能模块 · 系统登录页面与公共布局开发
 const username = ref(''), password = ref('')
 const busy = ref(false), error = ref(''), showPassword = ref(false), help = ref(false), registering = ref(false)
-const scenes = [
-  { name: '健康校园', title: ['让健康，', '成为校园日常。'], description: '从一次体检、一段沟通开始，照顾好每一天的自己。', label: '校园健康服务', image: '/images/campus-running.jpg', position: '44% 64%', mobilePosition: '35% center', shade: .46 },
-  { name: '便捷预约', title: ['体检有安排，', '健康有回音。'], description: '选择合适的时间，在线预约，让校园健康服务触手可及。', label: '在线预约体检', image: '/images/campus-care.webp', position: '65% center', mobilePosition: '68% center', shade: .58 },
-  { name: '全程守护', title: ['每一次记录，', '都为更好的你。'], description: '连接健康问诊、个人档案与问卷评估，陪伴你的校园时光。', label: '记录健康变化', image: '/images/autumn-wellness.webp', position: '70% center', mobilePosition: '70% center', shade: .5 }
-]
+// 登录页海报独立于学生工作台。停用全部海报或加载失败时仍可直接登录。
+const fallback = { id: 'default', label: '', title: '校园健康', secondLine: '服务平台', subtitle: '', shade: .46, lineLength: 7 }
+const scenes = ref([fallback])
+async function loadPosters() {
+  try {
+    const { banners } = await api('/login-banners', { timeout: 5000 })
+    scenes.value = banners.length ? banners.map(loginScene) : [fallback]
+  } catch {
+    scenes.value = [fallback]
+  }
+}
+onMounted(loadPosters)
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
 const reducedMotion = ref(motionPreference.matches)
 const updateMotion = event => { reducedMotion.value = event.matches }
 onMounted(() => motionPreference.addEventListener('change', updateMotion))
 onUnmounted(() => motionPreference.removeEventListener('change', updateMotion))
-const { index: scene } = useCarousel(() => scenes.length, { enabled: () => !reducedMotion.value })
+const { index: scene } = useCarousel(() => scenes.value.length, { enabled: () => !reducedMotion.value })
+const current = computed(() => scenes.value[scene.value] || fallback)
+// 保留上一张做淡出，预载下一张，避免首次进入就下载全部海报。
+const visibleSlides = computed(() => {
+  const count = scenes.value.length
+  const indices = new Set([scene.value, (scene.value + 1) % count, (scene.value + count - 1) % count])
+  return scenes.value.filter((item, index) => item.src && indices.has(index))
+})
 async function login() {
   if (busy.value) return
   busy.value = true; error.value = ''
@@ -29,8 +46,11 @@ async function login() {
 
 <template>
   <main class="login-layout" :data-scene-index="scene" :data-reduced-motion="reducedMotion">
-    <img v-for="(item, index) in scenes" :key="item.image" class="login-background" :class="{ active: scene === index }" :src="item.image" :style="{'--photo-position':item.position,'--photo-mobile-position':item.mobilePosition}" alt="" :fetchpriority="index === 0 ? 'high' : 'low'" />
-    <div class="login-shade" :style="{opacity:scenes[scene].shade}" aria-hidden="true"></div>
+    <img v-for="item in visibleSlides" :key="item.id" class="login-background"
+      :class="{ active: current.id === item.id }" :src="item.src"
+      :style="{'--photo-position':item.position,'--photo-mobile-position':item.mobilePosition}"
+      alt="" :fetchpriority="current.id === item.id ? 'high' : 'low'" @error="item.src = ''" />
+    <div class="login-shade" :style="{opacity:current.shade}" aria-hidden="true"></div>
     <header class="login-header">
       <a class="login-brand" href="#/login" aria-label="校园健康平台首页">
         <span class="brand-mark"><UiIcon name="pulse" :size="27" /></span>
@@ -39,9 +59,9 @@ async function login() {
     </header>
 
     <section class="login-story" aria-label="校园健康服务介绍">
-      <span class="story-eyebrow">{{ scenes[scene].label }}</span>
-      <h1><span v-for="line in scenes[scene].title" :key="line">{{ line }}</span></h1>
-      <p>{{ scenes[scene].description }}</p>
+      <span class="story-eyebrow">{{ current.label }}</span>
+      <h1 :style="{ '--line-length': current.lineLength }"><span>{{ current.title }}</span><span v-if="current.secondLine">{{ current.secondLine }}</span></h1>
+      <p v-if="current.subtitle">{{ current.subtitle }}</p>
     </section>
 
     <section class="login-side" aria-label="账号登录">
@@ -55,9 +75,19 @@ async function login() {
         <p v-if="help" class="login-help" role="status">请联系系统管理员重置密码。重置后首次登录需要修改初始密码。</p>
         <p v-if="error" class="form-error" role="alert">{{ error }}</p>
         <button class="btn btn-primary login-submit" type="submit" :disabled="busy"><span>{{ busy ? '正在登录…' : '登录平台' }}</span><UiIcon v-if="!busy" name="arrow" :size="18" /></button>
-        <p class="registration-switch">还没有账号？<button class="link-button" type="button" @click="registering = true">注册账号</button></p>
+        <p class="registration-switch">还没有账号？<button class="link-button" type="button" @click="registering = true">学生注册</button></p>
       </form>
     </section>
 
   </main>
 </template>
+
+<style scoped>
+.login-story { container-type: inline-size; min-width: 0; overflow-wrap: anywhere; }
+.login-story h1 span { font-size: min(1em, calc(96cqw / var(--line-length) - 1px)); }
+@media (max-width: 760px) {
+  /* 切换一行、两行标题时保持下方表单位置不变。 */
+  .story-eyebrow { line-height: 1.5; min-height: 1.5em; }
+  .login-story h1 { display: flex; flex-direction: column; justify-content: center; min-height: 2.8em; }
+}
+</style>

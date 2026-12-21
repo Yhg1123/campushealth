@@ -6,9 +6,14 @@ import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {spawn} from 'node:child_process'
 import {createServer} from 'node:http'
-import {serverUrl,backupName} from '../../scripts/server-tools.mjs'
+import {serverUrl,backupName,defaultServerUrl} from '../../scripts/server-tools.mjs'
 
-test('线上入口仅允许HTTP地址，恢复只能选服务器自己的备份文件',()=>{
+test('校园健康默认使用独立的 HTTPS 端口，其他主机沿用原入口',()=>{
+ assert.equal(defaultServerUrl('123.56.236.57'),'https://123.56.236.57:8443/')
+ assert.equal(defaultServerUrl('localhost'),'http://localhost/')
+})
+
+test('线上入口校验网址，恢复只能选服务器自己的备份文件',()=>{
  assert.equal(serverUrl('http://123.56.236.57/test?x=1'),'http://123.56.236.57/')
  assert.throws(()=>serverUrl('file:///etc/passwd'));assert.throws(()=>serverUrl('https://user:secret@example.com'))
  assert.equal(backupName('campus_health_20261207T160000Z.sql.gz'),'campus_health_20261207T160000Z.sql.gz')

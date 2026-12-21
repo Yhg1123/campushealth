@@ -13,6 +13,52 @@ public class PosterService {
     String optionalText(Map<String,Object> body,String key,int max){String value=str(body,key).trim();require(value.length()<=max,"海报字段内容过长："+key);return value;}
     String date(Map<String,Object> body,String key){String value=optionalText(body,key,10);if(value.isEmpty())return null;try{return LocalDate.parse(value).toString();}catch(Exception e){throw new ApiException(400,"请选择有效的展示日期。");}}
     Object nullable(String value){return value.isEmpty()?null:value;}
+    // 登录页未建立会话，文案和图片必须遵守同一个公开展示条件。
+    private static final String LIVE_LOGIN = "enabled=TRUE AND (starts_on IS NULL OR starts_on<=?) AND (ends_on IS NULL OR ends_on>=?)";
+    boolean publicImage(String id){
+        String day=today().toString();
+        return db.count("SELECT COUNT(*) FROM login_banners WHERE image_id=? AND "+LIVE_LOGIN,id,day,day)>0;
+    }
+
+    Map<String,Object> loginValues(Map<String,Object> body){
+        String theme=text(body,"theme",16);
+        require(Set.of("running","teal","blue").contains(theme),"请选择登录页背景。");
+        String image=optionalText(body,"imageId",48);
+        require(image.isEmpty()||db.count("SELECT COUNT(*) FROM poster_images WHERE id=?",image)==1,"海报图片不存在，请重新上传。");
+        String start=date(body,"startsOn"),end=date(body,"endsOn");
+        require(start==null||end==null||start.compareTo(end)<=0,"展示结束日期不能早于开始日期。");
+        return map("label",optionalText(body,"label",18),"title",text(body,"title",12),
+            "second_line",optionalText(body,"secondLine",12),"subtitle",optionalText(body,"subtitle",70),
+            "theme",theme,"image_id",nullable(image),"sort_order",integer(body,"sort",1,20),
+            "enabled",!body.containsKey("enabled")||bool(body.get("enabled")),"starts_on",start,"ends_on",end);
+    }
+
+    String displayStatus(Map<String,Object> row,String day){
+        String start=str(row,"starts_on"),end=str(row,"ends_on");
+        if(!bool(row.get("enabled")))return "已停用";
+        if(!start.isEmpty()&&start.compareTo(day)>0)return "未开始";
+        if(!end.isEmpty()&&end.compareTo(day)<0)return "已结束";
+        return "展示中";
+    }
+
+    public List<Map<String,Object>> loginList(boolean admin){
+        String day=today().toString();
+        var rows=admin?db.list("SELECT * FROM login_banners ORDER BY sort_order,id")
+            :db.list("SELECT id,label,title,second_line,subtitle,theme,image_id FROM login_banners WHERE "+LIVE_LOGIN+" ORDER BY sort_order,id",day,day);
+        var result=new ArrayList<Map<String,Object>>();
+        for(var row:rows){
+            String image=str(row,"image_id");
+            var item=map("id",row.get("id"),"label",row.get("label"),"title",row.get("title"),
+                "secondLine",row.get("second_line"),"subtitle",row.get("subtitle"),"theme",row.get("theme"),
+                "imageUrl",image.isEmpty()?"":(admin?"/api/poster-images/":"/api/login-banners/images/")+image);
+            if(admin)item.putAll(map("imageId",image,"sort",row.get("sort_order"),"version",row.get("version"),
+                "enabled",bool(row.get("enabled")),"startsOn",str(row,"starts_on"),"endsOn",str(row,"ends_on"),
+                "displayStatus",displayStatus(row,day)));
+            result.add(item);
+        }
+        return result;
+    }
+
     Map<String,Object> values(Map<String,Object> body){
         String kind=str(body,"kind");if(kind.isEmpty())kind="booking";
         String theme=text(body,"theme",16),presentation=str(body,"presentation");if(presentation.isEmpty())presentation="cover";
@@ -40,7 +86,7 @@ public class PosterService {
         var result=new ArrayList<Map<String,Object>>();
         for(var row:rows){
             String kind=str(row,"kind"),start=str(row,"starts_on"),end=str(row,"ends_on"),hospital=str(row,"hospital_id"),type=str(row,"type_id"),schedule=str(row,"schedule_id"),survey=str(row,"questionnaire_id");
-            String status=!bool(row.get("enabled"))?"已停用":!start.isEmpty()&&start.compareTo(day)>0?"未开始":!end.isEmpty()&&end.compareTo(day)<0?"已结束":"展示中";
+            String status=displayStatus(row,day);
             boolean available=true;String target="",deadline=end;Map<String,Object> own=null;
             if(kind.equals("survey")){
                 available="已发布".equals(str(row,"survey_status"))&&str(row,"survey_start").compareTo(day)<=0&&str(row,"survey_end").compareTo(day)>=0;

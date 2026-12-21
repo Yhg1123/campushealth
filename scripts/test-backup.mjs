@@ -6,6 +6,7 @@ import {backupDatabase,databaseQuery} from './database.mjs'
 import {root} from './build.mjs'
 
 const schema='campus_health_restore_test_'+randomBytes(6).toString('hex');let created=false
+// 检查入口 · 数据库查询优化与备份恢复验证
 try{
  const file=await backupDatabase(),sql=await readFile(file,'utf8');assert.match(sql,/翁子衡/);assert.ok(!sql.includes('\uFFFD'),'备份中不能有UTF8替换字符');assert.ok(!/sk-[a-zA-Z0-9]{20,}/.test(sql),'数据库备份不能包含AI密钥')
  assert.match(schema,/^campus_health_restore_test_[0-9a-f]+$/);await databaseQuery(`CREATE DATABASE ${schema} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);created=true

@@ -18,5 +18,17 @@ export function assertDepartmentCatalog(workspace){
   }
  }
  assert.equal(departments.length,4)
+ // 医生名片汇总与预约页必须来自同一组可见排班，包含相同余号和到场地点。
+ const types=new Map(workspace.examTypes.filter(t=>t.enabled).map(t=>[t.id,t.name]))
+ for(const doctor of workspace.doctorAvailability){
+  const upcoming=workspace.schedules.filter(s=>
+   s.hospitalId===doctor.hospitalId&&s.doctorId===doctor.id&&s.status==='开放'&&types.has(s.typeId)&&
+   (s.date>workspace.serverDate||(s.date===workspace.serverDate&&s.end>workspace.serverTime))
+  ).slice(0,3)
+  assert.deepEqual(doctor.schedules,upcoming.map(s=>({
+   id:s.id,date:s.date,start:s.start,end:s.end,location:s.checkinLocation,
+   typeName:types.get(s.typeId),remaining:s.capacity-s.reserved
+  })))
+ }
  return workspace.schedules.filter(s=>s.id.startsWith('CAT11_')).map(s=>s.id).sort()
 }

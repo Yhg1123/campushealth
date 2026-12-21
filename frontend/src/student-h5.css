@@ -1,0 +1,148 @@
+@media (max-width: 760px) {
+  :root {
+    --student-nav-height: 62px;
+    --student-nav-space: calc(var(--student-nav-height) + env(safe-area-inset-bottom, 0px));
+    --student-topbar-height: calc(52px + env(safe-area-inset-top, 0px));
+  }
+
+  html:has(.student-h5) { scroll-padding: var(--student-topbar-height) 0 calc(var(--student-nav-space) + 14px); }
+  .student-h5 { background: #f3f6fb; min-height: 100dvh; }
+  .student-h5 .main-shell { padding-bottom: calc(var(--student-nav-space) + 8px); }
+  .student-h5 .app-footer { display: none; }
+  .student-h5 .content {
+    padding: 17px max(13px, env(safe-area-inset-right)) 16px max(13px, env(safe-area-inset-left));
+  }
+  .student-h5 .topbar {
+    height: var(--student-topbar-height);
+    min-height: var(--student-topbar-height);
+    padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+    gap: 8px;
+  }
+  .student-h5 .topbar .icon-button { min-width: 44px; min-height: 44px; }
+  .student-h5 .topbar .mobile-toggle { color: #2861be; }
+  .student-h5 .topbar .breadcrumb { min-width: 0; gap: 2px; }
+  .student-h5 .topbar .breadcrumb strong { font-size: 16px; color: #203a5d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .student-h5 .topbar-actions { gap: 2px; }
+  .student-h5 .page-heading { margin-bottom: 15px; gap: 8px 12px; }
+  .student-h5 .page-heading h1 { font-size: 23px; }
+  .student-h5 .page-heading p { color: #536984; font-size: 12px; }
+  .student-h5 .heading-actions:empty { display: none; }
+
+  .student-mobile-nav {
+    position: fixed;
+    z-index: 29;
+    inset: auto 0 0;
+    height: var(--student-nav-space);
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    gap: 2px;
+    padding: 4px max(8px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    background: #fff;
+    border-top: 1px solid #dfe8f5;
+    box-shadow: 0 -5px 22px #233c6410;
+  }
+  .student-mobile-nav a {
+    display: flex;
+    min-height: 48px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: #536983;
+    border-radius: 10px;
+    text-decoration: none;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .student-mobile-nav-icon {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 28px;
+    border-radius: 10px;
+  }
+  .student-mobile-nav a[aria-current] { color: #2056b5; font-weight: 650; }
+  .student-mobile-nav a[aria-current] .student-mobile-nav-icon { background: #e8f0ff; }
+  .student-mobile-nav a:focus-visible, .h5-health-tabs a:focus-visible { outline: 2px solid #3874d1; outline-offset: -2px; }
+  .student-mobile-nav a:active, .h5-health-tabs a:active { background: #eaf2ff; }
+
+  .h5-health-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 14px;
+    border: 1px solid #dce6f5;
+    border-radius: 12px;
+    background: #eaf0fa;
+  }
+  .h5-health-tabs a {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    color: #526885;
+    font-size: 13px;
+    border-radius: 8px;
+    text-decoration: none;
+  }
+  .h5-health-tabs a[aria-current] { color: #2056b5; background: #fff; font-weight: 650; }
+
+  .student-h5 .booking-mobile-confirm { bottom: var(--student-nav-space); padding-bottom: 10px; }
+  .student-h5 .booking-mobile-confirm > .btn { min-height: 44px; }
+  .student-h5[data-page="appointments"] .page-heading p,
+  .student-h5 .booking-filter-hint,
+  .student-h5 .booking-date-section .booking-step-title p,
+  .student-h5 .booking-date-input > span,
+  .student-h5 .booking-selection { display: none; }
+  .student-h5 .booking-service-filters { padding: 12px 0; }
+  .student-h5 .booking-date-section .booking-section-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(125px, 150px);
+    gap: 8px;
+  }
+  .student-h5 .booking-date-input input { width: 100%; min-width: 0; }
+  .student-h5 .booking-view-switch button,
+  .student-h5 .booking-date-toolbar .icon-button { min-height: 44px; }
+  .student-h5 .booking-date-toolbar .icon-button { min-width: 38px; }
+  .student-h5 .booking-day-status { line-height: 1.35; }
+  .h5-slot-context { display: flex; flex-wrap: wrap; gap: 4px 10px; color: #536984; font-size: 11px; }
+  .h5-slot-context span { overflow-wrap: anywhere; }
+  .student-h5 .booking-slot-card { gap: 6px; }
+  .student-h5 .appointment-history :is(.appointment-detail,.appointments-sidebar) { scroll-margin-top: 16px; }
+  .student-h5 .appointment-filters button { min-height: 44px; }
+
+  .student-h5[data-page="consultations"] .page-heading { margin-bottom: 9px; }
+  .student-h5[data-page="consultations"] .page-heading .btn { min-height: 40px; }
+  .student-h5[data-page="consultations"] .consultation-workspace {
+    height: calc(100dvh - var(--student-nav-space) - var(--student-topbar-height) - 69px);
+    min-height: 360px;
+  }
+  .student-h5 .chat-back { min-width: 44px; min-height: 44px; }
+  .student-h5 .profile-data-panel .field :is(input, select, textarea),
+  .student-h5 .profile-followup-form .field textarea,
+  .student-h5 .conversation-search input,
+  .student-h5 .appointment-search input,
+  .student-h5 .booking-service-filters select,
+  .student-h5 .booking-date-input input { font-size: 16px; }
+  .student-h5 .followup-trends button { min-height: 44px; }
+
+  body:has(.student-h5) > #app > .toast { bottom: calc(var(--student-nav-space) + 14px); }
+  body:has(.student-h5 .booking-mobile-confirm) > #app > .toast { bottom: calc(var(--student-nav-space) + 78px); }
+  body:has(.student-h5) > #app > .storage-warning { bottom: var(--student-nav-space); }
+
+  .login-layout { padding-top: calc(86px + env(safe-area-inset-top)); padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .login-header { top: calc(24px + env(safe-area-inset-top)); }
+  .login-story { margin-bottom: 17px; }
+  .login-story h1 { font-size: clamp(23px, 6vw, 31px); margin: 6px 0; }
+  .login-story > p { display: none; }
+  .login-input input, .register-fields :is(input,select) { font-size: 16px; }
+  .login-form .login-submit { min-height: 48px; }
+}
+
+@media (max-width: 760px) and (pointer: coarse) {
+  :root:has(.student-h5 :is(textarea,input:not([type="checkbox"],[type="radio"],[type="date"],[readonly])):focus) {
+    --student-nav-space: 0px;
+  }
+  .student-h5:has(:is(textarea,input:not([type="checkbox"],[type="radio"],[type="date"],[readonly])):focus) .student-mobile-nav { display: none; }
+}

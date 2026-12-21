@@ -162,3 +162,4 @@
  .chat-expanded .bubble{font-size:14px;line-height:1.9;padding:12px 13px}
  .chat-expanded .chat-compose{padding:10px 13px 12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
 }
+.consultation-workspace .read-only-message .btn{margin-left:auto;flex:none}

@@ -1,10 +1,18 @@
 <script setup>
 defineProps({ name: String, size: { type: Number, default: 20 } })
 const icons={
+ single:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
+ multiple:'M4 6q0-2 2-2h12q2 0 2 2v12q0 2-2 2H6q-2 0-2-2z M8 12l3 3 5-6',
+ text:'M4 7V4h16v3 M12 4v16 M8 20h8',
+ grip:'M9 5v1m6-1v1M9 11.5v1m6-1v1M9 18v1m6-1v1',
+ copy:'M8 10q0-2 2-2h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2z M15 5V4q0-1-1-1H4q-1 0-1 1v10q0 1 1 1h1',
+ trash:'M3 6h18 M6 6l1 15h10l1-15 M9 6V3h6v3 M10 10v7 M14 10v7',
+ eye:'M2 12Q12 -4 22 12Q12 28 2 12Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
  maximize:'M8 3H3v5 M16 3h5v5 M21 16v5h-5 M8 21H3v-5',
  minimize:'M3 8h5V3 M16 3v5h5 M21 16h-5v5 M8 21v-5H3',
  sparkles:'m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z M20 2v4 M18 4h4',
  grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+ home:'m3 10 9-7 9 7v10H3z M9 20v-7h6v7',
  heart:'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z',
  pulse:'M2 12h5l3-8 4 16 3-8h5',
  calendar:'M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2 M7 14h2 M15 14h2 M7 18h2',

@@ -16,6 +16,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.annotation.Transactional;
 import static cn.campushealth.Database.*;
 
+// 功能模块 · 用户认证模块基础开发
 @Service
 public class AuthService {
     public static final String COOKIE="campus_health_session";
@@ -40,18 +41,21 @@ public class AuthService {
         if(registrations.size()>10000)registrations.entrySet().removeIf(e->now-e.getValue().since>600_000);
         Attempt attempt=registrations.compute(address,(key,prior)->prior==null||now-prior.since>600_000?new Attempt(1,now):new Attempt(prior.count+1,prior.since));
         if(attempt.count>20)throw new ApiException(429,"注册尝试过于频繁，请稍后再试。");
-        String role=str(values,"role");if(role.isEmpty())role="student";ApiException.require(Set.of("student","doctor","admin").contains(role),"注册身份无效。");
+        // 旧版学生表单会提交 role。公开接口不接收其他身份，也不从请求中继承权限。
+        ApiException.require(!values.containsKey("role") || "student".equals(values.get("role")),
+                "仅限学生自助注册，医生和管理员账号由管理员分配。");
         String name=text(values,"name",80),phone=text(values,"phone",40),username=text(values,"username",64),department=text(values,"department",160),password=text(values,"password",72),confirmation=text(values,"confirmPassword",72);
         ApiException.require(phone.matches("[0-9+*\\-\\s]{7,20}")&&phone.chars().filter(Character::isDigit).count()>=7,"请输入有效联系电话（至少7位数字）。");
         ApiException.require(username.matches("[A-Za-z0-9][A-Za-z0-9_.@-]{3,63}"),"账号需为 4–64 位字母、数字或 . _ @ -，并以字母或数字开头。");
         passwordPolicy(password);ApiException.require(password.equals(confirmation),"两次输入的密码不一致。");
         if(users.findByUsername(username)!=null)throw new ApiException(409,"该账号已存在，请直接登录或更换账号。");
-        boolean automatic=role.equals("student");String hospital=null;if(role.equals("doctor")){hospital=text(values,"hospitalId",48);ApiException.require(db.count("SELECT COUNT(*) FROM hospitals WHERE id=? AND enabled=TRUE AND service_kind='campus'",hospital)==1,"请选择校医院的有效科室。");department=str(db.one("SELECT name FROM hospitals WHERE id=?",hospital),"name");}
-        String id=id(automatic?"S":"RG");
-        db.insert("sys_users",map("id",id,"username",username,"password_hash",hashPassword(password),"role",role,"name",name,"department",department,"phone",phone,"hospital_id",hospital,"enabled",automatic,"must_change_password",false,"registration_status",automatic?"approved":"pending","registration_requested_at",now()));
-        if(automatic)db.insert("student_profiles",map("user_id",id));
+        String id=id("S");
+        db.insert("sys_users",map("id",id,"username",username,"password_hash",hashPassword(password),
+                "role","student","name",name,"department",department,"phone",phone,"hospital_id",null,
+                "enabled",true,"must_change_password",false,"registration_status","approved","registration_requested_at",now()));
+        db.insert("student_profiles",map("user_id",id));
         var user=db.one("SELECT * FROM sys_users WHERE id=?",id);
-        audit(Actor.from(user),automatic?"注册学生账号":"提交账号注册申请",id);if(!automatic)return map("pendingApproval",true,"message","申请已提交，管理员审核通过后可登录。","username",username,"role",role);
+        audit(Actor.from(user),"注册学生账号",id);
         attempts.remove(address+":"+username);
         return createSession(user,request,response);
     }
@@ -64,7 +68,7 @@ public class AuthService {
         var user=users.findByUsername(username);
         String fallback="$2a$11$yqGgG47MkiHcG6I1GZTJnu/C/mrS3JW3YhS9Si6a8AcjPZXi3Gg6a";
         boolean valid=passwords.matches(password,user==null?fallback:str(user,"password_hash"));
-        if(valid&&user!=null&&!bool(user.get("enabled"))&&Set.of("pending","rejected").contains(str(user,"registration_status")))throw new ApiException(403,str(user,"registration_status").equals("pending")?"注册申请正在等待管理员审核。":"注册申请未通过，请联系管理员了解原因。");
+        if(valid&&user!=null&&!bool(user.get("enabled"))&&Set.of("pending","rejected").contains(str(user,"registration_status")))throw new ApiException(403,"该注册申请已停用，请联系管理员分配账号。");
         if(!valid||user==null||!bool(user.get("enabled"))){attempts.compute(bucket,(k,a)->a==null||now-a.since>60_000?new Attempt(1,now):new Attempt(a.count+1,a.since));throw new ApiException(401,"账号、密码不正确或账号已停用。");}
         // Identity always comes from the verified database account, never from a caller-selected role.
         attempts.remove(bucket);return createSession(user,request,response);
@@ -73,7 +77,7 @@ public class AuthService {
         String token=token(),csrf=token();
         String previous=cookie(request);if(previous.length()==64)db.update("DELETE FROM auth_sessions WHERE token_hash=?",hash(previous));
         db.insert("auth_sessions",map("token_hash",hash(token),"user_id",user.get("id"),"csrf_token",csrf,"expires_at",java.sql.Timestamp.from(Instant.now().plus(Duration.ofHours(8))),"created_at",now()));
-        setCookie(response,token,Duration.ofHours(8));Actor actor=Actor.from(user);audit(actor,"登录系统",actor.id());return map("user",actor.view(),"csrfToken",csrf);
+        setCookie(response,token,Duration.ofHours(8));Actor actor=Actor.from(user);audit(actor,"登录系统",actor.id(),"以"+WorkspaceService.roleLabel(actor.role())+"身份登录校园健康平台");return map("user",actor.view(),"csrfToken",csrf);
     }
     public void logout(HttpServletRequest request,HttpServletResponse response){String token=cookie(request);if(token.length()==64)db.update("DELETE FROM auth_sessions WHERE token_hash=?",hash(token));setCookie(response,"",Duration.ZERO);}
     @Transactional
@@ -87,5 +91,11 @@ public class AuthService {
     public void passwordPolicy(String value){ApiException.require(value.length()>=10&&value.length()<=72&&value.chars().anyMatch(Character::isLetter)&&value.chars().anyMatch(Character::isDigit),"密码需为 10–72 位，且同时包含字母和数字。");}
     @Scheduled(fixedDelay=300000,initialDelay=300000)
     public void purgeExpiredSessions(){db.update("DELETE FROM auth_sessions WHERE expires_at<CURRENT_TIMESTAMP LIMIT 1000");}
-    public void audit(Actor actor,String action,String target){db.insert("operation_logs",map("actor_id",actor==null?null:actor.id(),"operator_name",actor==null?"系统初始化":actor.name(),"action",action,"target",target,"result","成功","occurred_at",now()));}
+    // 功能模块 · 系统管理与操作日志功能完善
+    public void audit(Actor actor,String action,String target){audit(actor,action,target,null);}
+    public void audit(Actor actor,String action,String target,String detail){
+        db.insert("operation_logs",map("actor_id",actor==null?null:actor.id(),
+            "operator_name",actor==null?"系统初始化":actor.name(),"action",action,
+            "target",target,"detail",detail,"result","成功","occurred_at",now()));
+    }
 }
