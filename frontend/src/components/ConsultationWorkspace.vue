@@ -3,9 +3,8 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import AiReplyText from './AiReplyText.vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'
-import ConsultationAssistantPanel from './ConsultationAssistantPanel.vue'
+import ConsultationHeader from './ConsultationHeader.vue'
 import AiReplyProgress from './AiReplyProgress.vue'
-import DoctorVisitStatus from './DoctorVisitStatus.vue'
 import { aiStatus, currentUser, state, userName, routeQuery, navigate } from '../store'
 
 const props = defineProps({
@@ -23,7 +22,6 @@ const messageArea = ref(null), replyInput = ref(null), search = ref('')
 const nearBottom = ref(true), latestBelow = ref(false), unseen = ref(0)
 const expanded = ref(false), workspace = ref(null), expandButton = ref(null)
 const mobileListOpen = ref(false), mobileBack = ref(null), conversationList = ref(null)
-const detailsOpen = ref(false)
 let previousOverflow, pagePosition, changingView = false
 let positionBeforeList = null
 const archived = computed(() => {
@@ -36,16 +34,6 @@ const linkedReport = computed(() => {
   if (!visit?.examAppointmentId) return null
   return state.records.find(record => record.studentId === visit.studentId &&
     record.type === '体检结果' && record.sourceId === visit.examAppointmentId)
-})
-const assistantFailed = computed(() => {
-  const last = props.conversation?.messages?.at(-1)
-  const assistant = props.conversation?.assistant
-  return assistant?.status === 'failed' && last?.sender === '学生' && assistant.sourceMessageId === last.id
-})
-const assistantLabel = computed(() => {
-  if (assistantFailed.value) return '生成失败'
-  if (props.conversation?.assistant?.doctorOnline) return '医生在线'
-  return props.conversation?.assistant?.enabled ? '智能候诊已开启' : '智能候诊未开启'
 })
 function readingPosition() {
   const area = messageArea.value
@@ -70,7 +58,6 @@ async function toggleExpanded() {
     pagePosition = { x: window.scrollX, y: window.scrollY }
     document.body.style.overflow = 'hidden'
     expanded.value = true
-    detailsOpen.value = false
   } else {
     expanded.value = false
     document.body.style.overflow = previousOverflow
@@ -81,12 +68,6 @@ async function toggleExpanded() {
   expandButton.value?.focus({ preventScroll: true })
   if (!expanded.value && pagePosition) window.scrollTo(pagePosition.x, pagePosition.y)
   changingView = false
-}
-async function toggleServiceDetails() {
-  const position = readingPosition()
-  detailsOpen.value = !detailsOpen.value
-  await nextTick()
-  restoreReading(position)
 }
 async function showConversationList() {
   positionBeforeList = readingPosition()
@@ -123,9 +104,7 @@ watch(() => props.conversation?.id, id => {
     document.body.style.overflow = previousOverflow
   }
   mobileListOpen.value = false
-  detailsOpen.value = assistantFailed.value
 })
-watch(assistantFailed, failed => { if (failed) detailsOpen.value = true }, { immediate: true })
 const isDoctor = computed(() => props.mode === 'doctor')
 const otherName = c => isDoctor.value ? userName(c.studentId) : (c.doctorId ? userName(c.doctorId) : '等待医生接诊')
 const identity = computed(() => props.conversation ? otherName(props.conversation) : '')
@@ -200,16 +179,14 @@ async function submit() {
     </aside>
     <div class="chat-stage">
     <div v-if="conversation" class="chat-panel">
-      <header class="chat-head">
-        <div class="chat-identity"><button v-if="!expanded" ref="mobileBack" type="button" class="chat-back" aria-label="返回问诊列表" title="返回问诊列表" @click="showConversationList"><UiIcon name="chevron" :size="18"/></button><span class="avatar" :class="isDoctor?'':'doctor'">{{ initial(identity) }}</span><div class="chat-heading-copy"><div class="chat-heading-name"><h2>{{ identity }}</h2><StatusTag :value="conversation.status" /><span v-if="conversation.isSimulated" class="simulation-pill">案例资料</span></div><p :title="displaySubject(conversation)">{{ displaySubject(conversation) }}</p></div></div>
-        <div class="heading-actions chat-actions"><button ref="expandButton" type="button" class="btn chat-expand-toggle" :aria-expanded="expanded" :title="expanded?'收起阅读窗口':'放大对话，连续阅读上下文'" @click="toggleExpanded"><UiIcon :name="expanded?'minimize':'maximize'" :size="15"/>{{expanded?'收起窗口':'展开阅读'}}</button><slot name="actions" /></div>
-      </header>
-      <details class="chat-service-details" :open="detailsOpen" @toggle="onScroll">
-      <summary @click.prevent="toggleServiceDetails"><UiIcon name="settings" :size="15"/><span>接诊与候诊设置</span><small class="chat-assistant-status" :class="{failed:assistantFailed}">{{assistantLabel}}</small><UiIcon name="down" :size="14"/></summary>
-      <div v-if="!isDoctor&&conversation.doctorId" class="chat-doctor-visit"><DoctorVisitStatus :doctor-id="conversation.doctorId"/></div>
-      <ConsultationAssistantPanel :conversation="conversation" :doctor="isDoctor"/>
-      </details>
-      <div v-if="expanded" class="chat-reading-tools"><span>{{conversation.messages?.length||0}} 条消息<span v-if="!isDoctor&&conversation.assistant?.enabled"> · 智能回复待医生核实</span></span><div><button type="button" @click="messageArea.scrollTop=0;onScroll()">查看开头</button><button type="button" @click="scrollToLatest">跳到最新<UiIcon name="down" :size="12"/></button></div></div>
+      <ConsultationHeader :conversation="conversation" :doctor="isDoctor" :identity="identity" :subject="displaySubject(conversation)">
+        <template #back>
+          <button v-if="!expanded" ref="mobileBack" type="button" class="chat-back" aria-label="返回问诊列表" title="返回问诊列表" @click="showConversationList"><UiIcon name="chevron" :size="18"/></button>
+        </template>
+        <button ref="expandButton" type="button" class="btn chat-expand-toggle" :aria-expanded="expanded" :title="expanded?'收起阅读窗口':'放大对话，连续阅读上下文'" @click="toggleExpanded"><UiIcon :name="expanded?'minimize':'maximize'" :size="15"/>{{expanded?'收起窗口':'展开阅读'}}</button>
+        <slot name="actions" />
+      </ConsultationHeader>
+      <div v-if="expanded" class="chat-reading-tools"><span>{{conversation.messages?.length||0}} 条消息</span><div><button type="button" @click="messageArea.scrollTop=0;onScroll()">查看开头</button><button type="button" @click="scrollToLatest">跳到最新<UiIcon name="down" :size="12"/></button></div></div>
       <div class="chat-history">
       <div ref="messageArea" class="messages" aria-label="沟通记录" tabindex="0" @scroll="onScroll">
         <div class="message-date"><span>{{ conversation.createdAt.slice(0,10) }}</span></div>
@@ -237,7 +214,9 @@ async function submit() {
       <form v-if="canReply" class="chat-compose" @submit.prevent="submit">
         <label class="compose-label" :for="'reply-'+mode">{{ isDoctor?'回复学生':'补充消息' }}</label>
         <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-        <p v-if="!isDoctor && conversation.assistant?.enabled" class="chat-urgent-note">紧急不适请立即求助，勿等待线上回复。</p>
+        <p v-if="!isDoctor && conversation.assistant?.enabled" class="chat-urgent-note">
+          <span v-if="conversation.assistant.doctorOnline">医生在线，由医生继续回复</span><span v-else>智能回复未经医生审核</span>。紧急不适请立即求助，勿等待线上回复。
+        </p>
         <div class="chat-compose-row">
           <textarea ref="replyInput" :id="'reply-'+mode" :value="reply" rows="1" :aria-label="isDoctor?'医生回复内容':'补充问诊消息'" :placeholder="isDoctor?'输入回复…':'输入消息…'" maxlength="1000" @input="emit('update:reply',$event.target.value);resizeInput()" @keydown.ctrl.enter.prevent="submit"></textarea>
           <button class="btn btn-primary chat-send" type="submit" :disabled="pending" :aria-label="pending?'发送中':(isDoctor?'发送回复':'发送消息')" title="按住控制键再按回车发送"><UiIcon name="send" :size="16"/>{{ pending?'发送中':'发送' }}</button>
