@@ -88,7 +88,7 @@ module.exports = async ({ browser, login, output, mark }) => {
     assert.equal(await tab('档案').getAttribute('aria-current'),'location')
     await healthTabs.getByRole('link',{name:'健康评估',exact:true}).tap()
     await expectPage('assessments')
-    await page.getByLabel('病情预测与风险提示',{exact:true}).waitFor()
+    await page.getByLabel('生活习惯与健康提示',{exact:true}).waitFor()
 
     await tab('问诊').tap()
     await expectPage('consultations')

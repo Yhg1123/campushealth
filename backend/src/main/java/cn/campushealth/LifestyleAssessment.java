@@ -28,7 +28,8 @@ public class LifestyleAssessment {
         require(dimensions.containsAll(KEYS),"四维评估需覆盖睡眠、活动、饮食、压力恢复四个维度。");
     }
     // 功能模块 · 健康等级评定与风险提示开发
-    public String level(Integer score){return score==null?"资料待补充":score>=80?"习惯较稳定":score>=60?"建议调整":"优先关注";}
+    public static final int STABLE=80,ADJUST=60;
+    public String level(Integer score){return score==null?"资料待补充":score>=STABLE?"习惯较稳定":score>=ADJUST?"建议调整":"优先关注";}
     // 功能模块 · 健康评估计分逻辑实现
     public Map<String,Object> calculate(List<Map<String,Object>> questions,Map<String,Object> answers){
         var dimensions=new ArrayList<Map<String,Object>>();double total=0;boolean complete=true;
@@ -44,7 +45,7 @@ public class LifestyleAssessment {
             dimensions.add(map("id",KEYS.get(d),"label",LABELS.get(d),"score",score,"level",level(score),"advice",ADVICE.get(d),"evidence",evidence));
         }
         Integer score=complete?(int)Math.round(total/KEYS.size()):null;
-        var rule=map("name","校园生活习惯四维自评（自编）","version",1,"scoringMethod",METHOD,"weights",map("sleep",25,"activity",25,"nutrition",25,"recovery",25),"thresholds",map("stable",80,"adjust",60),"description","先计算各维度题目分值的平均数，再按四维等权取平均。分值越高，所填生活习惯越稳定；不是疾病概率。","references",List.of(map("title","CDC：成人睡眠","url","https://www.cdc.gov/sleep/about/"),map("title","WHO：身体活动","url","https://www.who.int/europe/news-room/fact-sheets/item/physical-activity"),map("title","WHO：健康饮食","url","https://www.who.int/news-room/fact-sheets/detail/healthy-diet")));
+        var rule=map("name","校园生活习惯四维自评（自编）","version",1,"scoringMethod",METHOD,"weights",map("sleep",25,"activity",25,"nutrition",25,"recovery",25),"thresholds",map("stable",STABLE,"adjust",ADJUST),"description","按提交时各选项的分值计算维度均值并四舍五入，再将四个维度等权平均并四舍五入。分值只反映自报习惯，不代表疾病概率。","references",List.of(map("title","CDC：成人睡眠","url","https://www.cdc.gov/sleep/about/"),map("title","WHO：身体活动","url","https://www.who.int/europe/news-room/fact-sheets/item/physical-activity"),map("title","WHO：健康饮食","url","https://www.who.int/news-room/fact-sheets/detail/healthy-diet")));
         return map("score",score,"level",level(score),"dimensions",dimensions,"rule",rule,"explanation",complete?str(rule,"description"):"部分维度没有完整答案，未生成综合分值。请补充资料后与医生沟通。","advice",dimensions.stream().filter(v->v.get("score")==null||((Number)v.get("score")).intValue()<80).map(v->v.get("label")+"："+v.get("advice")).reduce((a,b)->a+"\n"+b).orElse("继续保持相对稳定的生活习惯，定期回顾自己的变化。"));
     }
 }

@@ -72,7 +72,7 @@ public class DoctorAttendance {
         return map("current",view(current),"history",rows.stream().map(this::view).toList());
     }
     public List<Map<String,Object>> directory(List<Map<String,Object>> schedules,List<Map<String,Object>> examTypes,LocalDateTime now){
-        var doctors=db.list("SELECT u.id,u.name,u.hospital_id,h.name AS hospital_name FROM sys_users u JOIN hospitals h ON h.id=u.hospital_id WHERE u.role='doctor' AND u.enabled=TRUE AND u.registration_status='approved' AND h.enabled=TRUE AND h.service_kind='campus' ORDER BY u.name,u.id");
+        var doctors=db.list("SELECT u.id,u.name,u.hospital_id,h.name AS hospital_name,e.name AS external_name FROM sys_users u JOIN hospitals h ON h.id=u.hospital_id LEFT JOIN hospitals e ON e.id=u.external_hospital_id AND e.service_kind='external' AND e.enabled=TRUE WHERE u.role='doctor' AND u.enabled=TRUE AND u.registration_status='approved' AND h.enabled=TRUE AND h.service_kind='campus' ORDER BY u.name,u.id");
         var shifts=db.list("SELECT * FROM doctor_attendance WHERE checked_in_at>=? ORDER BY sequence_no DESC",Timestamp.valueOf(now.toLocalDate().atStartOfDay()));
         // 复用工作台按日期、时间排序的排班，让医生名片和选时段页使用同一次读取的余号。
         var typeNames = new HashMap<Object,Object>();
@@ -97,7 +97,7 @@ public class DoctorAttendance {
         for(var d:doctors){
             var row=shifts.stream().filter(r->Objects.equals(r.get("doctor_id"),d.get("id"))&&Objects.equals(r.get("hospital_id"),d.get("hospital_id"))).findFirst().orElse(null);
             var next=nextSlots.getOrDefault(d.get("id"),List.of());
-            result.add(map("id",d.get("id"),"doctorId",d.get("id"),"name",d.get("name"),"hospitalId",d.get("hospital_id"),"hospitalName",d.get("hospital_name"),"onDuty",active(row),"status",row==null?"未签到":view(row).get("status"),"visit",view(row),"schedules",next));
+            result.add(map("id",d.get("id"),"doctorId",d.get("id"),"name",d.get("name"),"hospitalId",d.get("hospital_id"),"hospitalName",d.get("hospital_name"),"externalHospitalName",str(d,"external_name"),"onDuty",active(row),"status",row==null?"未签到":view(row).get("status"),"visit",view(row),"schedules",next));
         }
         return result;
     }

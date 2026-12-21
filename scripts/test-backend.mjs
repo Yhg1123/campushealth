@@ -78,7 +78,23 @@ try{
   await s1.post('/admin/users',payload,403)
   await d1.post('/admin/users',payload,403)
   assert.ok(!(await admin.get()).users.some(u=>u.number===username),'拒绝的申请不能生成账号')
-  await admin.post('/admin/users',payload)
+  if(role==='doctor'){
+   await admin.post('/admin/users',{...payload,hospitalId:'H002'},400)
+   await admin.post('/admin/users',{...payload,externalHospitalId:'H001'},400)
+   payload.externalHospitalId='H002'
+  } else await admin.post('/admin/users',{...payload,externalHospitalId:'H002'},400)
+  const assignedId=(await admin.post('/admin/users',payload)).id
+  if(role==='doctor'){
+   const directory=await admin.get(), linked=directory.users.find(u=>u.id===assignedId), partner=directory.hospitals.find(h=>h.id==='H002')
+   assert.equal(linked.externalHospitalId,partner.id)
+   const visit=(await s1.get()).doctorAvailability.find(d=>d.id===assignedId)
+   assert.equal(visit.externalHospitalName,partner.name)
+   assert.equal(visit.hospitalId,'H001')
+   await admin.post('/admin/hospitals/H002/status',{version:partner.version,enabled:false},409)
+   await admin.put('/admin/users/'+assignedId,{...linked,externalHospitalId:''})
+   assert.ok(!(await admin.get()).users.find(u=>u.id===assignedId).externalHospitalId)
+   mark('外聘医生关联、解除、校内接诊边界与协作机构停用保护')
+  }
   const assigned=await new Client().login(username,staffPassword)
   assert.equal(assigned.user.role,role)
   assert.equal(assigned.user.mustChangePassword,true)
@@ -175,7 +191,7 @@ try{
  const servicePayload={hospitalId:'H001',typeId:serviceType.id,doctorId:'D001',checkinLocation:'隔离测试报到处',notes:'请先核验预约编号。',date:initial.serverDate,start:'00:00',end:'23:59',capacity:3,status:'开放'}
  await admin.post('/admin/schedules',{...servicePayload,doctorId:''},400);await admin.post('/admin/schedules',{...servicePayload,doctorId:'S001'},400);await admin.post('/admin/schedules',{...servicePayload,doctorId:'D002'},400)
  const serviceSlot=await admin.post('/admin/schedules',servicePayload)
- const originalD2=(await admin.get()).users.find(u=>u.id==='D002');await admin.put('/admin/users/D002',{...originalD2,hospitalId:'H001'})
+ const originalD2=(await admin.get()).users.find(u=>u.id==='D002');await admin.put('/admin/users/D002',{...originalD2,hospitalId:'H001',externalHospitalId:originalD2.hospitalId})
  const serviceStudent=await new Client().login('DEMO-S006'),serviceBooking=await serviceStudent.post('/appointments',{scheduleId:serviceSlot.id})
  let serviceWorkspace=await admin.get(),serviceAppointment=serviceWorkspace.appointments.find(a=>a.id===serviceBooking.id),savedSlot=serviceWorkspace.schedules.find(s=>s.id===serviceSlot.id)
  assert.equal(serviceAppointment.guide.doctorId,'D001');assert.equal(serviceAppointment.guide.date,initial.serverDate);assert.equal(serviceAppointment.guide.checkinLocation,servicePayload.checkinLocation);assert.match(serviceAppointment.guide.serviceFlow,/指定报到点/)
@@ -215,7 +231,13 @@ try{
  const visitReferral=await d1.post('/referrals',fromVisit)
  assert.ok((await serviceStudent.get()).referrals.some(r=>r.id===visitReferral.id&&r.sourceId===reportVisit.id))
  mark('体检先出报告，学生自主发起问诊，限制跨人关联、重复提交及未归档转诊')
- const currentD2=(await admin.get()).users.find(u=>u.id==='D002');await admin.put('/admin/users/D002',{...currentD2,hospitalId:originalD2.hospitalId})
+ const currentD2=(await admin.get()).users.find(u=>u.id==='D002')
+ assert.equal(currentD2.externalHospitalId,originalD2.hospitalId)
+ assert.equal(currentD2.hospitalId,'H001')
+ await admin.put('/admin/users/D002',{...currentD2,hospitalId:originalD2.hospitalId},400)
+ // 后续验证跨科室权限，外聘来源不随校内调科变化。
+ await admin.put('/admin/users/D002',{...currentD2,hospitalId:otherCampus.hospitalId})
+ assert.equal((await admin.get()).users.find(u=>u.id==='D002').externalHospitalId,originalD2.hospitalId)
  mark('预约指引快照保留、同院医生分工权限、指定医生录入及原服务名称归档')
 
  // 测试入口 · 在线问诊与健康档案功能测试
@@ -247,7 +269,15 @@ try{
  workspace=await s1.get();const assessment=workspace.assessments.find(a=>a.submissionId===submission.id);assert.equal(assessment.score,50);assert.match(assessment.questionSnapshot[0].title,/睡眠/);assert.equal(assessment.ruleSnapshot.version,1)
  mark('问卷必答和选项校验、重复提交、版本冻结与指定医生审核')
  const originalRule=(await admin.get()).rules.find(r=>r.id==='R001')
- await admin.put('/admin/rules/R001',{...originalRule,description:'更新规则说明，不覆盖旧评估。',enabled:true})
+ assert.equal(assessment.ruleSnapshot.reminderRule.id,'R002')
+ assert.equal(assessment.ruleSnapshot.evidence.length,2)
+ const protocol={appliesTo:'已审核生活习惯问卷',sourceNote:'自编教学规则',reviewSteps:'核对选项顺序和必答题完整性',revisionNote:'完善适用范围'}
+ await admin.put('/admin/rules/R001',{...originalRule,enabled:true},400)
+ await admin.put('/admin/rules/R001',{...originalRule,...protocol,type:'风险提示'},400)
+ const inactive=await admin.put('/admin/rules/R001',{...originalRule,...protocol,enabled:false})
+ assert.equal((await admin.get()).rules.find(r=>r.id==='R001').enabled,true)
+ assert.equal((await admin.get()).rules.find(r=>r.id===inactive.id).reviewSteps,protocol.reviewSteps)
+ await admin.put('/admin/rules/R001',{...originalRule,...protocol,description:'更新规则说明，不覆盖旧评估。',enabled:true})
  const preserved=(await s1.get()).assessments.find(a=>a.id===assessment.id);assert.equal(preserved.ruleSnapshot.version,1);assert.equal((await admin.get()).rules.filter(r=>r.type==='评级规则'&&r.enabled).length,1)
  mark('规则新版本与历史评估输入、题目、规则快照保留')
  const currentAppointment=initial.appointments.find(a=>a.id==='YY20261129003'),futureAppointment=initial.appointments.find(a=>a.id==='YY20261201001')

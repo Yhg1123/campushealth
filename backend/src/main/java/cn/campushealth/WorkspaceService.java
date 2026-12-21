@@ -44,7 +44,7 @@ public class WorkspaceService {
         },args);
     }
     public static String roleLabel(String role){return switch(role){case "student"->"学生";case "doctor"->"医生";default->"管理员";};}
-    public List<Map<String,Object>> users(String where,Object...args){var result=rows("SELECT id,name,username AS number,role,department,phone,hospital_id AS hospitalId,enabled,version,must_change_password AS mustChangePassword,registration_status AS registrationStatus,registration_note AS registrationNote,registration_requested_at AS registrationRequestedAt FROM sys_users "+where,args);for(var user:result)user.put("role",roleLabel(str(user,"role")));return result;}
+    public List<Map<String,Object>> users(String where,Object...args){var result=rows("SELECT id,name,username AS number,role,department,phone,hospital_id AS hospitalId,external_hospital_id AS externalHospitalId,enabled,version,must_change_password AS mustChangePassword,registration_status AS registrationStatus,registration_note AS registrationNote,registration_requested_at AS registrationRequestedAt FROM sys_users "+where,args);for(var user:result)user.put("role",roleLabel(str(user,"role")));return result;}
     public Map<String,Object> profile(String id, boolean includePersonalHealthContext){
         String context = includePersonalHealthContext ? ",p.medical_history,p.current_concern" : "";
         var user = db.one("SELECT u.name,u.username,u.department,u.phone,p.user_id,p.gender,p.birth,p.allergy,p.emergency"
@@ -147,7 +147,7 @@ public class WorkspaceService {
         result.put("submissions",admin?submissions(""):submissions(student?"WHERE student_id=?":"WHERE reviewer_id=?",actor.id()));
         result.put("assessments",rows("SELECT a.id,a.student_id AS studentId,a.submission_id AS submissionId,a.assessed_on AS date,a.score,a.level,a.rule_name AS rule,a.explanation,a.status,a.rule_snapshot AS ruleSnapshot,a.input_snapshot AS inputSnapshot,a.question_snapshot AS questionSnapshot,r.advice AS risk,a.dimensions_json AS dimensions,s.is_simulated AS isSimulated,DATE_FORMAT(s.reviewed_at,'%Y-%m-%d %H:%i:%s') AS reviewedAt,s.reviewer_id AS reviewerId,s.survey_snapshot AS surveySnapshot FROM health_assessments a JOIN questionnaire_submissions s ON s.id=a.submission_id LEFT JOIN risk_predictions r ON r.assessment_id=a.id WHERE a.student_id IN ("+placeholders+") ORDER BY a.assessed_on DESC,s.reviewed_at DESC,a.id DESC",allowed.toArray()));
         result.put("referrals",rows("SELECT id,student_id AS studentId,doctor_id AS doctorId,source_type AS sourceType,source_id AS sourceId,hospital_id AS hospitalId,reason,instructions,hospital_snapshot AS hospitalSnapshot,created_at AS createdAt,is_simulated AS isSimulated FROM referrals"+(admin?"":student?" WHERE student_id=?":" WHERE doctor_id=?")+" ORDER BY created_at DESC,id DESC",admin?new Object[]{}:new Object[]{actor.id()}));
-        result.put("rules",admin||!student?rows("SELECT id,series_code AS seriesCode,name,type,version,enabled,description,scoring_method AS scoringMethod FROM assessment_rules ORDER BY version DESC,id"):List.of());
+        result.put("rules",admin||!student?rows("SELECT id,series_code AS seriesCode,name,type,version,enabled,description,scoring_method AS scoringMethod,applies_to AS appliesTo,source_note AS sourceNote,review_steps AS reviewSteps,revision_note AS revisionNote FROM assessment_rules ORDER BY version DESC,id"):List.of());
         result.put("banners",posters.list(actor));
         if(admin)result.put("loginBanners",posters.loginList(true));
         // 功能模块 · 系统管理与操作日志功能完善

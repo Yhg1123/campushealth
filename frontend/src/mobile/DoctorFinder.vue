@@ -35,7 +35,7 @@ async function refresh(){
   </div>
   <p class="finder-hint">在岗表示医生已签到，体检请按确认的预约时段到场。</p>
   <article v-for="{doctor:d,slots} in doctors" :key="d.id" :data-doctor-visit="d.id">
-   <header><span class="avatar doctor">{{d.name.slice(0,1)}}</span><div><h2>{{d.name}}</h2><p>{{d.hospitalName}}</p></div><span class="duty-badge" :class="{on:d.onDuty}"><i></i>{{d.status}}</span></header>
+   <header><span class="avatar doctor">{{d.name.slice(0,1)}}</span><div><h2>{{d.name}}</h2><p>{{d.hospitalName}}</p><p v-if="d.externalHospitalName" style="overflow-wrap:anywhere">外聘 · {{d.externalHospitalName}}</p></div><span class="duty-badge" :class="{on:d.onDuty}"><i></i>{{d.status}}</span></header>
    <div v-if="d.onDuty" class="visit-now"><strong>{{d.visit.location}}</strong> · 至 {{d.visit.expectedEndAt.slice(11,16)}}<p v-if="d.visit.note">{{d.visit.note}}</p></div>
    <button v-for="s in slots.slice(0,2)" :key="s.id" :data-slot="s.id" class="next-slot" @click="navigate('appointments',bookingQuery(d,s))">
     <span><strong>{{s.date===today?'今天':dateLabel(s.date)}}　{{s.start.slice(0,5)}}–{{s.end.slice(0,5)}}</strong><small>{{typeName(s.typeId)}}</small></span>

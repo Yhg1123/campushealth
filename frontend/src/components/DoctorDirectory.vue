@@ -52,7 +52,7 @@ async function refresh(){if(busy.value)return;busy.value=true;try{await refreshW
  <div class="doctor-visit-grid">
  <article v-for="d in visible" :key="d.id" class="panel doctor-visit-card" :class="{highlighted:selected===d.id}" :data-doctor-visit="d.id">
  <header><span class="avatar doctor">{{d.name.slice(0,1)}}</span>
- <div><h2>{{d.name}}</h2><p>{{d.hospitalName}}</p></div><span class="duty-badge" :class="{on:d.onDuty}"><i></i>{{d.status}}</span></header>
+ <div><h2>{{d.name}}</h2><p>{{d.hospitalName}}</p><p v-if="d.externalHospitalName" style="overflow-wrap:anywhere">外聘 · {{d.externalHospitalName}}</p></div><span class="duty-badge" :class="{on:d.onDuty}"><i></i>{{d.status}}</span></header>
  <div class="doctor-visit-window" :class="{on:d.onDuty}"><UiIcon name="clock" :size="21"/>
  <div><strong>{{d.onDuty?'在岗接诊 · '+d.visit.expectedEndAt.slice(11,16)+' 结束':d.status==='已签退'?'今日接诊已签退':d.status==='时段已结束'?'本次接诊时段已结束':'暂未发布在岗时间'}}</strong><p>{{d.onDuty?'签到于 '+d.visit.checkedInAt.slice(11,16):'可查看下方已公布排班，或稍后刷新接诊状态。'}}</p></div></div>
  <div v-if="d.onDuty" class="doctor-visit-location"><UiIcon name="hospital" :size="17"/>

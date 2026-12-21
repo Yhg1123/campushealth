@@ -38,8 +38,8 @@ function aiExplain(){const a=selected.value;if(!a)return;confirmAction('智能�
   <div v-if="returned" class="assessment-pending"><UiIcon name="info"/><div><strong>有一份问卷需要补充</strong><p>{{returned.comment}}</p></div><button class="btn btn-small" @click="navigate('surveys',{submission:returned.id})">查看修改意见</button></div>
   <template v-if="selected">
    <div v-if="selected.isSimulated" class="simulation-banner"><UiIcon name="info" :size="20"/><p><strong>系统预置评估记录，不代表你的真实健康情况</strong>这条记录用于展示维度、建议和历史变化。你可填写自己的问卷，经医生审核后查看个人结果。</p><button v-if="available" class="btn btn-small" @click="fillSurvey">填写我的问卷</button></div>
-   <section class="panel risk-summary" aria-label="病情预测与风险提示">
-    <header><h2>病情预测与风险提示</h2><StatusTag :value="selected.level"/></header>
+   <section class="panel risk-summary" aria-label="生活习惯与健康提示">
+    <header><h2>生活习惯与健康提示</h2><StatusTag :value="selected.level"/></header>
     <p v-if="change">{{change}}</p>
     <p>{{selected.risk||'暂无可用的风险提示'}}</p>
     <small>基于{{selected.isSimulated?'预置问卷':'已审核问卷'}}的生活习惯评估，仅供健康管理参考，不能据此判断疾病或发病概率。</small>

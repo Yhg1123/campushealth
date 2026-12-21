@@ -48,18 +48,60 @@ public class SurveyService {
         if(approve){var submission=views.submissions("WHERE id=?",id).getFirst();if(bool(db.object(submission.get("surveySnapshot")).get("assessmentEnabled")))assess(actor,submission);else db.insert("health_records",map("id",id("JK"),"student_id",raw.get("student_id"),"type","问卷反馈","title",db.object(submission.get("surveySnapshot")).get("title"),"record_date",today().toString(),"source_id",id,"operator_name",actor.name(),"summary","问卷已核对。本问卷用于收集反馈，不生成健康评分或风险结论。"));}else db.update("DELETE FROM submission_slots WHERE submission_id=?",id);
         db.update("UPDATE questionnaire_submissions SET status=?,comment=?,reviewed_at=? WHERE id=?",approve?"已通过":"已退回",comment.isEmpty()?"资料已核对。":comment,now(),id);auth.audit(actor,approve?"通过问卷审核":"退回问卷",id);
     }
-    // 验收入口 · 数据库与健康评估成果整理
+    // 医生审核时冻结适用规则。问卷的题目和选项始终以学生提交时的版本为准。
+    private Map<String,Object> activeRule(String type){
+        return db.optional("SELECT id,series_code AS seriesCode,name,type,version,enabled,description,scoring_method AS scoringMethod,"
+            +"applies_to AS appliesTo,source_note AS sourceNote,review_steps AS reviewSteps,revision_note AS revisionNote "
+            +"FROM assessment_rules WHERE enabled=TRUE AND type=? ORDER BY version DESC,id LIMIT 1",type);
+    }
     void assess(Actor actor,Map<String,Object> submission){
-        var metadata=db.object(submission.get("surveySnapshot"));var snapshot=db.objects(submission.get("questionSnapshot"));var answers=db.object(submission.get("answers"));
-        var rule=db.optional("SELECT id,series_code AS seriesCode,name,type,version,enabled,description,scoring_method AS scoringMethod FROM assessment_rules WHERE enabled=TRUE AND type='评级规则' ORDER BY version DESC,id LIMIT 1");
-        Integer score=null;if(bool(metadata.get("assessmentEnabled"))&&rule!=null&&str(rule,"scoringMethod").equals("option-index-v1")){var scored=snapshot.stream().filter(q->str(q,"type").equals("单选")).limit(2).toList();boolean complete=!scored.isEmpty();double total=0;for(var q:scored){var options=(List<?>)q.get("options");int index=options.indexOf(answers.get(str(q,"id")));if(index<0||options.size()<2)complete=false;else total+=(double)index/(options.size()-1);}if(complete)score=(int)Math.round(total/scored.size()*100);}
-        String level=score==null?"资料待补充":score>=80?"习惯较稳定":"持续关注",name=rule==null?"无可用教学评级规则":str(rule,"name")+" V"+rule.get("version"),assessment=id("PG");
+        var metadata=db.object(submission.get("surveySnapshot"));
+        var snapshot=db.objects(submission.get("questionSnapshot"));
+        var answers=db.object(submission.get("answers"));
+        var reminder=activeRule("风险提示");
+        var rule=new LinkedHashMap<String,Object>();
+        String assessment=id("PG"),name,level,explanation,advice;
+        Integer score=null;
         Object dimensions=List.of();
-        String explanation=score==null?"缺少评分开关、有效规则或完整答案，未生成分值。":"按提交时前两道单选题的选项序号分别归一化后取均值，仅用于教学流程演示，不对应临床量表。";
-        String advice=score==null?"资料不足，请补充相关信息后咨询医生。":"可与负责医生讨论作息和日常运动安排。本结果为教学规则参考。";
-        if(str(metadata,"assessmentMethod").equals(LifestyleAssessment.METHOD)){var evaluation=lifestyle.calculate(snapshot,answers);score=(Integer)evaluation.get("score");level=str(evaluation,"level");rule=db.object(evaluation.get("rule"));name=str(rule,"name")+" V1";dimensions=evaluation.get("dimensions");explanation=str(evaluation,"explanation");advice=str(evaluation,"advice");}
-        db.insert("health_assessments",map("id",assessment,"student_id",submission.get("studentId"),"submission_id",submission.get("id"),"assessed_on",today().toString(),"score",score,"level",level,"rule_name",name,"explanation",explanation,"status","已归档","dimensions_json",db.encode(dimensions),"rule_snapshot",rule==null?null:db.encode(rule),"input_snapshot",db.encode(answers),"question_snapshot",db.encode(snapshot)));
-        db.insert("risk_predictions",map("id",id("FX"),"assessment_id",assessment,"student_id",submission.get("studentId"),"level",level,"advice",advice,"source_snapshot",db.encode(answers),"created_at",now()));
-        db.insert("health_records",map("id",id("JK"),"student_id",submission.get("studentId"),"type","问卷评估","title",metadata.get("title"),"record_date",today().toString(),"source_id",submission.get("id"),"operator_name",actor.name(),"summary","问卷已审核通过，保存了题目、答案、规则快照与教学评估说明。"));
+        if(str(metadata,"assessmentMethod").equals(LifestyleAssessment.METHOD)){
+            var evaluation=lifestyle.calculate(snapshot,answers);
+            score=(Integer)evaluation.get("score");
+            level=str(evaluation,"level");
+            rule.putAll(db.object(evaluation.get("rule")));
+            name=str(rule,"name")+" V"+rule.get("version");
+            dimensions=evaluation.get("dimensions");
+            explanation=str(evaluation,"explanation");
+            advice=str(evaluation,"advice");
+        }else{
+            var legacy=activeRule("评级规则");
+            if(legacy!=null)rule.putAll(legacy);
+            name=legacy==null?"未启用基础评级规则":str(rule,"name")+" V"+rule.get("version");
+            explanation="未启用基础计分方法，保留回答供复核。";
+            if(str(rule,"scoringMethod").equals("option-index-v1")){
+                var singles=snapshot.stream().filter(q->str(q,"type").equals("单选")).limit(2).toList();
+                var evidence=new ArrayList<Map<String,Object>>();
+                double total=0;
+                for(var q:singles){
+                    var options=(List<?>)q.get("options");
+                    int index=options.indexOf(answers.get(str(q,"id")));
+                    if(index<0||options.size()<2)continue;
+                    total+=(double)index/(options.size()-1);
+                    evidence.add(map("questionId",q.get("id"),"position",index+1,"optionCount",options.size()));
+                }
+                rule.put("evidence",evidence);
+                rule.put("thresholds",map("stable",80));
+                rule.put("calculation","前两道单选题分别按（所选序号－1）÷（选项数－1）计分，两题均值乘 100 后四舍五入。");
+                if(evidence.size()==2)score=(int)Math.round(total*50);
+                explanation=score==null?"前两道单选题不足或答案无效，未计算分值。":str(rule,"calculation")+"仅供教学演示，不能用于疾病筛查。";
+            }
+            level=score==null?"资料待补充":score>=80?"习惯较稳定":"持续关注";
+            advice=score==null?"请与审核医生核对问卷信息和评分条件。":"可结合本次回答与审核医生沟通。此分数仅供教学演示。";
+        }
+        rule.put("reminderRule",reminder);
+        rule.put("reviewerId",actor.id());
+        rule.put("reviewedAt",now().toString());
+        db.insert("health_assessments",map("id",assessment,"student_id",submission.get("studentId"),"submission_id",submission.get("id"),"assessed_on",today().toString(),"score",score,"level",level,"rule_name",name,"explanation",explanation,"status","已归档","dimensions_json",db.encode(dimensions),"rule_snapshot",db.encode(rule),"input_snapshot",db.encode(answers),"question_snapshot",db.encode(snapshot)));
+        if(reminder!=null)db.insert("risk_predictions",map("id",id("FX"),"assessment_id",assessment,"student_id",submission.get("studentId"),"level",level,"advice",advice,"source_snapshot",db.encode(answers),"created_at",now()));
+        db.insert("health_records",map("id",id("JK"),"student_id",submission.get("studentId"),"type","问卷评估","title",metadata.get("title"),"record_date",today().toString(),"source_id",submission.get("id"),"operator_name",actor.name(),"summary","问卷已审核通过，已保存题目、答案与规则快照，供健康管理复核。"));
     }
 }

@@ -25,6 +25,15 @@ test('医生签到、可预约排班及本人的已约时段分开判断',()=>{
   assert.deepEqual(doctorChoices({...input,onlyBookable:true,time:'12:00'}),[])
   assert.deepEqual(doctorChoices({...input,hospital:'other'}),[])
 })
+test('按院外医院查找外聘医生，预约跳转只携带该医生的校内科室和校内排班',()=>{
+  const visiting={...doctor,externalHospitalName:'协作医院',externalHospitalId:'other'}
+  const options={...input,doctors:[visiting,input.doctors[1]],search:'协作医院'}
+  const result=doctorChoices(options)
+  assert.equal(result.length,1)
+  assert.deepEqual(result[0].slots.map(s=>s.id),['ok'])
+  assert.deepEqual(bookingQuery(result[0].doctor,result[0].slots[0]),{hospital:'h',doctor:'d',schedule:'ok'})
+  assert.deepEqual(doctorChoices({...options,hospital:'other'}),[])
+})
 test('学生与医生分别使用自身导航，管理端保留网页入口',()=>{
   assert.equal(tabs.admin,undefined)
   assert.ok(tabs.student.some(([page])=>page==='appointments'))

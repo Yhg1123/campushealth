@@ -33,7 +33,7 @@ export function doctorChoices({doctors,schedules,appointments,today,time,hospita
       return {doctor,slots}
     })
     .filter(({doctor:d,slots})=>(!onlyBookable||slots.length)&&
-      [d.name,d.hospitalName,d.onDuty?d.visit?.location:'',...slots.map(s=>s.checkinLocation)].join(' ').toLowerCase().includes(query))
+      [d.name,d.hospitalName,d.externalHospitalName,d.onDuty?d.visit?.location:'',...slots.map(s=>s.checkinLocation)].join(' ').toLowerCase().includes(query))
     .sort((a,b)=>Number(b.doctor.onDuty)-Number(a.doctor.onDuty) ||
       Number(!!b.slots.length)-Number(!!a.slots.length) ||
       (a.slots[0]?.date||'').localeCompare(b.slots[0]?.date||'') ||
