@@ -11,8 +11,8 @@ import neutralModel from '../models/campus-neutral.glb?url'
 const props=defineProps({
   gender:{type:String,default:'未填写'},
   dimensions:{type:Array,default:()=>[]},
-  concern:{type:String,default:''},
-  followups:{type:Array,default:()=>[]},
+  portrait:{type:Object,required:true},
+  build:{type:Object,default:null},
   activeDimension:{type:String,default:''}
 })
 const emit=defineEmits(['focusDimension'])
@@ -20,30 +20,25 @@ const variant = props.gender === '女' ? 'female' : props.gender === '男' ? 'ma
 const modelUrl = {male:maleModel, female:femaleModel, neutral:neutralModel}[variant]
 
 const viewport=ref(null),autoRotate=ref(true),rendererReady=ref(false),rendererError=ref(false),dragging=ref(false),yawValue=ref(0)
-const latestFollowup=computed(()=>props.followups?.[0]||null)
-const selfReportText=computed(()=>[props.concern,latestFollowup.value?.note].filter(Boolean).join(' '))
-const pose=computed(()=>{
-  if(/头痛|头疼|头晕|偏头痛|脑袋|头部/.test(selfReportText.value))return 'head'
-  if(/腹|胃|肚子|恶心|反胃/.test(selfReportText.value))return 'abdomen'
-  if(/膝|腿|脚踝|关节|脚痛|扭伤/.test(selfReportText.value))return 'knee'
-  if(/疲惫|疲劳|乏力|很累|困倦|睡眠不足/.test(selfReportText.value))return 'tired'
-  if(/压力|紧张|焦虑|烦躁|心烦/.test(selfReportText.value))return 'stress'
-  if(latestFollowup.value?.trend==='加重')return 'tired'
-  if(latestFollowup.value?.trend==='好转')return 'recover'
-  return 'rest'
-})
-const poseLabels={rest:'舒展状态',recover:'恢复状态',tired:'疲惫状态',head:'头部不适',abdomen:'腹部不适',knee:'膝腿不适',stress:'压力紧绷'}
-const poseLabel=computed(()=>poseLabels[pose.value]||poseLabels.rest)
-const statusSource = computed(() => {
-  if (latestFollowup.value) return '最近跟进 · ' + latestFollowup.value.trend
-  return props.concern.trim() ? '根据个人自述更新' : '填写健康自述后，动作会随记录更新'
-})
+const pose=computed(()=>props.portrait.pose)
+function dimensionLabel(d) {
+  const {highlights} = props.portrait
+  const rank = highlights.includes(d.id) ? (highlights.length > 1 ? '并列最低分，' : '最低分，') : ''
+  return `${d.label} ${d.score??'—'}分，${rank}定位到评分依据`
+}
 
-let scene, camera, renderer, turntable, rig, motion, resizeObserver, visibilityObserver
+let scene, camera, renderer, turntable, figure, rig, motion, resizeObserver, visibilityObserver
 let frameId, lastTime, dragStart, visible = true, elapsed = 0, resumeAt = 0
 const shadows = []
 const footPosition = new THREE.Vector3()
 
+// 在骨骼解算空间之外调整比例，保留触地位置和手臂目标。
+function resizeFigure() {
+  if (!figure) return
+  const {width=1,height=1} = props.build || {}
+  figure.scale.set(width, height, width)
+  requestFrame()
+}
 function requestFrame() {
   if (!frameId && visible && renderer && rig) frameId = requestAnimationFrame(renderFrame)
 }
@@ -174,8 +169,11 @@ function initialize() {
       const scale = 1.88 / (bounds.max.y - bounds.min.y)
       model.scale.setScalar(scale)
       model.position.y = -bounds.min.y * scale
-      turntable.add(model)
-      rig = createHealthAvatarRig(model, turntable)
+      figure = new THREE.Group()
+      turntable.add(figure)
+      figure.add(model)
+      rig = createHealthAvatarRig(model, figure)
+      resizeFigure()
       addShadow()
       addShadow(rig.bones.RightFoot)
       addShadow(rig.bones.LeftFoot)
@@ -186,7 +184,15 @@ function initialize() {
   }
 }
 
-watch(pose, requestFrame)
+watch(()=>props.build, resizeFigure)
+watch(pose, () => {
+  // 切换记录时从正面展示新动作，保留手动暂停及减少动态效果设置。
+  if (autoRotate.value && turntable && !dragging.value) {
+    turntable.rotation.y = .34
+    resumeAt = elapsed + 2
+  }
+  requestFrame()
+})
 onMounted(initialize)
 onBeforeUnmount(() => {
   cancelAnimationFrame(frameId)
@@ -200,11 +206,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <aside class="assessment-portrait health-profile-3d" :data-model="variant" :data-pose="pose" :data-render-ready="rendererReady" :data-auto-rotate="autoRotate" :data-yaw="yawValue" aria-label="三维健康状态画像">
+  <aside class="assessment-portrait health-profile-3d" :data-tone="portrait.tone" :data-model="variant" :data-pose="pose" :data-render-ready="rendererReady" :data-auto-rotate="autoRotate" :data-yaw="yawValue" aria-label="三维健康状态画像">
     <div class="h3d-heading">
       <h3>健康状态画像</h3>
-      <span class="h3d-status" :class="pose"><i></i>{{poseLabel}}</span>
+      <span class="h3d-status" role="status"><i></i>{{portrait.label}}</span>
     </div>
+    <p class="h3d-source">{{portrait.source}}</p>
     <div class="h3d-stage" :class="{dragging}" @pointerdown="beginDrag" @pointermove="moveDrag" @pointerup="endDrag" @pointercancel="endDrag" @lostpointercapture="endDrag">
       <canvas ref="viewport" class="h3d-canvas" tabindex="0" role="application" aria-label="三维人物，可拖动旋转。方向键调整视角，空格键暂停或继续旋转" @keydown="handleKey"></canvas>
       <div v-if="rendererError" class="h3d-loading">暂时无法显示三维人物，仍可查看下方评分。</div>
@@ -217,11 +224,11 @@ onBeforeUnmount(() => {
       左右拖动查看
     </div>
     <div class="h3d-dimensions" role="group" aria-label="健康维度分数">
-      <button v-for="d in dimensions" :key="d.id" type="button" :class="{active:activeDimension===d.id}" :aria-label="`${d.label} ${d.score??'—'}分，定位到评分依据`" @click="emit('focusDimension',d.id)">
+      <button v-for="d in dimensions" :key="d.id" type="button" :class="{active:activeDimension===d.id,priority:portrait.highlights.includes(d.id)}" :aria-label="dimensionLabel(d)" @click="emit('focusDimension',d.id)">
         <i :class="d.id"></i><span>{{d.label}}</span><strong>{{d.score??'—'}}</strong>
       </button>
     </div>
-    <p class="h3d-note">{{statusSource}}<br>姿态仅作示意，不用于医学判断</p>
+    <p class="h3d-note"><template v-if="build">体型参考 {{build.date}} 的体检记录<br></template>姿态仅作示意，不用于医学判断</p>
   </aside>
 </template>
 
@@ -241,8 +248,11 @@ onBeforeUnmount(() => {
   background: #e1edff; color: #265dc3; font-size: 11px; font-weight: 600;
 }
 .h3d-status i, .h3d-dimensions i { width: 6px; height: 6px; border-radius: 50%; background: currentColor }
-.h3d-status:not(.rest, .recover) { color: #ab4926; background: #ffede3 }
-.h3d-status.recover { color: #147c62; background: #d8f6ee }
+.h3d-source { margin: 4px 0 0; color: #506687; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere }
+[data-tone="attention"] .h3d-status { color: #985000; background: #ffedcd }
+[data-tone="positive"] .h3d-status { color: #12684f; background: #d8f6ee }
+[data-tone="neutral"] .h3d-status { color: #506687; background: #e5ecf6 }
+[data-tone="attention"] .h3d-stage::before { border-color: #fff9ec; box-shadow: 0 0 0 16px #ffefcd45 }
 .h3d-stage {
   height: 272px; position: relative; isolation: isolate;
   cursor: grab; touch-action: pan-y; user-select: none;
@@ -269,13 +279,15 @@ onBeforeUnmount(() => {
   border: 1px solid #dce8fa; border-radius: 9px;
   background: #ffffffcf; color: #456188; font-size: 11px; cursor: pointer;
 }
+.h3d-dimensions button.priority { border-color: #a6c5ff; background: #f6faff }
+[data-tone="attention"] .h3d-dimensions button.priority:not(:hover, .active) { border-color: #f2d09b; background: #fffbf3; color: #814704 }
 .h3d-dimensions button:hover, .h3d-dimensions button.active { border-color: #94bafa; color: #235bbe }
 .h3d-dimensions i { flex: none; color: #568efa }
 .h3d-dimensions i.activity { color: #24b2c3 }
 .h3d-dimensions i.nutrition { color: #2db490 }
 .h3d-dimensions i.recovery { color: #9983e9 }
 .h3d-dimensions strong { margin-left: auto; color: #16395e; font-size: 13px }
-.h3d-note { text-align: center; margin: 10px 0 0; color: #586f90; font-size: 10px; line-height: 1.6 }
+.h3d-note { text-align: center; margin: 10px 0 0; color: #506687; font-size: 11px; line-height: 1.6 }
 @media (max-width: 600px) {
   .h3d-stage { height: 255px }
   .h3d-dimensions button { min-height: 40px }

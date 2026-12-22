@@ -85,12 +85,27 @@ module.exports=async function testAvatar(page,output,nav){
     await page.setViewportSize(desktop)
    }
   }
-  for(const [id,concern] of Object.entries({rest:'暂时没有需要持续观察的问题。',tired:'最近感到疲惫。',head:'这两天头部不适。',abdomen:'今天腹部不适。',knee:'运动后膝盖不适。',stress:'最近感觉压力很大。'})){
+  for(const [id,concern] of Object.entries({stretch:'最近无头痛，膝盖疼已经好了。',tired:'最近感到疲惫。',head:'这两天头部不适。',abdomen:'今天腹部不适。',knee:'运动后膝盖不适。',stress:'最近感觉压力很大。'})){
    const response=await page.request.put(api+'profile',{headers,data:{...original,currentConcern:concern}})
    assert.equal(response.status(),200)
    await page.reload()
    await page.waitForFunction(expected=>document.querySelector('.health-profile-3d')?.dataset.renderReady==='true'&&document.querySelector('.health-profile-3d')?.dataset.pose===expected,id)
    assert.equal(await avatar.locator('.h3d-rotate-controls,.h3d-state-head,.h3d-modes').count(),0)
+   if(id==='stretch'){
+     assert.match(await avatar.locator('.h3d-source').innerText(),/本次评估.*活动与久坐 25 分/)
+     assert.equal(await avatar.locator('.priority').count(),1)
+     assert.match(await avatar.locator('.priority').getAttribute('aria-label'),/活动与久坐 25分，最低分/)
+   }
+   if(id==='head'){
+     assert.equal(await avatar.locator('.h3d-source').innerText(),'当前个人自述')
+     const personal=page.url()
+     await page.locator('[data-assessment-id="CHPG_3_S001"]').getByRole('button',{name:'查看详情',exact:true}).click()
+     await avatar.locator('.h3d-source').filter({hasText:'预置评估'}).waitFor()
+     assert.notEqual(await avatar.getAttribute('data-pose'),'head')
+     await page.goBack()
+     assert.equal(page.url(),personal)
+     await page.locator('.health-profile-3d[data-pose="head"]').waitFor()
+   }
    await page.waitForTimeout(1200)
    await avatar.screenshot({path:path.join(output,`server-avatar-${id}.png`)})
   }

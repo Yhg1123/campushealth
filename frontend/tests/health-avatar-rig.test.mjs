@@ -27,6 +27,38 @@ async function fixture(variant) {
 }
 
 for (const variant of ['male', 'female', 'neutral']) describe(variant, () => {
+  test('体型缩放和旋转后，揉眼和扶膝的手部落点保持不变', async () => {
+    const {rig, point, space} = await fixture(variant)
+    for (const pose of ['sleep','knee']) {
+      space.scale.setScalar(1)
+      space.rotation.y = 0
+      rig.update(pose, 1/60, 0, false)
+      const hand = point('RightHand')
+      space.rotation.y = 1.3
+      for (const [width,height] of [[1.08,.94],[.92,1.035]]) {
+        space.scale.set(width,height,width)
+        rig.update(pose, 1/60, 0, false)
+        assert.ok(hand.distanceTo(point('RightHand')) < .001, pose)
+        assert.ok(Math.abs(rig.bones.RightHand.quaternion.length()-1) < .00001)
+      }
+    }
+  })
+
+  test('睡眠、活动、饮食姿态分别揉眼、伸臂和单手轻抚腹部', async () => {
+    const {rig,settle,point} = await fixture(variant)
+    const head = point('Head')
+    settle('sleep')
+    assert.ok(point('RightHand').distanceTo(point('RightEye')) < .17)
+    assert.ok(point('Head').z > head.z+.06 && rig.bones.RightEye.scale.y < .2)
+    settle('stretch')
+    for (const side of ['Left','Right']) assert.ok(point(side+'Hand').z > point(side+'Arm').z+.38)
+    settle('meals')
+    assert.ok(point('LeftHand').distanceTo(point('Spine1')) < .25)
+    assert.ok(point('RightHand').y < point('Spine1').y-.14)
+    settle('rest')
+    assert.ok(point('Head').distanceTo(head)<.002)
+  })
+
   test('疲惫时持续低头、垂眼和前倾', async () => {
     const {rig,settle,point} = await fixture(variant)
     const head = point('Head'), upright = rig.bones.Head.quaternion.clone()
