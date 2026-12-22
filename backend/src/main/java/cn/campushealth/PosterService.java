@@ -80,27 +80,47 @@ public class PosterService {
         }else{hospital="";type="";schedule="";if(kind.equals("survey"))require(!survey.isEmpty()&&db.count("SELECT COUNT(*) FROM questionnaires WHERE id=? AND status='已发布'",survey)==1,"请关联一份已发布的问卷。");else survey="";}
         return map("title",text(body,"title",160),"subtitle",optionalText(body,"subtitle",300),"theme",theme,"sort_order",integer(body,"sort",1,20),"enabled",!body.containsKey("enabled")||bool(body.get("enabled")),"kind",kind,"presentation",presentation,"image_id",nullable(image),"content",optionalText(body,"content",5000),"button_text",optionalText(body,"buttonText",30),"starts_on",start,"ends_on",end,"hospital_id",nullable(hospital),"type_id",nullable(type),"schedule_id",nullable(schedule),"questionnaire_id",nullable(survey),"hide_completed",!body.containsKey("hideCompleted")||bool(body.get("hideCompleted")));
     }
-    public List<Map<String,Object>> list(Actor actor){
-        boolean admin=actor.role().equals("admin");String day=today().toString(),time=java.time.LocalTime.now(ZONE).toString().substring(0,5);
+    // 【活动海报】只合并海报本身的展示条件，答卷编号和操作按钮按当前学生单独计算。
+    record Banner(Map<String,Object> view,Object surveyVersion) {}
+
+    List<Banner> banners(boolean admin){
+        String day=today().toString(),time=java.time.LocalTime.now(ZONE).toString().substring(0,5);
         var rows=db.list("SELECT b.*,h.name AS hospital_name,t.name AS type_name,q.title AS survey_title,q.status AS survey_status,q.start_date AS survey_start,q.end_date AS survey_end,q.version AS survey_version FROM homepage_banners b LEFT JOIN hospitals h ON h.id=b.hospital_id LEFT JOIN exam_types t ON t.id=b.type_id LEFT JOIN questionnaires q ON q.id=b.questionnaire_id ORDER BY b.sort_order,b.id");
-        var submitted=actor.role().equals("student")?db.list("SELECT id,questionnaire_id,version FROM questionnaire_submissions WHERE student_id=? AND is_simulated=FALSE AND status IN ('待审核','已通过') ORDER BY submitted_at DESC",actor.id()):List.<Map<String,Object>>of();
-        var result=new ArrayList<Map<String,Object>>();
+        var result=new ArrayList<Banner>();
         for(var row:rows){
             String kind=str(row,"kind"),start=str(row,"starts_on"),end=str(row,"ends_on"),hospital=str(row,"hospital_id"),type=str(row,"type_id"),schedule=str(row,"schedule_id"),survey=str(row,"questionnaire_id");
             String status=displayStatus(row,day);
-            boolean available=true;String target="",deadline=end;Map<String,Object> own=null;
+            boolean available=true;String target="",deadline=end;
             if(kind.equals("survey")){
                 available="已发布".equals(str(row,"survey_status"))&&str(row,"survey_start").compareTo(day)<=0&&str(row,"survey_end").compareTo(day)>=0;
                 target=str(row,"survey_title");String surveyEnd=str(row,"survey_end");if(deadline.isEmpty()||surveyEnd.compareTo(deadline)<0)deadline=surveyEnd;
-                own=submitted.stream().filter(s->survey.equals(str(s,"questionnaire_id"))&&Objects.equals(row.get("survey_version"),s.get("version"))).findFirst().orElse(null);
             }else if(kind.equals("booking")){
                 target=(hospital.isEmpty()?"全部校内科室":str(row,"hospital_name"))+(type.isEmpty()?"":" · "+str(row,"type_name"));
                 if(!hospital.isEmpty()||!type.isEmpty()||!schedule.isEmpty())available=db.count("SELECT COUNT(*) FROM exam_schedules s JOIN hospitals h ON h.id=s.hospital_id JOIN exam_types t ON t.id=s.type_id JOIN sys_users d ON d.id=s.doctor_id WHERE s.status='开放' AND h.enabled=TRUE AND h.service_kind='campus' AND t.enabled=TRUE AND d.enabled=TRUE AND d.role='doctor' AND d.hospital_id=s.hospital_id AND (s.exam_date>? OR (s.exam_date=? AND s.end_time>?)) AND (?='' OR s.hospital_id=?) AND (?='' OR s.type_id=?) AND (?='' OR s.id=?)",day,day,time,hospital,hospital,type,type,schedule,schedule)>0;
             }else target="活动公告";
             if(status.equals("展示中")&&!available)status=kind.equals("survey")?"问卷未开放":"暂无开放排班";
-            if(!admin&&(!status.equals("展示中")||own!=null&&bool(row.get("hide_completed"))))continue;
-            String button=own!=null?"查看我的回答":str(row,"button_text");if(button.isEmpty())button=kind.equals("survey")?"立即填写问卷":kind.equals("notice")?"查看公告":"预约我的体检";
-            result.add(map("id",row.get("id"),"version",row.get("version"),"title",row.get("title"),"subtitle",row.get("subtitle"),"theme",row.get("theme"),"sort",row.get("sort_order"),"enabled",bool(row.get("enabled")),"kind",kind,"presentation",row.get("presentation"),"content",str(row,"content"),"buttonText",str(row,"button_text"),"actionText",button,"imageId",str(row,"image_id"),"imageUrl",str(row,"image_id").isEmpty()?"":"/api/poster-images/"+row.get("image_id"),"startsOn",start,"endsOn",end,"hospitalId",hospital,"typeId",type,"scheduleId",schedule,"surveyId",survey,"hideCompleted",bool(row.get("hide_completed")),"displayStatus",status,"targetLabel",target,"deadline",deadline,"submissionId",own==null?"":own.get("id")));
+            if(!admin&&!status.equals("展示中"))continue;
+            String button=str(row,"button_text");if(button.isEmpty())button=kind.equals("survey")?"立即填写问卷":kind.equals("notice")?"查看公告":"预约我的体检";
+            result.add(new Banner(map("id",row.get("id"),"version",row.get("version"),"title",row.get("title"),"subtitle",row.get("subtitle"),"theme",row.get("theme"),"sort",row.get("sort_order"),"enabled",bool(row.get("enabled")),"kind",kind,"presentation",row.get("presentation"),"content",str(row,"content"),"buttonText",str(row,"button_text"),"actionText",button,"imageId",str(row,"image_id"),"imageUrl",str(row,"image_id").isEmpty()?"":"/api/poster-images/"+row.get("image_id"),"startsOn",start,"endsOn",end,"hospitalId",hospital,"typeId",type,"scheduleId",schedule,"surveyId",survey,"hideCompleted",bool(row.get("hide_completed")),"displayStatus",status,"targetLabel",target,"deadline",deadline,"submissionId",""),row.get("survey_version")));
         }return result;
+    }
+
+    static List<Map<String,Object>> forStudent(List<Banner> banners,List<Map<String,Object>> submissions){
+        var visible=new ArrayList<Map<String,Object>>();
+        for(var banner:banners){
+            var view=banner.view();
+            var own="survey".equals(view.get("kind"))?submissions.stream()
+                .filter(s->!bool(s.get("isSimulated"))&&Set.of("待审核","已通过").contains(s.get("status")))
+                .filter(s->Objects.equals(view.get("surveyId"),s.get("surveyId"))&&Objects.equals(banner.surveyVersion(),s.get("version")))
+                .findFirst().orElse(null):null;
+            if(own==null)visible.add(view);
+            else if(!bool(view.get("hideCompleted"))){
+                var copy=new LinkedHashMap<>(view);
+                copy.put("actionText","查看我的回答");
+                copy.put("submissionId",own.get("id"));
+                visible.add(copy);
+            }
+        }
+        return visible;
     }
 }

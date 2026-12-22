@@ -4,14 +4,23 @@ package cn.campushealth;
 import java.time.*;
 import java.util.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import static cn.campushealth.Database.*;
 import static cn.campushealth.ApiException.*;
 
 @Service
 public class AdminService {
     final Database db;final AuthService auth;final AppointmentService appointments;final PosterService posters;
-    public AdminService(Database db,AuthService auth,AppointmentService appointments,PosterService posters){this.db=db;this.auth=auth;this.appointments=appointments;this.posters=posters;}
+    private final TransactionTemplate defaultWrite, scheduleWrite;
+    public AdminService(Database db,AuthService auth,AppointmentService appointments,PosterService posters,PlatformTransactionManager transactions){
+        this.db=db;this.auth=auth;this.appointments=appointments;this.posters=posters;
+        defaultWrite=new TransactionTemplate(transactions);
+        scheduleWrite=new TransactionTemplate(transactions);
+        scheduleWrite.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+    }
     String auditKind(String kind){return kind.equals("login-banners")?"登录页海报":kind;}
     String table(String kind){return switch(kind){case "users"->"sys_users";case "hospitals"->"hospitals";case "types"->"exam_types";case "schedules"->"exam_schedules";case "rules"->"assessment_rules";case "banners"->"homepage_banners";case "login-banners"->"login_banners";default->throw new ApiException(404,"管理分类不存在。");};}
     void activeHospital(String id,String kind){
@@ -30,7 +39,11 @@ public class AdminService {
             "该医生有未完成的风险复核或随访，请先完成或转交。");
         conflict(db.count("SELECT COUNT(*) FROM exam_schedules s WHERE (s.doctor_id=? OR EXISTS (SELECT 1 FROM exam_schedule_members m WHERE m.schedule_id=s.id AND m.doctor_id=?)) AND ((s.status='开放' AND s.exam_date>=?) OR EXISTS (SELECT 1 FROM appointments a WHERE a.schedule_id=s.id AND a.status IN ('待确认','已确认')))",id,id,today().toString())==0,"该医生仍有开放排班或未完成预约，请先处理排班和预约。");}
     void protectAdmin(Actor actor,Map<String,Object> prior,boolean enabled){if(prior!=null&&str(prior,"role").equals("admin")&&bool(prior.get("enabled"))&&!enabled){require(!actor.id().equals(str(prior,"id")),"不能停用当前登录的管理员。");require(db.count("SELECT COUNT(*) FROM sys_users WHERE role='admin' AND enabled=TRUE")>1,"至少保留一个启用的管理员。");}}
-    @Transactional public Object save(Actor actor,String kind,String requestedId,Map<String,Object> request){
+    public Object save(Actor actor,String kind,String requestedId,Map<String,Object> request){
+        var write="schedules".equals(kind)?scheduleWrite:defaultWrite;
+        return write.execute(status->saveResource(actor,kind,requestedId,request));
+    }
+    private Object saveResource(Actor actor,String kind,String requestedId,Map<String,Object> request){
         actor.require("admin");String table=table(kind),id=requestedId==null?id(kind.toUpperCase().substring(0,Math.min(2,kind.length()))):requestedId;
         Map<String,Object> prior=requestedId==null?null:db.one("SELECT * FROM "+table+" WHERE id=? FOR UPDATE",id);var values=new LinkedHashMap<String,Object>();boolean enabled=bool(request.get("enabled"));
         boolean versioned=Set.of("users","hospitals","types","schedules","banners","login-banners").contains(kind);
@@ -71,16 +84,17 @@ public class AdminService {
                 require(!str(request,"status").equals("开放")||!doctor.isEmpty(),"开放排班前请分配负责医生。");
                 String start=text(request,"start",5),end=text(request,"end",5),status=text(request,"status",16);LocalTime from=LocalTime.parse(start),to=LocalTime.parse(end);require(from.isBefore(to),"结束时间必须晚于开始时间。");require(Set.of("开放","关闭").contains(status),"排班状态无效。");LocalDate date=LocalDate.parse(text(request,"date",10));require(!status.equals("开放")||!date.isBefore(today()),"不能开放过去日期的排班。");int capacity=integer(request,"capacity",1,500),reserved=prior==null?0:((Number)prior.get("reserved")).intValue();require(capacity>=reserved,"总名额不能低于已占名额。");
                 if(prior!=null&&db.count("SELECT COUNT(*) FROM appointments WHERE schedule_id=?",id)>0)require(changedTeam==null&&hospital.equals(str(prior,"hospital_id"))&&type.equals(str(prior,"type_id"))&&date.toString().equals(str(prior,"exam_date"))&&start.equals(str(prior,"start_time"))&&end.equals(str(prior,"end_time"))&&doctor.equals(str(prior,"doctor_id"))&&location.equals(str(prior,"checkin_location"))&&notes.equals(str(prior,"notes")),"已有预约的排班只能调整容量或关闭，医生、组内分工、地点和时间等安排请另建新排班。");
-                // 已锁定负责医生。用当前读核对其他排班，首尾相接允许，关闭但仍有待办预约的时段也占用医生。
+                // validateDoctors 已按编号锁住每位参与医生。READ_COMMITTED 让等待者看到前一笔提交，
+                // 无需再锁整段日期索引。首尾相接允许，关闭但仍有待办预约的时段也占用医生。
                 if(opening)for(String participant:team.name().isEmpty()?List.of(doctor):team.assignments().keySet()){
                     var overlap=db.optional("""
                         SELECT s.start_time,s.end_time FROM exam_schedules s
-                        WHERE (s.doctor_id=? OR EXISTS (SELECT 1 FROM exam_schedule_members m WHERE m.schedule_id=s.id AND m.doctor_id=? FOR UPDATE)) AND s.exam_date=? AND s.id<>?
+                        WHERE (s.doctor_id=? OR EXISTS (SELECT 1 FROM exam_schedule_members m WHERE m.schedule_id=s.id AND m.doctor_id=?)) AND s.exam_date=? AND s.id<>?
                           AND s.start_time<? AND s.end_time>?
                           AND (s.status='开放' OR EXISTS (
                               SELECT 1 FROM appointments a WHERE a.schedule_id=s.id AND a.status IN ('待确认','已确认')
                           ))
-                        ORDER BY s.start_time LIMIT 1 FOR UPDATE
+                        ORDER BY s.start_time LIMIT 1
                         """,participant,participant,date,id,end,start);
                     if(overlap!=null) throw new ApiException(409,"医生排班时间冲突，"+db.one("SELECT name FROM sys_users WHERE id=?",participant).get("name")+" "+date+" "+overlap.get("start_time")+"–"+overlap.get("end_time")+" 已有安排，请调整时间或更换医生。");
                 }

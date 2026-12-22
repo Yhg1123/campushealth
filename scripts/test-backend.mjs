@@ -46,6 +46,25 @@ try{
  const initial=await admin.get(),students=initial.users.filter(u=>u.role==='学生')
  assert.deepEqual(students.map(s=>s.name).sort(),['翁子衡','徐锦康','冯靖宸','刘勇志','王子煜','陈键'].sort());assert.equal(initial.serverDate,new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date()));assert.match(initial.serverTime,/^\d{2}:\d{2}:\d{2}$/)
  mark('真实MySQL迁移初始化、六位组员资料与密码登录')
+ // 【工作台】同时读两个学生，公共排班一致，个人资料与历史记录严格按本人返回。
+ const [compressed,plain,otherStudent]=await Promise.all([
+  s1.request('/workspace',{headers:{'Accept-Encoding':'gzip'}}),
+  s1.request('/workspace',{headers:{'Accept-Encoding':'identity'}}),
+  s2.get()
+ ])
+ assert.equal(compressed.response.headers.get('content-encoding'),'gzip')
+ assert.equal(plain.response.headers.get('content-encoding'),null)
+ assert.deepEqual(compressed.value.schedules,plain.value.schedules)
+ assert.deepEqual(compressed.value.schedules,otherStudent.schedules)
+ for(const [student,home] of [[s1,compressed.value],[s2,otherStudent]]){
+  assert.equal(home.profile.id,student.user.id)
+  assert.deepEqual(home.authorizedStudentIds,[student.user.id])
+  for(const key of ['appointments','consultations','submissions','records','assessments','referrals','riskReviews']){
+   assert.ok(home[key].every(item=>item.studentId===student.user.id),key)
+  }
+  for(const banner of home.banners.filter(b=>b.submissionId))assert.ok(home.submissions.some(a=>a.id===banner.submissionId))
+ }
+ mark('工作台压缩前后排班一致，并发读取时个人资料、答卷与档案各自独立')
  assert.ok(initial.logs.some(l=>l.action==='登录系统'&&l.detail==='以管理员身份登录校园健康平台'))
  assert.deepEqual((await s1.get()).logs,[])
  assert.deepEqual((await d1.get()).logs,[])
@@ -175,12 +194,32 @@ try{
  })
  const early=await testSlot('H001','D001','08:00','09:00')
  const otherCampus=initial.schedules.find(s=>s.id.startsWith('CAT11_')&&s.hospitalId!=='H001')
+ // 【体检排班】在尚无排班的日期同时插入两名医生，核实两个时段都已提交。
+ const independent=[]
+ for(let i=1;i<=5;i++){
+  const day=new Date(overlapDate)
+  day.setUTCDate(day.getUTCDate()+i)
+  const create=(hospitalId,doctorId)=>admin.post('/admin/schedules',{
+   hospitalId,doctorId,typeId:'E001',date:day.toISOString().slice(0,10),start:'14:00',end:'14:30',capacity:3,status:'开放'
+  })
+  independent.push(...await Promise.all([create('H001','D001'),create(otherCampus.hospitalId,otherCampus.doctorId)]))
+ }
+ const createdIds=new Set(independent.map(slot=>slot.id))
+ assert.equal(createdIds.size,10)
+ assert.equal((await admin.get()).schedules.filter(slot=>createdIds.has(slot.id)).length,10)
+ mark('不同医生同日同时段并发排班，连续五组均保存两笔')
  const late=await testSlot(otherCampus.hospitalId,otherCampus.doctorId,'08:30','09:00')
  const adjacent=await testSlot('H001','D001','09:00','09:30')
  const overlapAttempts=await Promise.allSettled([early,late].map(slot=>s1.post('/appointments',{scheduleId:slot.id})))
  assert.equal(overlapAttempts.filter(x=>x.status==='fulfilled').length,1)
  assert.match(overlapAttempts.find(x=>x.status==='rejected').reason.message,/时间冲突/)
  const firstId=overlapAttempts.find(x=>x.status==='fulfilled').value.id
+ for(const scheduleId of [[],{},null,42,true,' ','x'.repeat(49)]){
+  await s1.post('/appointments',{scheduleId},400)
+  await s1.post('/appointments/'+firstId+'/reschedule',{scheduleId,version:0},400)
+ }
+ await s1.post('/appointments',{scheduleId:'missing-schedule'},404)
+ mark('预约及改期拒绝非字符串、空白和超长编号，未知排班仍返回 404')
  const firstEntry=(await s1.get()).appointments.find(a=>a.id===firstId)
  const conflictSlot=firstEntry.scheduleId===early.id?late:early
  assert.equal((await admin.get()).schedules.find(s=>s.id===conflictSlot.id).reserved,0)

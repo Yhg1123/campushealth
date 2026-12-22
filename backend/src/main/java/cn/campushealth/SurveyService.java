@@ -14,7 +14,37 @@ public class SurveyService {
     final Database db;final AuthService auth;final WorkspaceService views;final SeedLoader questions;final LifestyleAssessment lifestyle;final RiskReviewService risks;
     public SurveyService(Database db,AuthService auth,WorkspaceService views,SeedLoader questions,LifestyleAssessment lifestyle,RiskReviewService risks){this.risks=risks;this.db=db;this.auth=auth;this.views=views;this.questions=questions;this.lifestyle=lifestyle;}
     void doctor(String id){require(db.count("SELECT COUNT(*) FROM sys_users WHERE id=? AND role='doctor' AND enabled=TRUE",id)==1,"请选择有效的审核医生。");}
-    public List<Map<String,Object>> validateQuestions(Object input){require(input instanceof List<?> list&&!list.isEmpty()&&list.size()<=50,"问卷需包含 1–50 道题目。");var values=db.objects(input);var ids=new HashSet<String>();for(var q:values){String id=text(q,"id",48);require(ids.add(id),"题目编号重复。");q.put("title",text(q,"title",400));require(Set.of("单选","多选","文本").contains(str(q,"type")),"题型无效。");require(q.get("required") instanceof Boolean,"请设置题目是否必答。");require(q.get("options") instanceof List<?>,"题目选项无效。");List<?> options=(List<?>)q.get("options");if(!str(q,"type").equals("文本")){require(options.size()>=2&&options.size()<=12,"选择题需包含 2–12 个选项。");var unique=new HashSet<String>();for(Object option:options){require(option instanceof String,"选项格式无效。");String value=option.toString().trim();require(!value.isEmpty()&&value.length()<=200&&unique.add(value),"选项必须非空且不重复。");}q.put("options",options.stream().map(o->o.toString().trim()).toList());}else q.put("options",List.of());}return values;}
+    // 【健康问卷】逐题校验再保存。题号与选项统一去掉首尾空格，避免提交答案时找不到原题。
+    public List<Map<String,Object>> validateQuestions(Object input){
+        require(input instanceof List<?> list&&!list.isEmpty()&&list.size()<=50,"问卷需包含 1–50 道题目。");
+        var values=new ArrayList<Map<String,Object>>();
+        var ids=new HashSet<String>();
+        for(var entry:(List<?>)input){
+            require(entry instanceof Map<?,?>,"题目格式无效。");
+            var q=new LinkedHashMap<>(db.object(entry));
+            require(q.get("id") instanceof String && q.get("title") instanceof String,"题号和标题必须是文本。");
+            String id=text(q,"id",48);
+            require(ids.add(id),"题目编号重复。");
+            q.put("id",id);
+            q.put("title",text(q,"title",400));
+            require(Set.of("单选","多选","文本").contains(str(q,"type")),"题型无效。");
+            require(q.get("required") instanceof Boolean,"请设置题目是否必答。");
+            require(q.get("options") instanceof List<?>,"题目选项无效。");
+            if(!"文本".equals(q.get("type"))){
+                var options=(List<?>)q.get("options");
+                require(options.size()>=2&&options.size()<=12,"选择题需包含 2–12 个选项。");
+                var unique=new LinkedHashSet<String>();
+                for(var option:options){
+                    require(option instanceof String,"选项格式无效。");
+                    String value=option.toString().trim();
+                    require(!value.isEmpty()&&value.length()<=200&&unique.add(value),"选项必须非空且不重复。");
+                }
+                q.put("options",List.copyOf(unique));
+            }else q.put("options",List.of());
+            values.add(q);
+        }
+        return values;
+    }
     // 功能模块 · 健康问卷创建与编辑功能实现
     @Transactional public Object save(Actor actor,Map<String,Object> request){
         actor.require("admin");String title=text(request,"title",160),description=str(request,"description");require(description.length()<=2000,"问卷说明过长。");LocalDate start=LocalDate.parse(text(request,"start",10)),end=LocalDate.parse(text(request,"end",10));require(!start.isAfter(end),"开始日期不能晚于截止日期。");String reviewer=text(request,"reviewerId",48);doctor(reviewer);var list=validateQuestions(request.get("questions"));String method=str(request,"assessmentMethod");if(method.isBlank())method="legacy";require(Set.of("legacy",LifestyleAssessment.METHOD).contains(method),"评估方式无效。");if(method.equals(LifestyleAssessment.METHOD)){require(bool(request.get("assessmentEnabled")),"四维评估需要启用生成评估。");lifestyle.validate(list);}

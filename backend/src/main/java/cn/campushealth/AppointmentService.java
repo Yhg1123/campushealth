@@ -17,11 +17,16 @@ public class AppointmentService {
     void version(Map<String,Object> row,Map<String,Object> request){require(request.get("version") instanceof Number,"缺少记录版本，请刷新后重试。");conflict(((Number)row.get("version")).intValue()==((Number)request.get("version")).intValue(),"记录已发生变化，请刷新后重试。");}
     Map<String,Object> schedule(String id){return db.one("SELECT s.*,h.enabled AS hospital_enabled,h.service_kind,t.enabled AS type_enabled,d.enabled AS doctor_enabled,d.hospital_id AS doctor_hospital FROM exam_schedules s JOIN hospitals h ON h.id=s.hospital_id JOIN exam_types t ON t.id=s.type_id LEFT JOIN sys_users d ON d.id=s.doctor_id WHERE s.id=? FOR UPDATE",id);}
     void open(Map<String,Object> s){conflict(str(s,"service_kind").equals("campus"),"院外机构不开放直接预约，请先接受校医院医生检查。");if(s.get("doctor_id")!=null)conflict(bool(s.get("doctor_enabled"))&&str(s,"hospital_id").equals(str(s,"doctor_hospital")),"负责医生当前无法接诊，请联系管理员调整排班。");conflict(str(s,"status").equals("开放")&&bool(s.get("hospital_enabled"))&&bool(s.get("type_enabled")),"排班或关联服务已关闭。");LocalDate date=LocalDate.parse(str(s,"exam_date"));conflict(!date.isBefore(today()),"该排班已过期。");if(date.equals(today()))conflict(LocalTime.now(ZONE).isBefore(LocalTime.parse(str(s,"end_time"))),"该体检时段已结束。");}
+    // 【体检预约】预约和改期共用编号校验，格式错误返回 400，有效编号查无排班才返回 404。
+    private static String scheduleId(Map<String,Object> request){
+        require(request.get("scheduleId") instanceof String,"排班编号必须是字符串。");
+        return text(request,"scheduleId",48);
+    }
     // 功能模块 · 学生在线体检预约功能开发
     // 功能模块 · 数据库事务与数据一致性完善
     @Transactional public Object book(Actor actor,Map<String,Object> request){
         actor.require("student");
-        String scheduleId=text(request,"scheduleId",48);
+        String scheduleId=scheduleId(request);
         // 同一学生可能从两个页面预约不同科室。先串行化该学生的提交，再检查排班和名额。
         db.one("SELECT id FROM sys_users WHERE id=? FOR UPDATE",actor.id());
         return reserve(actor,schedule(scheduleId),null);
@@ -97,7 +102,7 @@ public class AppointmentService {
     // 功能模块 · 预约改期。先锁学生，再按固定顺序锁两个排班，任何一步失败都回滚原名额。
     @Transactional public Object reschedule(Actor actor,String id,Map<String,Object> request){
         actor.require("student");
-        String targetId=text(request,"scheduleId",48);
+        String targetId=scheduleId(request);
         db.one("SELECT id FROM sys_users WHERE id=? FOR UPDATE",actor.id());
         var lookup=db.one("SELECT schedule_id,student_id FROM appointments WHERE id=?",id);
         if(!actor.id().equals(lookup.get("student_id")))throw new ApiException(403,"只能改期本人的预约。");

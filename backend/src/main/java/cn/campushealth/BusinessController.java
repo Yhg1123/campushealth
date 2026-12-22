@@ -11,8 +11,20 @@ public class BusinessController {
     public BusinessController(WorkspaceService views,AppointmentService appointments,ConsultationService consultations,SurveyService surveys,AdminService admin,ReferralService referrals,HealthFollowupService healthFollowups){this.views=views;this.appointments=appointments;this.consultations=consultations;this.surveys=surveys;this.admin=admin;this.referrals=referrals;this.healthFollowups=healthFollowups;}
     static Object ok(){return Map.of("message","操作成功。");}
     // 【工作台】GET /api/workspace 汇总当前角色可见的业务数据。
-    @GetMapping("/workspace") public Object workspace(@RequestAttribute Actor actor){appointments.expireDue();return views.workspace(actor);}
-    @GetMapping("/admin/export") public Object export(@RequestAttribute Actor actor){actor.require("admin");return Map.of("format","campus-health-database-export","version",2,"exportedAt",java.time.Instant.now().toString(),"data",views.workspace(actor));}
+    private final ConcurrentRead<WorkspaceService.StudentCatalog> studentCatalog=new ConcurrentRead<>();
+    @GetMapping("/workspace") public Object workspace(@RequestAttribute Actor actor){
+        if("student".equals(actor.role())){
+            // 先合并同时到达的公共查询，避免等待目录的请求占满数据库连接。
+            var catalog=studentCatalog.read(()->{
+                appointments.expireDue();
+                return views.studentCatalog();
+            });
+            return views.workspace(actor,catalog);
+        }
+        appointments.expireDue();
+        return views.workspace(actor,null);
+    }
+    @GetMapping("/admin/export") public Object export(@RequestAttribute Actor actor){actor.require("admin");return Map.of("format","campus-health-database-export","version",2,"exportedAt",java.time.Instant.now().toString(),"data",views.workspace(actor,null));}
     // 【健康档案】区分管理员查看学生资料与按学生编号查阅健康记录。
     @GetMapping("/admin/students/{studentId}/profile") public Object studentProfile(@RequestAttribute Actor actor,@PathVariable String studentId){actor.require("admin");views.requireStudentAccess(actor,studentId);return views.profile(studentId,false);}
     // 功能模块 · 问诊与健康档案模块基础开发

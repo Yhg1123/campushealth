@@ -139,12 +139,21 @@ public class WorkspaceService {
         return result;
     }
 
+    // 【工作台】只有所有学生都能看到的目录与已发布问卷可以共用，个人信息始终单独读取。
+    record StudentCatalog(java.time.LocalDateTime time,Map<String,Object> directory,List<Map<String,Object>> published,
+                          List<PosterService.Banner> banners) {}
+    @Transactional(readOnly=true)
+    public StudentCatalog studentCatalog(){
+        var time=java.time.LocalDateTime.now(ZONE);
+        return new StudentCatalog(time,clinicDirectory(time),surveys("WHERE status='已发布'"),posters.banners(false));
+    }
+
     // 【工作台】读取服务端时间和角色范围，再按业务依次装配响应。
     @Transactional(readOnly=true)
-    public Map<String,Object> workspace(Actor actor){
+    public Map<String,Object> workspace(Actor actor,StudentCatalog catalog){
         var result=new LinkedHashMap<String,Object>();boolean admin=actor.role().equals("admin"),student=actor.role().equals("student");
-        var serverNow=java.time.LocalDateTime.now(ZONE);
-        result.putAll(clinicDirectory(serverNow));
+        var serverNow=student?catalog.time():java.time.LocalDateTime.now(ZONE);
+        result.putAll(student?catalog.directory():clinicDirectory(serverNow));
         var allowed=authorizedStudents(actor);
         result.put("profile",profile(actor.id(),student));
         result.put("healthFollowups",student?rows("SELECT id,trend,note,DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS createdAt FROM health_followups WHERE student_id=? ORDER BY created_at DESC,id DESC LIMIT 12",actor.id()):List.of());
@@ -174,8 +183,14 @@ public class WorkspaceService {
         result.put("consultations",admin?consultations(actor,""):student?consultations(actor,"WHERE c.student_id=?",actor.id()):consultations(actor,"WHERE c.doctor_id=? OR (c.status='待接诊' AND c.doctor_id IS NULL)",actor.id()));
         String placeholders=allowed.isEmpty()?"'__none__'":String.join(",",Collections.nCopies(allowed.size(),"?"));
         result.put("records",rows("SELECT h.id,h.student_id AS studentId,h.type,h.title,h.record_date AS date,h.source_id AS sourceId,h.operator_name AS operator,h.summary,h.values_json AS `values`,UNIX_TIMESTAMP(er.created_at) AS reportedAt FROM health_records h LEFT JOIN exam_results er ON h.type='体检结果' AND er.appointment_id=h.source_id WHERE h.student_id IN ("+placeholders+") ORDER BY h.record_date DESC,reportedAt DESC,h.id DESC",allowed.toArray()));
-        result.put("surveys",admin?surveys(""):student?surveys("WHERE status='已发布' OR id IN (SELECT questionnaire_id FROM questionnaire_submissions WHERE student_id=?)",actor.id()):surveys("WHERE reviewer_id=? OR id IN (SELECT questionnaire_id FROM questionnaire_submissions WHERE reviewer_id=?)",actor.id(),actor.id()));
-        result.put("submissions",admin?submissions(""):submissions(student?"WHERE student_id=?":"WHERE reviewer_id=?",actor.id()));
+        var answers=admin?submissions(""):submissions(student?"WHERE student_id=?":"WHERE reviewer_id=?",actor.id());
+        // 学生填过已下架的问卷时按本人提交记录补齐历史版本，不能把历史问卷带给其他学生。
+        if(student){
+            boolean needsHistory=answers.stream().anyMatch(a->catalog.published().stream()
+                .noneMatch(q->Objects.equals(q.get("id"),a.get("surveyId"))));
+            result.put("surveys",needsHistory?surveys("WHERE status='已发布' OR id IN (SELECT questionnaire_id FROM questionnaire_submissions WHERE student_id=?)",actor.id()):catalog.published());
+        }else result.put("surveys",admin?surveys(""):surveys("WHERE reviewer_id=? OR id IN (SELECT questionnaire_id FROM questionnaire_submissions WHERE reviewer_id=?)",actor.id(),actor.id()));
+        result.put("submissions",answers);
         // 【健康评估】评估记录带有提交时的规则与维度数据，供历史对照。
         result.put("assessments",rows("SELECT a.id,a.student_id AS studentId,a.submission_id AS submissionId,a.assessed_on AS date,a.score,a.level,a.rule_name AS rule,a.explanation,a.status,a.rule_snapshot AS ruleSnapshot,a.input_snapshot AS inputSnapshot,a.question_snapshot AS questionSnapshot,r.advice AS risk,a.dimensions_json AS dimensions,s.is_simulated AS isSimulated,DATE_FORMAT(s.reviewed_at,'%Y-%m-%d %H:%i:%s') AS reviewedAt,s.reviewer_id AS reviewerId,s.survey_snapshot AS surveySnapshot FROM health_assessments a JOIN questionnaire_submissions s ON s.id=a.submission_id LEFT JOIN risk_predictions r ON r.assessment_id=a.id WHERE a.student_id IN ("+placeholders+") ORDER BY a.assessed_on DESC,s.reviewed_at DESC,a.id DESC",allowed.toArray()));
         // 仅下发各自队列。病史、测量依据与随访正文需在详情接口单独校验权限。
@@ -192,7 +207,8 @@ public class WorkspaceService {
         // 【院外转诊】将转诊记录与来源问诊关联，供学生和医生回看。
         result.put("referrals",rows("SELECT id,student_id AS studentId,doctor_id AS doctorId,source_type AS sourceType,source_id AS sourceId,hospital_id AS hospitalId,reason,instructions,hospital_snapshot AS hospitalSnapshot,created_at AS createdAt,is_simulated AS isSimulated FROM referrals"+(admin?"":student?" WHERE student_id=?":" WHERE doctor_id=?")+" ORDER BY created_at DESC,id DESC",admin?new Object[]{}:new Object[]{actor.id()}));
         result.put("rules",admin||!student?rows("SELECT id,series_code AS seriesCode,name,type,version,enabled,description,scoring_method AS scoringMethod,applies_to AS appliesTo,source_note AS sourceNote,review_steps AS reviewSteps,revision_note AS revisionNote FROM assessment_rules ORDER BY version DESC,id"):List.of());
-        result.put("banners",posters.list(actor));
+        result.put("banners",student?PosterService.forStudent(catalog.banners(),answers):
+            posters.banners(admin).stream().map(PosterService.Banner::view).toList());
         if(admin)result.put("loginBanners",posters.loginList(true));
         // 功能模块 · 系统管理与操作日志功能完善
         if(admin){
