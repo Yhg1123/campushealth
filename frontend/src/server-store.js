@@ -139,6 +139,8 @@ export async function saveSurveyApi(values){const result=await mutation('/survey
 export async function publishSurveyApi(s){await mutation(`/surveys/${s.id}/publish`);notify('问卷已发布，历史版本已保留。')}
 export async function closeSurveyApi(s){await mutation(`/surveys/${s.id}/close`);notify('问卷已关闭。')}
 // 【前端】【智能候诊】生成医生交接草稿或请求解读指定评估。
+// 【前端】【健康食谱】提交本次偏好，不更新工作台或健康档案。
+export async function generateMealPlan(body){return api('/ai/recipes',{method:'POST',body,timeout:60000})}
 export async function generateAiDraft(c){return api(`/ai/consultations/${c.id}/draft`,{method:'POST',timeout:60000})}
 export async function explainAssessment(a){return api(`/ai/assessments/${a.id}/explanation`,{method:'POST',timeout:60000})}
 export async function changePassword(values){await api('/auth/password',{method:'POST',body:values});clearSession();notify('密码已修改，请重新登录。')}

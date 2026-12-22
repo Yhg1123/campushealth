@@ -13,6 +13,8 @@ public class AiController {
     @PutMapping("/doctor-presence") public Object presence(@RequestAttribute Actor actor,@RequestBody java.util.Map<String,Object> body){return presence.heartbeat(actor,body);}
     @PutMapping("/consultations/{id}/assistant") public Object configure(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody java.util.Map<String,Object> body){return assistant.configure(actor,id,body);}
     @PostMapping("/consultations/{id}/assistant/retry") public Object retry(@RequestAttribute Actor actor,@PathVariable String id){return assistant.retry(actor,id);}
+    // 【后端】【健康食谱】学生按本次选择的偏好定制三餐。
+    @PostMapping("/recipes") public Object recipes(@RequestAttribute Actor actor,@RequestBody java.util.Map<String,Object> input){return ai.recipes(actor,input);}
     @GetMapping("/status") public Object status(){return ai.status();}
     @PostMapping("/consultations/{id}/draft") public Object draft(@RequestAttribute Actor actor,@PathVariable String id){return ai.draft(actor,id);}
     @PostMapping("/assessments/{id}/explanation") public Object explain(@RequestAttribute Actor actor,@PathVariable String id){return ai.explain(actor,id);}

@@ -41,6 +41,21 @@ try{
  const anonymous=new Client();await anonymous.request('/workspace',{expect:401})
  await anonymous.post('/auth/login',{username:'DEMO-S001',password:'wrong'},401)
  const admin=await new Client().login('DEMO-A001'),s1=await new Client().login('DEMO-S001'),s2=await new Client().login('DEMO-S002'),d1=await new Client().login('DEMO-D001'),d2=await new Client().login('DEMO-D002')
+ // 【后端测试】【健康食谱】校验角色、偏好白名单、模型请求内容以及三餐结构。
+ const prefs={scene:'校园食堂',taste:'清淡',avoid:['牛奶','花生']}
+ await d1.post('/ai/recipes',prefs,403)
+ await admin.post('/ai/recipes',prefs,403)
+ await s2.post('/ai/recipes',{...prefs,studentId:'S001'},400)
+ await s2.post('/ai/recipes',{...prefs,avoid:['其他']},400)
+ assert.equal(fixture.calls.length,0)
+ const menu=await s2.post('/ai/recipes',prefs)
+ assert.equal(menu.breakfast.name,'小米粥配玉米和红薯')
+ assert.equal(menu.lunch.ingredients.length,3)
+ assert.match(menu.dinner.steps[0],/番茄豆腐/)
+ assert.deepEqual(JSON.parse(fixture.calls[0].messages[1].content),prefs)
+ assert.equal(fixture.calls[0].response_format.type,'json_object')
+ await s2.post('/ai/recipes',prefs,429)
+ mark('AI 食谱仅学生可用、只发送所选偏好、分餐展示并限制重复请求')
  // 旧版样例为已到场待录入，不受执行测试时的本地时刻影响。
  await databaseQuery("UPDATE "+testName+".appointments SET arrived_at=NOW(),arrived_by='D001' WHERE id='YY20261129003'")
  const initial=await admin.get(),students=initial.users.filter(u=>u.role==='学生')
