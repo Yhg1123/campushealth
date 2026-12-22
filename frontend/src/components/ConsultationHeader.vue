@@ -19,6 +19,8 @@ const error = computed(() => {
   return (ai.value.error || '').replaceAll('DeepSeek', '深度求索').replace(/\bAI\s*/g, '智能助手')
 })
 const failureGuidance=computed(()=>props.doctor?'智能助手未能生成辅助回复，学生原消息已保存；医生请直接结合原始对话继续接诊。':!ai.value.enabled?'智能候诊已关闭；可重新开启并重试，或等待医生接诊。':ai.value.attempts>=3?'已达到自动重试上限；可补充新情况，或等待医生接诊。':'学生原消息已保存，可稍后重试，医生也可以直接接诊。')
+// 【前端】【智能候诊】交接摘要随当前问诊同步，独立于医生主动生成的归档草稿。
+const preparingBrief=computed(()=>active.value&&ai.value.enabled&&['queued','running'].includes(ai.value.status))
 const stale=computed(()=>props.conversation.messages?.some(m=>m.sender!=='AI助手'&&m.id>props.conversation.aiBrief?.sourceMessageId))
 const handoffWaiting=computed(()=>ai.value.status==='handed_off'&&ai.value.attempts>=3&&ai.value.sourceMessageId===lastStudent.value?.id)
 const toggleLabel=computed(()=>ai.value.enabled?'关闭智能候诊':aiStatus.configured?'开启智能候诊':'智能候诊暂不可用')
@@ -47,7 +49,7 @@ async function retry(){busy.value=true;try{await retryAssistant(props.conversati
      <StatusTag :value="conversation.status"/>
      <span v-if="conversation.isSimulated" class="simulation-pill" title="系统预置问诊，不代表本人健康情况。">预置记录</span>
      <DoctorVisitStatus v-else-if="!doctor&&conversation.doctorId&&active" class="chat-visit" compact :doctor-id="conversation.doctorId"/>
-     <span v-else-if="doctor&&active&&ai.enabled&&!ai.doctorOnline&&!conversation.aiBrief?.text" class="chat-assistant-active">智能候诊中</span>
+     <span v-else-if="doctor&&active&&ai.enabled&&!ai.doctorOnline&&!conversation.aiBrief?.text" class="chat-assistant-active">{{preparingBrief?'正在整理交接摘要':'智能候诊中'}}</span>
     </div>
     <p :title="subject">{{subject}}</p>
    </div>
@@ -57,13 +59,19 @@ async function retry(){busy.value=true;try{await retryAssistant(props.conversati
        :aria-pressed="!!ai.enabled" :disabled="busy||(!aiStatus.configured&&!ai.enabled)" :title="toggleHint" @click="toggle">
     <UiIcon name="sparkles" :size="15"/>{{toggleLabel}}
    </button>
-   <button v-if="doctor&&conversation.aiBrief?.text" type="button" class="btn assistant-brief-trigger" aria-label="查看智能交接摘要" title="查看智能交接摘要（尚未经医生审核）" @click="briefOpen=true">
-    <UiIcon name="clipboard" :size="15"/>交接摘要
-   </button>
    <slot/>
   </div>
+  <button v-if="doctor&&conversation.aiBrief?.text" type="button" class="assistant-brief-trigger"
+      aria-label="查看智能交接摘要" aria-describedby="handoff-preview" aria-haspopup="dialog" @click="briefOpen=true">
+   <span class="brief-heading">
+    <UiIcon name="sparkles" :size="15"/><strong>AI 交接摘要</strong>
+    <span>{{conversation.aiBrief.example?'预置记录':preparingBrief?'更新中':stale?'有后续消息':'待医生核实'}}</span>
+    <span class="brief-open">查看全文<UiIcon name="chevron" :size="14"/></span>
+   </span>
+   <span id="handoff-preview" class="brief-preview">{{conversation.aiBrief.text}}</span>
+  </button>
  </header>
  <div v-if="!doctor&&active&&ai.enabled&&handoffWaiting" class="chat-handoff-note" role="status">交接摘要已整理，请等待医生或继续补充新情况。</div>
   <div v-if="error&&active&&!conversation.isSimulated" class="assistant-error" role="alert"><strong>智能回复失败</strong><span>{{error}} {{failureGuidance}}</span><TableAction v-if="!doctor&&ai.enabled&&ai.attempts<3" :disabled="busy" @click="retry" icon="sparkles" tone="neutral">重试智能回复</TableAction></div>
-  <RecordDrawer v-if="briefOpen&&doctor" title="智能交接摘要" :subtitle="conversation.aiBrief?.example?'系统预置记录 · 供医生核对':'深度求索 自动整理 · 尚未经医生审核'" @close="briefOpen=false"><div class="assistant-brief"><h3>接诊参考</h3><p>{{conversation.aiBrief.text}}</p><small>{{conversation.aiBrief.at}} · {{conversation.aiBrief.example?'预置摘要，未经医生核实。':stale?'有新消息，请结合完整对话核对或重新生成摘要。':'请核实学生原始信息后，再形成正式病历。'}}</small></div></RecordDrawer>
+  <RecordDrawer v-if="briefOpen&&doctor&&conversation.aiBrief?.text" title="智能交接摘要" :subtitle="conversation.aiBrief?.example?'系统预置记录 · 供医生核对':'深度求索 自动整理 · 尚未经医生审核'" @close="briefOpen=false"><div class="assistant-brief"><h3>接诊参考</h3><p>{{conversation.aiBrief.text}}</p><small>{{conversation.aiBrief.at}} · {{conversation.aiBrief.example?'预置摘要，未经医生核实。':stale?'有新消息，请结合完整对话核对或重新生成摘要。':'请核实学生原始信息后，再形成正式病历。'}}</small></div></RecordDrawer>
 </template>

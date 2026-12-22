@@ -172,7 +172,7 @@ async function submit() {
       <p v-if="routeQuery.consultation&&!conversation" class="conversation-search-empty" role="status">该问诊已不可用，请从列表重新选择。</p>
       <button v-for="c in visibleConversations" :key="c.id" :data-consultation-id="c.id" class="conversation-item" :class="{active:conversation?.id===c.id}" :aria-pressed="conversation?.id===c.id" @click="selectConversation(c.id)">
         <div class="conversation-person"><span class="avatar" :class="isDoctor?'':'doctor'">{{ initial(otherName(c)) }}</span><strong>{{ otherName(c) }}</strong><time>{{ (c.messages?.at(-1)?.at||c.createdAt).slice(5,10) }}</time></div>
-        <h3>{{ displaySubject(c) }}</h3>
+        <h3><span v-if="isDoctor&&c.aiBrief?.text" class="brief-marker">AI 摘要</span>{{ displaySubject(c) }}</h3>
         <div class="conversation-tail"><p class="conversation-preview">{{ displayMessage(c.messages?.at(-1)) || '暂无消息' }}</p><StatusTag :value="c.status" /></div>
       </button>
       <div v-if="!conversations.length" class="empty-state"><UiIcon name="chat" :size="32"/><h3>暂无问诊</h3><p>新的问诊会显示在这里。</p></div>
