@@ -1,4 +1,5 @@
 <script setup>
+// 【健康问卷】手机端按列表展示问卷回答与提交记录。
 import {state,userName,navigate} from '../store'
 import UiIcon from '../components/UiIcon.vue'
 import StatusTag from '../components/StatusTag.vue'

@@ -1,3 +1,4 @@
+// 【本机开发】读取本地开发配置并管理后端进程，隔离测试使用独立配置。
 import {spawn} from 'node:child_process'
 import {readFile,writeFile,mkdir,stat,copyFile,readdir,unlink} from 'node:fs/promises'
 import {openSync,closeSync,existsSync} from 'node:fs'

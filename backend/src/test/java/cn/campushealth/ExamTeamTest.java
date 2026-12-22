@@ -1,3 +1,4 @@
+// 【体检分工】单测覆盖组长、项目归属、草稿可见范围和多人签署条件。
 package cn.campushealth;
 
 import java.util.List;

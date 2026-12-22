@@ -1,4 +1,5 @@
 <script setup>
+// 【健康档案】按条件筛选健康记录，支持从记录追溯原问诊与预约。
 import ExamFindings from './ExamFindings.vue'
 import { ref,computed,watch } from 'vue'
 import ReportConsultation from './ReportConsultation.vue'

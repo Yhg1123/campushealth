@@ -1,4 +1,5 @@
 <script setup>
+// 【医生查询】手机端按科室查找医生并查看可选服务。
 import {useDoctorFilters} from '../use-doctor-filters'
 import {computed,ref} from 'vue'
 import {dateLabel,remaining} from '../booking-utils.mjs'

@@ -1,3 +1,4 @@
+// 【数据访问】封装 JDBC 查询、写入、字段转换和日期处理，供各业务服务复用。
 package cn.campushealth;
 
 import com.fasterxml.jackson.core.type.TypeReference;

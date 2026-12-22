@@ -1,3 +1,4 @@
+// 【界面测试】启动隔离环境并运行 frontend/tests/e2e-server.cjs 的三端场景。
 import {isolatedEnvironment} from './test-environment.mjs'
 import {run,root} from './build.mjs'
 import {join} from 'node:path'

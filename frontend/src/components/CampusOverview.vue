@@ -1,4 +1,5 @@
 <script setup>
+// 【管理统计】汇总校园业务数据，提供管理端概览和明细入口。
 import {computed,ref} from 'vue'
 import UiIcon from './UiIcon.vue'
 import TableAction from './TableAction.vue'

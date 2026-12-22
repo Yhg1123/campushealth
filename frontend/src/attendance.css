@@ -1,3 +1,4 @@
+/* 【医生签到】班次、在线状态与接诊时间的显示样式。 */
 .attendance-panel{margin-bottom:22px;overflow:hidden}
 .attendance-header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:25px 28px 19px;border-bottom:1px solid #edf1f7}
 .attendance-eyebrow{font-size:10px;letter-spacing:2.3px;color:#7e9bc3}

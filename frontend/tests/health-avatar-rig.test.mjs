@@ -1,3 +1,4 @@
+// 【健康画像】逐个模型核对旋转缩放后的手部位置、动作切换与眨眼。
 import test, {describe} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'

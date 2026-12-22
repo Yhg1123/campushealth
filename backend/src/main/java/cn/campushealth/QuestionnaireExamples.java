@@ -1,3 +1,4 @@
+// 【预置资料】初始化示例问卷与回答，帮助区分模拟评估和本人提交。
 package cn.campushealth;
 
 import java.time.*;

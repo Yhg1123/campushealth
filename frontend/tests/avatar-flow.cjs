@@ -1,3 +1,4 @@
+// 【健康画像】核对人物模型、动作来源和历史记录切换后的显示。
 const assert=require('node:assert/strict'),path=require('node:path')
 
 module.exports=async function testAvatar(page,output,nav){

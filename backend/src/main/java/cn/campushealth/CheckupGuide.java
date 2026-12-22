@@ -1,3 +1,4 @@
+// 【体检登记】整理预约对应的检查项目、报到地点和准备事项，供体检前后查看。
 package cn.campushealth;
 
 import java.util.*;

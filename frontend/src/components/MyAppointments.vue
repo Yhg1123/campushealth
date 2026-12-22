@@ -1,4 +1,5 @@
 <script setup>
+// 【体检预约】学生查看个人记录、办理改期或报到，并回到关联的预约。
 import {computed,nextTick,ref,watch} from 'vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'

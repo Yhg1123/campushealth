@@ -1,3 +1,4 @@
+// 【操作日志】组织管理员修改记录的摘要和字段差异，兼容旧日志格式。
 package cn.campushealth;
 
 import java.util.*;

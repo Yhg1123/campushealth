@@ -1,3 +1,4 @@
+// 【体检预约】验证时段总览保留不同医生、时间与地点的独立名额。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {buildBookingBoard} from '../src/booking-board.mjs'

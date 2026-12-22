@@ -1,3 +1,4 @@
+// 【健康跟进】保存学生主动填写的近期健康变化，供个人档案与健康画像使用。
 package cn.campushealth;
 
 import java.util.Map;

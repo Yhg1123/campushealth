@@ -1,3 +1,4 @@
+// 【性能测试】创建独立学生会话，集中读取工作台并核对归属和响应时间。
 import {isolatedEnvironment} from './test-environment.mjs'
 import {databaseQuery} from './database.mjs'
 import {root} from './build.mjs'

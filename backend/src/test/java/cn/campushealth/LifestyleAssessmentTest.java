@@ -1,3 +1,4 @@
+// 【健康评估】单测核对维度等权、缺答、分档临界值和无效评分配置。
 package cn.campushealth;
 
 import java.util.*;

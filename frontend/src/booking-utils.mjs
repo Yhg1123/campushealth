@@ -1,3 +1,4 @@
+// 【体检排班】共用的时段筛选、余号判断和排序规则，供日历与手机找医生使用。
 function dateValue(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error('日期格式不正确')
   const date = new Date(value + 'T12:00:00Z')

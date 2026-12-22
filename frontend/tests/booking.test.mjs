@@ -1,3 +1,4 @@
+// 【体检排班】验证跨月日期、时段筛选和余号状态。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { scheduleEnded, schedulePeriod, addDays, dateLabel, weekday, remaining, slotState } from '../src/booking-utils.mjs'

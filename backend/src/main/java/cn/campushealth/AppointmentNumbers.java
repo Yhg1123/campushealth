@@ -1,3 +1,4 @@
+// 【体检预约】为体检时段分配预约编号，避免并发预约使用相同序号。
 package cn.campushealth;
 
 import java.util.Map;

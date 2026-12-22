@@ -1,4 +1,5 @@
 <script setup>
+// 【健康评估】展示单次评分依据、各维度结果与对应建议。
 import {userName} from '../store'
 import StatusTag from './StatusTag.vue'
 defineProps({assessment:{type:Object,required:true}})

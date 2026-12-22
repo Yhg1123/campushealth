@@ -1,3 +1,4 @@
+// 【健康食谱】核对食谱材料、份量与手机端详情。
 const assert=require('node:assert/strict'),path=require('node:path')
 
 module.exports=async function testRecipes(page,output){

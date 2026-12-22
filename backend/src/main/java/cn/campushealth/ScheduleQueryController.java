@@ -1,3 +1,4 @@
+// 【体检排班】按日期与时段查询可约安排，供学生选时段时刷新。
 package cn.campushealth;
 
 import java.time.*;

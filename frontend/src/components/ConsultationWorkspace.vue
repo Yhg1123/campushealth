@@ -1,4 +1,5 @@
 <script setup>
+// 【在线问诊】聊天主界面，协调历史检索、长消息阅读、草稿和发送。
 import ExamFindings from './ExamFindings.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import AiReplyText from './AiReplyText.vue'
@@ -36,6 +37,7 @@ const linkedReport = computed(() => {
   return state.records.find(record => record.studentId === visit.studentId &&
     record.type === '体检结果' && record.sourceId === visit.examAppointmentId)
 })
+// 【在线问诊】记录展开前的阅读位置，切换会话或关闭长消息后恢复。
 function readingPosition() {
   const area = messageArea.value
   if (!area) return null
@@ -142,6 +144,7 @@ function scrollToLatest() {
   unseen.value = 0
   onScroll()
 }
+// 【智能候诊】处理生成中的进度内容，正式回复到达后改用消息正文。
 async function progressContent(){const follow=nearBottom.value;await nextTick();if(follow&&messageArea.value)messageArea.value.scrollTop=messageArea.value.scrollHeight;onScroll()}
 watch(() => [props.conversation?.id, props.conversation?.messages?.length, props.conversation?.messages?.at(-1)?.id, props.conversation?.summary], async (value,old=[]) => {
   if(value.every((item,i)=>item===old[i]))return

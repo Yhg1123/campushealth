@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# 【数据备份】生成服务器备份并按保留策略管理历史文件。
 set -euo pipefail
 umask 077
 install -d -m 700 /var/backups/campus-health

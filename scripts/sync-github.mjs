@@ -1,3 +1,4 @@
+// 【版本同步】同步项目到指定的 GitHub 远程，手动入口见同步脚本。
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 const cwd=fileURLToPath(new URL('../',import.meta.url)),env={...process.env,GIT_TERMINAL_PROMPT:'0'}

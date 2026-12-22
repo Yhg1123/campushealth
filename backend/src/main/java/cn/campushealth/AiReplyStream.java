@@ -1,3 +1,4 @@
+// 【智能候诊】从流式响应中提取可展示的回复，处理分段文本与中断。
 package cn.campushealth;
 
 import com.fasterxml.jackson.databind.ObjectMapper;

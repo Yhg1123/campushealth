@@ -1,3 +1,4 @@
+// 【体检预约】组织医生端预约列表和待处理操作，供预约管理页面使用。
 import {examTask} from './appointment-utils.mjs'
 import {computed} from 'vue'
 import {state,currentUser,scheduleFor,DEMO_DAY} from './store'

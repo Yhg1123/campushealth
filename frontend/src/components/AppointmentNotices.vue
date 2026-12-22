@@ -1,4 +1,5 @@
 <script setup>
+// 【体检预约】展示预约处理通知，关联相应的预约详情与已读状态。
 import {computed,ref} from 'vue'
 import UiIcon from './UiIcon.vue'
 import {state,role,navigate,notify,appointmentAction,userName,scheduleFor,typeName} from '../store'

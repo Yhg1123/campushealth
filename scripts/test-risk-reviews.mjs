@@ -1,3 +1,4 @@
+// 【风险复核】验证来源资料、复核权限、处理意见和随访流转。
 import assert from 'node:assert/strict'
 
 // 仅由隔离 MySQL 集成测试调用。联测问卷审核、历史资料补评、分诊和随访。

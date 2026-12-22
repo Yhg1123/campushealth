@@ -1,4 +1,5 @@
 <script setup>
+// 【页面导航】根据角色展示手机底部导航，保留当前入口选中状态。
 import UiIcon from '../components/UiIcon.vue'
 
 import {tabs} from './health.mjs'

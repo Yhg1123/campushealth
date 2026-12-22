@@ -1,3 +1,4 @@
+// 【体检排班】生成科室服务目录，将体检项目、负责医生与可预约时段关联。
 package cn.campushealth;
 
 import com.fasterxml.jackson.core.type.TypeReference;

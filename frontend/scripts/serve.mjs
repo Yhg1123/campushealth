@@ -1,3 +1,4 @@
+// 【本机开发】提供本机静态预览和 API 代理，隔离测试由 test-environment.mjs 创建实例。
 import http from 'node:http'
 import { readFile, stat, realpath } from 'node:fs/promises'
 import { resolve, extname, sep, join } from 'node:path'

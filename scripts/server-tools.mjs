@@ -1,3 +1,4 @@
+// 【服务运维】提供线上入口、数据库备份和恢复操作。
 import {spawn} from 'node:child_process'
 import {readFile,mkdir} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'

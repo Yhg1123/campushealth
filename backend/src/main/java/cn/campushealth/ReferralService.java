@@ -1,3 +1,4 @@
+// 【院外转诊】将医生的转诊建议与已归档问诊、接收机构及学生记录关联。
 package cn.campushealth;
 
 import java.util.*;

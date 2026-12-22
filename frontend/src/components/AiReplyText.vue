@@ -1,4 +1,5 @@
 <script setup>
+// 【智能候诊】根据 ai-reply-layout 的分段结果展示正式回复。
 import { computed } from 'vue'
 import { layoutAiReply } from '../ai-reply-layout.mjs'
 

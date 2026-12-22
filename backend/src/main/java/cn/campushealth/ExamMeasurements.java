@@ -1,3 +1,4 @@
+// 【体检登记】根据检查项目提取测量值与所见，区分暂存校验和正式归档校验。
 package cn.campushealth;
 
 import java.math.BigDecimal;

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 【服务部署】发布成功后保留当前版与上一版，清理旧版本目录。
 """Only prune our verified release directories; preserve live/previous releases and all DB backups."""
 import json, re, shutil, sys
 from pathlib import Path

@@ -1,3 +1,4 @@
+// 【医生查询】验证手机端医生筛选、在岗信息与预约跳转参数。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {openCampusSchedules} from '../src/booking-utils.mjs'

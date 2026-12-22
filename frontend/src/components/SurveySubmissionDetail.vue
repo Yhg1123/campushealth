@@ -1,4 +1,5 @@
 <script setup>
+// 【健康问卷】依据提交时的题目快照回看答案和审核信息。
 import {computed} from 'vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'

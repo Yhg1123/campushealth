@@ -1,3 +1,4 @@
+// 【账号权限】处理注册、身份校验、会话生命周期与账号变更，供控制器和请求拦截器调用。
 package cn.campushealth;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -36,6 +37,7 @@ public class AuthService {
     public Map<String,Object> session(HttpServletRequest request){String token=cookie(request);if(token.length()!=64)throw new ApiException(401,"请先登录。");var s=db.optional("SELECT u.*,s.csrf_token,s.token_hash FROM auth_sessions s JOIN sys_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND u.enabled=TRUE",hash(token));if(s==null)throw new ApiException(401,"登录已过期或账号已停用，请重新登录。");return s;}
     void setCookie(HttpServletResponse response,String token,Duration age){response.addHeader(HttpHeaders.SET_COOKIE,ResponseCookie.from(COOKIE,token).httpOnly(true).secure(secure).sameSite("Strict").path("/api").maxAge(age).build().toString());}
     @Transactional
+    // 【账号权限】处理新用户注册与初始资料。
     public Map<String,Object> register(Map<String,Object> values,HttpServletRequest request,HttpServletResponse response){
         long now=System.currentTimeMillis();String address=request.getRemoteAddr();
         if(registrations.size()>10000)registrations.entrySet().removeIf(e->now-e.getValue().since>600_000);
@@ -60,6 +62,7 @@ public class AuthService {
         return createSession(user,request,response);
     }
     @Transactional
+    // 【账号权限】验证登录信息后创建会话，退出与改密在下方处理。
     public Map<String,Object> login(Map<String,Object> values,HttpServletRequest request,HttpServletResponse response){
         String username=text(values,"username",64),password=text(values,"password",128),bucket=request.getRemoteAddr()+":"+username;
         long now=System.currentTimeMillis();Attempt attempt=attempts.get(bucket);
@@ -91,6 +94,7 @@ public class AuthService {
     public void passwordPolicy(String value){ApiException.require(value.length()>=10&&value.length()<=72&&value.chars().anyMatch(Character::isLetter)&&value.chars().anyMatch(Character::isDigit),"密码需为 10–72 位，且同时包含字母和数字。");}
     @Scheduled(fixedDelay=300000,initialDelay=300000)
     public void purgeExpiredSessions(){db.update("DELETE FROM auth_sessions WHERE expires_at<CURRENT_TIMESTAMP LIMIT 1000");}
+    // 【操作日志】记录操作人、业务对象与变更说明，内容摘要见 AuditDetails。
     // 功能模块 · 系统管理与操作日志功能完善
     public void audit(Actor actor,String action,String target){audit(actor,action,target,null);}
     public void audit(Actor actor,String action,String target,String detail){

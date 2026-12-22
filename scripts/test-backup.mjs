@@ -1,3 +1,4 @@
+// 【数据备份】使用独立恢复库核对备份内容与还原结果。
 import {readFile,writeFile,mkdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {randomBytes} from 'node:crypto'

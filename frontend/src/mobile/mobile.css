@@ -1,3 +1,4 @@
+/* 【移动端】手机首页、底部导航和个人中心的交互布局。 */
 .risk-summary {padding:18px 22px;line-height:1.7}
 .risk-summary header {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .risk-summary h2 {font-size:16px;margin:0}

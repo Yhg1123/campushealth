@@ -1,3 +1,4 @@
+// 【账号权限】通过 MyBatis 读取账号数据，为身份校验提供用户信息。
 package cn.campushealth;
 
 import java.util.Map;

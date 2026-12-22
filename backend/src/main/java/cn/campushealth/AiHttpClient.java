@@ -1,3 +1,4 @@
+// 【智能候诊】封装模型服务的 HTTP 通信，业务提示和回复处理见 AiService。
 package cn.campushealth;
 
 import java.net.http.HttpClient;

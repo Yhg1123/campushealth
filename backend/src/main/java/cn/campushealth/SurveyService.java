@@ -1,3 +1,4 @@
+// 【健康问卷】管理问卷版本、发布、答卷、审核和评估生成。
 package cn.campushealth;
 
 import java.time.LocalDate;
@@ -32,6 +33,7 @@ public class SurveyService {
     // 功能模块 · 问卷发布与学生在线填写开发
     @Transactional public void publish(Actor actor,String id){actor.require("admin");var s=db.one("SELECT * FROM questionnaires WHERE id=? FOR UPDATE",id);conflict(str(s,"status").equals("草稿"),"只有草稿可以发布。");require(!LocalDate.parse(str(s,"end_date")).isBefore(today()),"截止日期已过，请先修改草稿。");doctor(str(s,"reviewer_id"));var validated=validateQuestions(views.survey(id).get("questions"));if(str(s,"assessment_method").equals(LifestyleAssessment.METHOD))lifestyle.validate(validated);db.update("UPDATE questionnaires SET status='已关闭' WHERE series_code=? AND status='已发布'",s.get("series_code"));db.update("UPDATE questionnaires SET status='已发布' WHERE id=?",id);auth.audit(actor,"发布问卷 V"+s.get("version"),id);}
     @Transactional public void close(Actor actor,String id){actor.require("admin");conflict(db.update("UPDATE questionnaires SET status='已关闭' WHERE id=? AND status='已发布'",id)==1,"只有已发布问卷可以关闭。");auth.audit(actor,"关闭问卷",id);}
+    // 【健康问卷】按提交版本校验答案并保存当时的题目与规则。
     public Map<String,Object> answers(List<Map<String,Object>> questions,Map<String,Object> supplied){var clean=new LinkedHashMap<String,Object>();for(var q:questions){String code=str(q,"id"),type=str(q,"type");Object value=supplied.get(code);var options=(List<?>)q.get("options");if(type.equals("多选")){require(value instanceof List<?>,"请填写："+q.get("title"));var list=(List<?>)value;require(new HashSet<>(list).size()==list.size()&&options.containsAll(list),"选项不属于当前问卷版本。");require(!bool(q.get("required"))||!list.isEmpty(),"请完成必答题："+q.get("title"));clean.put(code,list);}else{require(value instanceof String,"请填写："+q.get("title"));String text=value.toString().trim();require(text.length()<=2000,"答案过长。");require(!bool(q.get("required"))||!text.isEmpty(),"请完成必答题："+q.get("title"));if(type.equals("单选"))require(text.isEmpty()||options.contains(text),"选项不属于当前问卷版本。");clean.put(code,text);}}return clean;}
     // 功能模块 · 数据库事务与数据一致性完善
     @Transactional public Object submit(Actor actor,String id,Map<String,Object> request){
@@ -51,6 +53,7 @@ public class SurveyService {
         if(assessmentId!=null && !bool(raw.get("is_simulated")))risks.generate(actor,str(raw,"student_id"),"问卷审核",assessmentId);
     }
     // 医生审核时冻结适用规则。问卷的题目和选项始终以学生提交时的版本为准。
+    // 【健康评估】审核通过后根据问卷配置计算结果，四维计分见 LifestyleAssessment。
     String assess(Actor actor,Map<String,Object> submission){
         var metadata=db.object(submission.get("surveySnapshot"));
         var snapshot=db.objects(submission.get("questionSnapshot"));

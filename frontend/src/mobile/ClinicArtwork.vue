@@ -1,3 +1,4 @@
+<!-- 【移动端】按科室呈现手机页面中的服务配图。 -->
 <template>
   <svg class="clinic-art" viewBox="0 0 164 155" fill="none" aria-hidden="true">
     <circle cx="113" cy="100" r="86" fill="#96e4fc" opacity=".24"/>

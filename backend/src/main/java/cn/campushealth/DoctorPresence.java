@@ -1,3 +1,4 @@
+// 【医生签到】根据医生心跳与有效班次判断在线状态，供候诊和接诊使用。
 package cn.campushealth;
 
 import java.util.Map;

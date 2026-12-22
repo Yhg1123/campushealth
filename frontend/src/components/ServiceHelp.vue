@@ -1,4 +1,5 @@
 <script setup>
+// 【使用帮助】展示当前角色可用的功能说明与操作步骤。
 import { computed, nextTick, ref, useId } from 'vue'
 import UiIcon from './UiIcon.vue'
 import { roleNames } from '../store'

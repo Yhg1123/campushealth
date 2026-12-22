@@ -1,3 +1,4 @@
+// 【使用帮助】按登录角色和当前页面匹配操作说明，供 ServiceHelp 展示。
 // 功能模块 · 使用帮助。按页面定位常见问题，手机端沿用底部导航中的名称。
 function studentTopics(mobile) {
   return [

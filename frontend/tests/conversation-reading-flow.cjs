@@ -1,3 +1,4 @@
+// 【在线问诊】验证聊天历史搜索、草稿保留和长消息阅读位置。
 const assert=require('node:assert/strict'),path=require('node:path')
 
 // 检查入口 · 问诊交互与健康档案优化

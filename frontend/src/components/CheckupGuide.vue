@@ -1,4 +1,5 @@
 <script setup>
+// 【体检登记】展示预约对应的报到地点、检查前准备及服务流程。
 import {computed} from 'vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'

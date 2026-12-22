@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 【数据备份】处理海报等上传素材的归档和还原。
 """Back up immutable uploaded posters and restore only validated image members."""
 import os, re, sys, tarfile, shutil
 from pathlib import Path

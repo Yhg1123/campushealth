@@ -1,4 +1,5 @@
 <script setup>
+// 【科室管理】管理校内科室与院外合作机构的服务信息。
 import {ref,computed} from 'vue'
 import UiIcon from './UiIcon.vue'
 import TableAction from './TableAction.vue'

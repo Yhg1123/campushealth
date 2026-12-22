@@ -1,3 +1,4 @@
+// 【智能候诊】保存候诊生成进度，供前端在正式消息到达前显示回复片段。
 package cn.campushealth;
 
 import java.util.Map;

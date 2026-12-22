@@ -1,3 +1,4 @@
+// 【智能候诊】在隔离环境模拟正常、延迟和中断的模型回复，供接口与页面测试复用。
 import http from 'node:http'
 
 // Deterministic provider for isolated integration schemas. Never uses a real key.

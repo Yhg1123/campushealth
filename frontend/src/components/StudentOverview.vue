@@ -1,4 +1,5 @@
 <script setup>
+// 【学生工作台】汇总个人待办、预约与健康信息，提供常用操作入口。
 import {isArchivedReport} from '../report-consultation.mjs'
 import StudentHome from '../mobile/StudentHome.vue'
 import {computed,ref} from 'vue'

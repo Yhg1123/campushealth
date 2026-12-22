@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# 【服务部署】激活新版本并核对服务运行状态，供 deploy-server.mjs 调用。
 set -euo pipefail
 exec 9>/etc/campus-health/deploy.lock
 flock -n 9 || { echo 'Another deployment is running.'; exit 1; }

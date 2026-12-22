@@ -1,3 +1,4 @@
+/* 【健康问卷】题目编辑、拖动排序和预览区域的布局。 */
 .designer {
   --line:#dfe7f3; --blue:#2464de; --muted:#647994; --pad:18px;
   padding:0; color:#203953; font-size:14px; container-type:inline-size;

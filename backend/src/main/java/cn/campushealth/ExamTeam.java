@@ -1,3 +1,4 @@
+// 【体检分工】解析组长与组员的项目分配，校验医生归属并保存分工快照。
 package cn.campushealth;
 
 import java.util.*;

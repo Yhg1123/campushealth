@@ -1,3 +1,4 @@
+// 【体检分工】核对个人与小组排班、组员待办和组长汇总条件。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {examTask} from '../src/appointment-utils.mjs'

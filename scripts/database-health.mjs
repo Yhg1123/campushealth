@@ -1,3 +1,4 @@
+// 【数据库维护】判断数据库连接及实例状态，供启动器显示故障原因。
 import net from 'node:net'
 import {readFile, access, open, unlink} from 'node:fs/promises'
 import {join} from 'node:path'

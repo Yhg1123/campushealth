@@ -1,3 +1,4 @@
+// 【健康评估】按四个生活习惯维度分别计算均值，再合成总分并确定等级。
 package cn.campushealth;
 
 import java.util.*;

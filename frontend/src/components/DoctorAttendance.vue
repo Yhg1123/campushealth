@@ -1,4 +1,5 @@
 <script setup>
+// 【医生签到】医生维护当班时间、接诊安排和签退状态。
 import {computed} from 'vue'
 import TableAction from './TableAction.vue'
 import UiIcon from './UiIcon.vue'

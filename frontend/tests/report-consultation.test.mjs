@@ -1,3 +1,4 @@
+// 【在线问诊】验证已完成报告的问诊入口及关联规则。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { isArchivedReport, reportVisit } from '../src/report-consultation.mjs'

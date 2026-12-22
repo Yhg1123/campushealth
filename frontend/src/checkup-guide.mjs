@@ -1,3 +1,4 @@
+// 【体检登记】将报到指引、项目准备事项和服务流程整理为页面可用的字段。
 export function checkupGuide(state, schedule, appointment) {
   if (appointment?.guide) return appointment.guide
   const hospital=state.hospitals.find(h=>h.id===schedule?.hospitalId)||{}

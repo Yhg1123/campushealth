@@ -1,4 +1,5 @@
 <script setup>
+// 【学生工作台】串联预约、问诊、问卷、画像和个人资料页面，处理页面间跳转。
 import RiskReviews from '../components/RiskReviews.vue'
 import {useConversation} from '../use-conversation'
 import { ref,computed,watch,nextTick } from 'vue'
@@ -59,6 +60,7 @@ const profileCompletion=computed(()=>{
  return{fields,done,total:required.length,percent:Math.round(done/required.length*100)}
 })
 const {conversation,selectConversation,reply,chatError,send,pending}=useConversation(myConsultations)
+// 【体检排班】整理学生可查看的日期、机构和时段，保留从手机返回时的选择。
 const bookingToday=computed(()=>state.serverDate||DEMO_DAY)
 const availableSchedules=computed(()=>openCampusSchedules(state,bookingToday.value))
 // 列表、排班与预约详情都可由同一个地址恢复，支持手机返回和刷新。
@@ -71,11 +73,13 @@ const activeSurveys=computed(()=>state.surveys.filter(x=>x.status==='已发布'&
 const submissionDetail=computed(()=>mySubmissions.value.find(s=>s.id===routeQuery.value.submission))
 const completedQuestions=computed(()=>chosenSurvey.value?.questions.filter(q=>Array.isArray(answers.value[q.id])?answers.value[q.id].length:String(answers.value[q.id]||'').trim()).length||0)
 watch(currentPage,()=>{surveyError.value=''})
+// 【体检预约】选中时段后提交预约，取消时再次确认。
 function book(s){openForm({title:'确认体检预约',description:`${hospitalName(s.hospitalId)} · ${typeName(s.typeId)}\n${s.date} ${s.start}–${s.end}。\n${s.team?s.team.name+' · '+s.team.members.length+' 位医生\n组长':'负责医生'}：${s.doctorId?userName(s.doctorId):'本院体检医生协作接待'}\n报到地点：${s.checkinLocation||state.hospitals.find(h=>h.id===s.hospitalId)?.address||'请联系服务科室确认'}\n请核对安排，提交后等待负责医生或管理员确认。`,submitText:'提交预约',onSubmit:async()=>{const a=await bookSchedule(s.id);navigate('appointments',{appointment:a.id})}})}
 function cancel(a){openForm({title:'取消体检预约',description:'取消后释放本次预约名额，历史记录会保留。',fields:[{key:'reason',label:'取消原因',type:'textarea',required:true,wide:true}],submitText:'确认取消',onSubmit:async v=>{
  await cancelAppointment(a,v.reason)
  replacePageQuery('appointments',{appointment:a.id})
 }})}
+// 【在线问诊】创建会话并跳转到聊天页面，已发起的问诊可在这里撤回。
 function newConsultation(prefill,report){
  const values={aiEnabled:false,...(prefill?.subject?prefill:{})}
  const description=report
@@ -95,9 +99,11 @@ function newConsultation(prefill,report){
 }
 function withdraw(c){confirmAction('撤销问诊','仅待接诊的问诊可以撤销，问诊历史会保留。',()=>withdrawConsultation(c),'确认撤销')}
 // 功能模块 · 问卷发布与学生在线填写开发
+// 【健康问卷】选择问卷并提交答案，提交完成后切换到对应记录。
 function startSurvey(s){chosenSurvey.value=s;answers.value={};surveyError.value='';for(const q of s.questions)answers.value[q.id]=q.type==='多选'?[]:''}
 async function submitSurvey(){surveyError.value='';try{await submitSurveyApi(chosenSurvey.value,answers.value);chosenSurvey.value=null;navigate('surveys',{view:'mine'})}catch(e){surveyError.value=e.message}}
 function surveySubmitted(s){return mySubmissions.value.some(x=>x.surveyId===s.id&&x.version===s.version&&!x.isSimulated&&['待审核','已通过'].includes(x.status))}
+// 【个人资料】分别处理性别自动保存和个人资料表单提交。
 async function changeGender(gender){
  if(profileBusy.value||gender===state.profile.gender)return
  pendingGender.value=gender
@@ -117,6 +123,7 @@ async function saveProfile(){
  finally{profileSaving.value=false}
 }
 function focusProfileField(id){const field=document.getElementById('profile-'+id);field?.scrollIntoView({behavior:'smooth',block:'center'});field?.focus({preventScroll:true})}
+// 【健康跟进】记录近期变化，也可从健康记录继续发起问诊。
 async function recordHealthFollowup(){const note=followupNote.value.trim();if(!note){notify('请补充本次的变化或感受。');return}try{await saveHealthFollowup(followupTrend.value,note);followupNote.value=''}catch(e){notify(e.message)}}
 function startHealthConsultation(){const recent=healthFollowups.value.slice(0,5).map(x=>x.createdAt+' · '+x.trend+'：'+x.note);const content=['我想对当前情况做持续跟进，以下均为本人自述，供医生了解：','当前关注：'+(profile.value.currentConcern?.trim()||'暂未填写，请在问诊中补充。'),'既往病史：'+(profile.value.medicalHistory?.trim()||'暂未填写。'),'过敏信息：'+(profile.value.allergy?.trim()&&profile.value.allergy!=='未登记'?profile.value.allergy:'暂未填写。'),recent.length?'最近自我记录：\n'+recent.join('\n'):'最近自我记录：暂无。','希望先了解需要补充哪些信息，以及适合的后续服务安排。'].join('\n');newConsultation({subject:'健康情况持续跟进',content})}
 function openOverviewAppointments({view='available',id}={}){navigate('appointments',id?{appointment:id}:view==='mine'?{view:'mine'}:{})}

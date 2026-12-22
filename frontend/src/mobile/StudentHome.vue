@@ -1,4 +1,5 @@
 <script setup>
+// 【学生工作台】汇总手机端个人待办和常用健康服务入口。
 import UiIcon from '../components/UiIcon.vue'
 import ClinicArtwork from './ClinicArtwork.vue'
 import {dateLabel,weekday} from '../booking-utils.mjs'

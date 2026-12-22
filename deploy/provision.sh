@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# 【服务部署】准备服务器运行目录、依赖和系统服务。
 set -euo pipefail
 test "$(id -u)" = 0 || { echo 'Provisioning requires root.'; exit 1; }
 install -d -m 700 /etc/campus-health /opt/campus-health/incoming /var/backups/campus-health

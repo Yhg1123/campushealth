@@ -1,3 +1,4 @@
+// 【体检预约】核对个人预约历史、改期前后记录以及手机端跳转。
 const assert=require('node:assert/strict'),path=require('node:path')
 
 // 验收入口 · 体检预约模块验收与演示准备

@@ -1,3 +1,4 @@
+// 【账号权限】表示当前请求的用户、角色和所属机构，业务方法通过 require 限定操作角色。
 package cn.campushealth;
 
 import java.util.Map;

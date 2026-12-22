@@ -1,3 +1,4 @@
+// 【体检预约】判断取消与改期时间窗、体检阶段及当前医生负责的任务。
 import {addDays, slotState} from './booking-utils.mjs'
 
 // 测量日期不得早于预约日期或晚于今天，与体检结果保存接口的日期范围一致。

@@ -1,3 +1,4 @@
+// 【接口请求】统一发送后端请求并处理会话信息、请求校验和错误提示。
 let csrfToken=''
 export const setCsrfToken=value=>{csrfToken=value||''}
 export class ApiError extends Error{constructor(status,message){super(message);this.status=status}}

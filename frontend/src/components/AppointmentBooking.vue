@@ -1,4 +1,5 @@
 <script setup>
+// 【体检预约】学生按科室、医生及日期选择时段，核对余号后提交预约。
 import { computed, ref, watch } from 'vue'
 import CheckupGuide from './CheckupGuide.vue'
 import UiIcon from './UiIcon.vue'
@@ -71,6 +72,7 @@ function appointmentLabel(a){
 
 // 只有明确操作才更新地址，避免工作台轮询覆盖选择或制造多余历史记录。
 let savedQuery
+// 【体检预约】切换日期与筛选项时保留可恢复的选择，便于从详情返回。
 function remember(){
   replacePageQuery('appointments',{
     mode:mode.value,team:teamName.value,doctor:requestedDoctor.value,hospital:hospital.value,type:examType.value,
@@ -115,6 +117,7 @@ function reset(){
   selectDate(firstDate.value||filtered.value[0]?.date||props.today,false)
 }
 // 功能模块 · 学生在线体检预约功能开发
+// 【体检预约】选择时段与最终提交分开，核对前不占用名额。
 function choose(slot){
   if(availability(slot)!=='available')return
   selectedId.value=slot.id

@@ -1,3 +1,4 @@
+// 【医生签到】管理签到、暂离、恢复和签退，汇总当前班次及可接诊时间。
 package cn.campushealth;
 
 import java.sql.Timestamp;

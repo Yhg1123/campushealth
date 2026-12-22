@@ -1,4 +1,5 @@
 <script setup>
+// 【活动海报】根据海报配置渲染背景图和底色，供预览和展示共用。
 import { computed, ref, watch } from 'vue'
 import { bannerImage } from '../banner-media'
 

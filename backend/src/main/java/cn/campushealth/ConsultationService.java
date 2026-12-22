@@ -1,3 +1,4 @@
+// 【在线问诊】处理学生发起、医生接诊、双方消息、撤回及病历归档。
 package cn.campushealth;
 
 import java.util.*;

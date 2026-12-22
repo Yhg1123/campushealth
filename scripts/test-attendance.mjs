@@ -1,3 +1,4 @@
+// 【医生签到】接口测试核对签到签退、班次到期及在线接诊状态。
 import assert from 'node:assert/strict'
 
 export async function testAttendance({admin,student,doctor,other,databaseQuery,schema,mark}){

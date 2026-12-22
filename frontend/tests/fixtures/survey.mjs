@@ -1,3 +1,4 @@
+// 【健康问卷】单元测试构造答卷和评估样本的辅助函数。
 export function createSubmission(survey, answers, { id, studentId, createdAt, day }) {
   if (!survey || survey.status !== '已发布' || survey.start > day || survey.end < day) throw Error('问卷已关闭或不在填写时间内，请返回列表重新选择。')
   const clean = {}

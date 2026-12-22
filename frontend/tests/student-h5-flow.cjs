@@ -1,3 +1,4 @@
+// 【移动端】验证学生手机导航、窄屏布局和页面返回行为。
 const assert = require('node:assert/strict')
 const path = require('node:path')
 

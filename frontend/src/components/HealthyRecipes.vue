@@ -1,4 +1,5 @@
 <script setup>
+// 【健康食谱】展示三餐安排，展开单道食谱查看材料和制作步骤。
 import {computed,nextTick,ref} from 'vue'
 import UiIcon from './UiIcon.vue'
 import RecordDrawer from './RecordDrawer.vue'

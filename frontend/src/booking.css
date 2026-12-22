@@ -1,3 +1,4 @@
+/* 【体检预约】预约日历、时段和个人预约的布局及状态样式。 */
 .appointment-booking { padding: 0 24px 24px; }
 .booking-service-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 16px; padding: 22px 0; border-bottom: 1px solid #e7edf5; }
 .booking-service-filters .filter-field { min-width: 220px; }

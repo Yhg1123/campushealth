@@ -1,3 +1,4 @@
+// 【体检分工】在不同浏览器上下文中核对多人分项登记与归档流程。
 // 使用独立的空测试库，全程通过四个隔离的浏览器上下文操作。
 import {isolatedEnvironment} from './test-environment.mjs'
 import {root} from './build.mjs'

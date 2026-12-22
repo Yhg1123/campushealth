@@ -1,4 +1,5 @@
 <script setup>
+// 【风险复核】按角色查看复核队列，处理医生复核、学生反馈和随访。
 import {displayLabel} from '../preset-copy.mjs'
 import {computed,ref,watch} from 'vue'
 import {api} from '../api.mjs'
@@ -57,6 +58,7 @@ watch([()=>selected.value?.id,()=>selected.value?.version],async ([id,version],p
   finally{if(!cancelled)loading.value=false}
 },{immediate:true})
 
+// 【风险复核】依据选中学生的档案生成复核记录，打开详情查看依据。
 async function generate(){
   if(busy.value)return
   busy.value=true
@@ -70,6 +72,7 @@ async function generate(){
   } catch(e){error.value=e.message}
   finally{busy.value=false}
 }
+// 【健康随访】根据当前角色和任务阶段提交处理意见或反馈。
 async function process(){
   if(busy.value||!detail.value)return
   busy.value=true

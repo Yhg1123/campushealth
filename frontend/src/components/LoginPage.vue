@@ -1,4 +1,5 @@
 <script setup>
+// 【账号权限】登录与学生注册入口，承载登录轮播和表单提示。
 import { api } from '../api.mjs'
 import { loginScene } from '../login-media'
 import { ref, computed, onMounted, onUnmounted } from 'vue'

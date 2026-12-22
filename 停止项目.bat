@@ -1,5 +1,6 @@
 @echo off
 chcp 65001 >nul
+rem 【本机开发】停止由启动器管理的本机进程，不影响线上系统。
 setlocal
 where node.exe >nul 2>nul
 if errorlevel 1 (

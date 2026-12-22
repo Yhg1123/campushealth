@@ -1,3 +1,4 @@
+// 【智能候诊】验证学生授权、医生接管和回复失败后的页面状态。
 const assert=require('node:assert/strict'),path=require('node:path')
 
 async function checkChatHeader(page, action) {

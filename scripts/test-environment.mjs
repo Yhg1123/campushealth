@@ -1,3 +1,4 @@
+// 【隔离环境】为浏览器及负载测试准备临时库、后端和预览代理，结束后释放资源。
 import {localSettings} from './backend.mjs'
 import {startAiTestProvider} from './ai-test-provider.mjs'
 import {spawn} from 'node:child_process'

@@ -1,3 +1,4 @@
+// 【账号权限】在请求进入控制器前处理身份与请求校验，将当前用户传给业务层。
 package cn.campushealth;
 
 import jakarta.servlet.http.HttpServletRequest;

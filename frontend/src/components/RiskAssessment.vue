@@ -1,4 +1,5 @@
 <script setup>
+// 【健康评估】展示评估记录、变化趋势与个人健康画像。
 import {computed,defineAsyncComponent,ref,watch} from 'vue'
 import UiIcon from './UiIcon.vue'
 import TableAction from './TableAction.vue'

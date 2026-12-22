@@ -1,3 +1,4 @@
+// 【体检预约】核对日期选择、余号筛选、不可约时段及提交前确认。
 const assert=require('node:assert/strict'),path=require('node:path')
 
 // 检查入口 · 预约模块优化与回归测试

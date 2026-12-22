@@ -1,3 +1,4 @@
+// 【服务部署】核对部署目标和初始数据迁移范围，不执行实际发布。
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {deploymentTarget,initialBusinessSql} from '../../scripts/deploy-server.mjs'

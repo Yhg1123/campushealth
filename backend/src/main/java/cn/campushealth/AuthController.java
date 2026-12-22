@@ -1,3 +1,4 @@
+// 【账号权限】登录、注册、当前身份、退出和修改密码的 HTTP 入口。
 package cn.campushealth;
 
 import jakarta.servlet.http.HttpServletRequest;

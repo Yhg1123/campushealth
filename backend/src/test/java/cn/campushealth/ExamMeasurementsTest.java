@@ -1,3 +1,4 @@
+// 【体检登记】单测区分单项检查与整套体检，验证待补报告和不合理的测量组合。
 package cn.campushealth;
 
 import org.junit.jupiter.api.Test;

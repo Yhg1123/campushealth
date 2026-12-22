@@ -1,4 +1,5 @@
 <script setup>
+// 【在线问诊】支持选择常用语，再由医生编辑本次问诊的实际内容。
 import {computed, nextTick, ref, useId} from 'vue'
 import UiIcon from './UiIcon.vue'
 

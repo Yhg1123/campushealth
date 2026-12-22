@@ -1,4 +1,5 @@
 <script setup>
+// 【体检登记】展示各检查项目的所见与测量结果，区分有记录和未填写的项目。
 import {computed} from 'vue'
 const props = defineProps({values:{type:Object,required:true},compact:Boolean})
 const basic = computed(() => [

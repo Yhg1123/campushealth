@@ -1,3 +1,4 @@
+// 【服务部署】构建发布包并更新远端服务，部署后核验运行结果。
 import {spawn,execFileSync} from 'node:child_process'
 import {readFile,writeFile,mkdir,cp,readdir,stat} from 'node:fs/promises'
 import {resolve,join,relative} from 'node:path'

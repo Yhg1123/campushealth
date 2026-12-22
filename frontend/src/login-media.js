@@ -1,3 +1,4 @@
+// 【登录轮播】提供登录背景图与预览素材，和校内活动海报分开管理。
 import { bannerMedia } from './banner-media'
 
 const backgrounds = {

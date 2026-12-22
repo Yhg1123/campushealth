@@ -1,3 +1,4 @@
+// 【数据库维护】管理本机 MySQL 进程、连接和数据库操作，供隔离测试准备环境。
 import {spawn,execFileSync} from 'node:child_process'
 import {mkdir,readFile,writeFile,stat} from 'node:fs/promises'
 import {existsSync,openSync,closeSync} from 'node:fs'

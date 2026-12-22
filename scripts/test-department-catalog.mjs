@@ -1,3 +1,4 @@
+// 【体检排班】核对科室目录、项目类别、医生归属和未来时段。
 import assert from 'node:assert/strict'
 
 export function assertDepartmentCatalog(workspace){

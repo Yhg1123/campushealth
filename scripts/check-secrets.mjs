@@ -1,3 +1,4 @@
+// 【提交检查】提交前检查 Git 暂存文件，阻止误提交本地运行数据和密钥。
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 const root=fileURLToPath(new URL('../',import.meta.url))

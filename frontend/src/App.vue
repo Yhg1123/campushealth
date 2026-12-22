@@ -1,4 +1,5 @@
 <script setup>
+// 【系统启动】登录后按角色挂载学生、医生或管理员页面，并承载全局表单与弹窗。
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import UiIcon from './components/UiIcon.vue'
 import PhraseTextarea from './components/PhraseTextarea.vue'

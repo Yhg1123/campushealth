@@ -1,3 +1,4 @@
+// 【接口异常】把业务校验、数据库冲突和连接异常转换成前端可识别的状态码与提示。
 package cn.campushealth;
 
 import java.util.Map;

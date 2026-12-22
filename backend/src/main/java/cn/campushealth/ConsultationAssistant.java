@@ -1,3 +1,4 @@
+// 【智能候诊】管理候诊授权、异步回复和失败重试，医生接管后不再追加候诊回复。
 package cn.campushealth;
 
 import java.util.*;

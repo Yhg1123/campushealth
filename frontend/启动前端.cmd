@@ -1,5 +1,6 @@
 @echo off
 chcp 65001 >nul
+rem 【本机开发】通过项目启动器打开本机开发环境。
 setlocal
 where node.exe >nul 2>nul
 if errorlevel 1 (

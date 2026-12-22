@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# 【数据备份】恢复指定备份，配合服务器端的停启与校验流程。
 set -euo pipefail
 umask 077
 name=${1:?server backup filename required}

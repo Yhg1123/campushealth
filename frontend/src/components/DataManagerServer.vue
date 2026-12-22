@@ -1,4 +1,5 @@
 <script setup>
+// 【数据管理】提供管理端数据操作界面，实际数据由服务器维护。
 import {ref,watch,nextTick} from 'vue'
 import UiIcon from './UiIcon.vue'
 import {state,storageStatus,exportDemoBackup} from '../store'

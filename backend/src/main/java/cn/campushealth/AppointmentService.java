@@ -1,3 +1,4 @@
+// 【体检预约】管理预约从占号、确认、改期到到场登记及结果归档的状态变化。
 package cn.campushealth;
 
 import java.time.*;
@@ -25,6 +26,7 @@ public class AppointmentService {
         db.one("SELECT id FROM sys_users WHERE id=? FOR UPDATE",actor.id());
         return reserve(actor,schedule(scheduleId),null);
     }
+    // 【体检预约】占号前核对重复记录和重叠时段，写入预约时同步更新余号。
     private Object reserve(Actor actor,Map<String,Object> s,String previousId){
         String scheduleId=str(s,"id");
         open(s);
@@ -76,6 +78,7 @@ public class AppointmentService {
         auth.audit(actor,"确认体检预约",id);
     }
 
+    // 【体检预约】拒绝、取消或改期时释放原时段占用，避免重复归还名额。
     private void release(Booking b,String status,String reason,boolean studentNotice,boolean doctorNotice){
         String id=str(b.row(),"id");
         conflict(db.update("DELETE FROM appointment_slots WHERE appointment_id=?",id)==1,"预约名额记录不一致，请联系管理员。");
@@ -148,6 +151,7 @@ public class AppointmentService {
     }
 
     // 学生报到只通知医生，不能替代现场核验。
+    // 【体检登记】学生先报到，医生再核验到场，两个动作对应不同时间点。
     @Transactional public void checkIn(Actor actor,String id,Map<String,Object> request){
         actor.require("student");
         var b=lockAppointment(id);
@@ -186,6 +190,7 @@ public class AppointmentService {
 
     // 后台定时清理，读取工作台时也核对一次。与确认、取消及到场沿用相同的锁顺序。
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay=30000,initialDelay=30000)
+    // 【体检预约】检查到期的未完成预约，按当前状态处理超时。
     @Transactional public void expireDue(){
         var clock=LocalDateTime.now(ZONE);
         var due=db.list("""
@@ -246,6 +251,7 @@ public class AppointmentService {
         return row;
     }
 
+    // 【体检登记】打开录入页时按医生读取草稿与版本，写入时再比对版本。
     @Transactional public Object examDraft(Actor actor,String id){
         var entry=examBooking(actor,id);
         var b=entry.booking();
@@ -280,6 +286,7 @@ public class AppointmentService {
     @Transactional public void submitItems(Actor actor,String id,Map<String,Object> request){
         writeEntry(actor,id,request,true);
     }
+    // 【体检分工】组员暂存和提交共用写入流程，提交后由组长核对分项。
     private Object writeEntry(Actor actor,String id,Map<String,Object> request,boolean submit){
         var entry=examBooking(actor,id);
         conflict(entry.booking().row().get("arrived_at")!=null,"请先核验学生到场。");
@@ -309,6 +316,7 @@ public class AppointmentService {
     }
 
     // 组长核对时仅退回指定医生的分项。提升预约版本，防止其他窗口基于旧结果归档。
+    // 【体检分工】组长退回需修正的分项，保留其他成员已提交的结果。
     @Transactional public void returnItems(Actor actor,String id,Map<String,Object> request){
         var entry=examBooking(actor,id);
         var b=entry.booking();
@@ -348,6 +356,7 @@ public class AppointmentService {
     private boolean complete(List<Map<String,Object>> rows){
         return rows.size()>=2&&rows.stream().allMatch(m->m.get("submittedAt")!=null);
     }
+    // 【体检登记】按分工合并检查结果，交由 result 统一生成正式记录。
     private Map<String,Object> combine(List<Map<String,Object>> rows){
         conflict(complete(rows),"请等待全组医生提交所有检查项目后再归档。");
         var data=map();

@@ -1,3 +1,4 @@
+// 【健康食谱】组织每日三餐、食材用量及做法，供食谱列表与详情展示。
 export const recipes=[
  {
   id:'banana-oats',meal:'早餐',title:'香蕉燕麦牛奶碗',minutes:10,image:'/images/recipes/breakfast.webp',

@@ -1,3 +1,4 @@
+// 【体检预约】核对跨科室时间冲突、可约日期与医生待录入范围。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { slotState, overlappingAppointment, validBookingDate } from '../src/booking-utils.mjs'

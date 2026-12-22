@@ -1,4 +1,5 @@
 <script setup>
+// 【账号权限】提供账号安全入口与修改密码表单。
 import {ref,reactive} from 'vue'
 import RecordDrawer from './RecordDrawer.vue'
 import UiIcon from './UiIcon.vue'

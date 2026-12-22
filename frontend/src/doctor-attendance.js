@@ -1,3 +1,4 @@
+// 【医生签到】根据班次、日期和医生状态整理在岗信息与可用时间。
 import {computed} from 'vue'
 import {state,currentUser,openForm,checkInDoctor,updateDoctorAttendance} from './store'
 

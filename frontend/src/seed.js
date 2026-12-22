@@ -1,3 +1,4 @@
+// 【预置资料】提供课程示例数据与日期辅助函数，实际工作台数据由后端返回。
 export const DEMO_DAY = '2026-11-29'
 export const dateAfter = n => { const d=new Date(`${DEMO_DAY}T12:00:00`);d.setDate(d.getDate()+n);return d.toISOString().slice(0,10) }
 const createData = () => ({

@@ -1,4 +1,5 @@
 <script setup>
+// 【体检排班】管理员筛选排班并进入新增或编辑流程，保存入口见 AdminPages。
 import {computed,ref,watch} from 'vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'

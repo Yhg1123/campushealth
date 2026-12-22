@@ -1,3 +1,4 @@
+// 【活动海报】校验海报内容、投放时段和展示状态，生成登录页及工作台列表。
 package cn.campushealth;
 
 import java.time.LocalDate;

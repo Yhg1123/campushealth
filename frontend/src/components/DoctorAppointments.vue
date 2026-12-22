@@ -1,4 +1,5 @@
 <script setup>
+// 【体检预约】医生查看预约并作出确认或拒绝决定。
 import {computed,ref} from 'vue'
 import {state,routeQuery,navigate,replacePageQuery,appointmentAction,confirmAppointmentApi,confirmAction,openForm} from '../store'
 import {useDoctorAppointments} from '../use-doctor-appointments'

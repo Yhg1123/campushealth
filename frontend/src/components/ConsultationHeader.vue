@@ -1,4 +1,5 @@
 <script setup>
+// 【在线问诊】展示会话双方、接诊进度和当前问诊操作。
 import {computed,ref,watch} from 'vue'
 import DoctorVisitStatus from './DoctorVisitStatus.vue'
 import StatusTag from './StatusTag.vue'

@@ -1,3 +1,4 @@
+// 【医生签到】提供签到、更新在岗状态和签退接口，班次规则见 DoctorAttendance。
 package cn.campushealth;
 
 import java.util.Map;

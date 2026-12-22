@@ -1,3 +1,4 @@
+// 【项目构建】定位 Maven，分别构建后端 JAR 和前端静态资源。
 import {spawn} from 'node:child_process'
 import {readFile,writeFile,mkdir,readdir,stat} from 'node:fs/promises'
 import {existsSync} from 'node:fs'

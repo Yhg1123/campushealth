@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 【服务部署】读取允许更新的环境配置并写入服务端配置文件。
 """Receive allowed settings on stdin; never echo credentials or SQL failures."""
 import json, os, re, secrets, subprocess, sys
 from pathlib import Path

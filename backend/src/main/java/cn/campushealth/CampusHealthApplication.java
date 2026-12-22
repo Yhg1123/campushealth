@@ -1,3 +1,4 @@
+// 【系统启动】Spring Boot 后端入口，负责启动校园健康服务。
 package cn.campushealth;
 
 import org.springframework.boot.SpringApplication;

@@ -1,4 +1,5 @@
 <script setup>
+// 【记录详情】在侧边抽屉中展示选中记录，关闭后保留原列表上下文。
 import {ref,onMounted,onUnmounted,nextTick} from 'vue'
 import UiIcon from './UiIcon.vue'
 defineProps({title:String,subtitle:String})

@@ -1,3 +1,4 @@
+// 【智能候诊】提供候诊进度、医生在线状态、智能摘要草稿和评估解读接口。
 package cn.campushealth;
 
 import org.springframework.web.bind.annotation.*;

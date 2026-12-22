@@ -1,3 +1,4 @@
+// 【预置资料】组织课程测试数据初始化，关联学生、医生、科室与示例业务记录。
 package cn.campushealth;
 
 import com.fasterxml.jackson.core.type.TypeReference;
