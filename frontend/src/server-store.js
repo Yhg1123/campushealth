@@ -1,5 +1,6 @@
 import {reactive,ref,computed,watch} from 'vue'
 import {api,setCsrfToken} from './api.mjs'
+import {formatWorkspaceCopy} from './preset-copy.mjs'
 
 const dayText=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 export const DEMO_DAY=dayText()
@@ -34,7 +35,9 @@ export function replacePageQuery(page,query){
 }
 export function syncRoute(){if(!role.value){currentPage.value='login';return}const[path,query='']=location.hash.replace(/^#\/?/,'').split('?');const[r,p]=path.split('/');const parsed=Object.fromEntries(new URLSearchParams(query));if(JSON.stringify(parsed)!==JSON.stringify(routeQuery.value))routeQuery.value=parsed;if(r!==role.value||!canOpenPage(p)){navigate();return}currentPage.value=p}
 window.addEventListener('hashchange',syncRoute)
-function merge(data){for(const[key,value]of Object.entries(data)){if(key==='currentUser'){currentUser.value=value;role.value=value.role;roleDisplay[value.role]=value.name;continue}if(Array.isArray(value)&&value.every(x=>x&&typeof x==='object'&&x.id!==undefined)){const prior=new Map((state[key]||[]).map(x=>[x.id,x]));state[key]=value.map(item=>{const existing=prior.get(item.id);return existing?Object.assign(existing,item):item})}else if(key==='profile')Object.assign(state.profile,value);else state[key]=value}storageStatus.error='';storageStatus.lastSaved=new Date().toLocaleTimeString('zh-CN',{hour12:false});syncRoute()}
+function merge(data){
+ formatWorkspaceCopy(data)
+ for(const[key,value]of Object.entries(data)){if(key==='currentUser'){currentUser.value=value;role.value=value.role;roleDisplay[value.role]=value.name;continue}if(Array.isArray(value)&&value.every(x=>x&&typeof x==='object'&&x.id!==undefined)){const prior=new Map((state[key]||[]).map(x=>[x.id,x]));state[key]=value.map(item=>{const existing=prior.get(item.id);return existing?Object.assign(existing,item):item})}else if(key==='profile')Object.assign(state.profile,value);else state[key]=value}storageStatus.error='';storageStatus.lastSaved=new Date().toLocaleTimeString('zh-CN',{hour12:false});syncRoute()}
 export async function refreshWorkspace(){if(refreshing)return refreshing;const generation=epoch;refreshing=(async()=>{try{const data=await api('/workspace');if(generation===epoch&&role.value)merge(data);return data}catch(error){if(error.status!==401)storageStatus.error=error.message;throw error}finally{refreshing=null}})();return refreshing}
 export async function loginAccount(username,password){epoch++;const result=await api('/auth/login',{method:'POST',body:{username,password}});setCsrfToken(result.csrfToken);merge(await api('/workspace'));Object.assign(aiStatus,await api('/ai/status'));dataRevision.value++;navigate();return result.user}
 export async function registerAccount(values){epoch++;const result=await api('/auth/register',{method:'POST',body:values});setCsrfToken(result.csrfToken);merge(await api('/workspace'));Object.assign(aiStatus,await api('/ai/status'));dataRevision.value++;navigate();return result.user}

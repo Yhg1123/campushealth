@@ -19,7 +19,7 @@ export function dateLabel(value) {
 }
 export function weekday(value) { return ['周日','周一','周二','周三','周四','周五','周六'][dateValue(value).getUTCDay()] }
 export function remaining(schedule) { return Math.max(0, schedule.capacity - schedule.reserved) }
-// 与服务端一致，两个时段首尾相接时不算冲突。案例资料不占用学生本人的时间。
+// 与服务端一致，两个时段首尾相接时不算冲突。预置记录不占用学生本人的时间。
 export function overlappingAppointment(schedule, appointments) {
   return appointments.find(a => {
     if (a.isSimulated || !['待确认','已确认','已完成'].includes(a.status)) return false

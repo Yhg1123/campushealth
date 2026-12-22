@@ -12,10 +12,10 @@ async function checkChatHeader(page, action) {
 // 验收入口 · 在线问诊与健康档案验收
 module.exports=async({pages,setPage,nav,dialog,fill,snapshot,output,mark})=>{
  let page=pages.doctor;setPage(page)
- await nav('问诊处理');await page.getByRole('button',{name:/^已结束/}).click();await page.locator('[data-consultation-id="CDLG_S001_0"]').click();await page.locator('.chat-head .simulation-pill').waitFor();assert.equal(await page.locator('.assistant-switch').count(),0);assert.equal(await page.locator('.message.ai').count(),2);assert.doesNotMatch(await page.locator('.consultation-workspace').innerText(),/课程模拟|课程示例/)
- await checkChatHeader(page,'查看智能交接摘要');assert.equal(await page.locator('.assistant-switch').count(),0);await page.getByRole('button',{name:'查看智能交接摘要',exact:false}).click();await page.locator('.assistant-brief').waitFor();assert.match(await page.locator('.record-drawer').innerText(),/系统整理的案例资料/);await page.getByRole('button',{name:'关闭详情',exact:true}).click()
- page=pages.student;setPage(page);await nav('健康问诊');await page.locator('[data-consultation-id="CDLG_S001_0"]').click();await page.locator('.chat-head .simulation-pill').waitFor();assert.equal(await page.locator('.assistant-switch').count(),0);assert.equal(await page.locator('.message.ai').count(),2);assert.doesNotMatch(await page.locator('.consultation-workspace').innerText(),/课程模拟|课程示例/)
- mark('学生查看问诊案例资料，页面文案统一使用案例来源说明')
+ await nav('问诊处理');await page.getByRole('button',{name:/^已结束/}).click();await page.locator('[data-consultation-id="CDLG_S001_0"]').click();await page.locator('.chat-head .simulation-pill').waitFor();assert.equal(await page.locator('.assistant-switch').count(),0);assert.equal(await page.locator('.message.ai').count(),2);assert.doesNotMatch(await page.locator('.consultation-workspace').innerText(),/课程模拟|课程示例|演示|案例资料|模拟回复/)
+ await checkChatHeader(page,'查看智能交接摘要');assert.equal(await page.locator('.assistant-switch').count(),0);await page.getByRole('button',{name:'查看智能交接摘要',exact:false}).click();await page.locator('.assistant-brief').waitFor();assert.match(await page.locator('.record-drawer').innerText(),/系统预置记录/);await page.getByRole('button',{name:'关闭详情',exact:true}).click()
+ page=pages.student;setPage(page);await nav('健康问诊');await page.locator('[data-consultation-id="CDLG_S001_0"]').click();await page.locator('.chat-head .simulation-pill').waitFor();assert.equal(await page.locator('.assistant-switch').count(),0);assert.equal(await page.locator('.message.ai').count(),2);assert.doesNotMatch(await page.locator('.consultation-workspace').innerText(),/课程模拟|课程示例|演示|案例资料|模拟回复/)
+ mark('学生查看问诊预置记录，保留来源说明')
  page=pages.doctor;setPage(page)
  await page.getByRole('button',{name:'去签到',exact:true}).click()
  await fill('接诊地点','问诊联测诊室')

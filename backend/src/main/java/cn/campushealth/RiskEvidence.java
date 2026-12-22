@@ -18,7 +18,7 @@ final class RiskEvidence {
             "measurements","同项取最近 "+MAX_POINTS+" 次实测值，差值为最近一次减前一次。血压和体质指数仅提示医生核对成人参考条件。",
             "pressure","测量时已满 18 岁，收缩压 ≥ "+SYS+" 或舒张压 ≥ "+DIA+" mmHg。单次测量不能确诊。",
             "bmi","测量时已满 18 岁，同次体重 (kg) ÷ 身高 (m)²，未舍入值 < "+LOW+" 或 ≥ "+HIGH+"。特殊人群适用性由医生确认。",
-            "survey","四维自评任一维度低于 "+LifestyleAssessment.ADJUST+" 分时核对对应回答。基础教学分仅作背景。",
+            "survey","四维自评任一维度低于 "+LifestyleAssessment.ADJUST+" 分时核对对应回答。基础评分仅供参考。",
             "history","仅纳入授权的自述。相关事项与指标或问卷同时出现时，提示医生交叉核实，不自动判定疾病。",
             "report","体检医生建议咨询或明确登记异常、需复查的项目，交由医生核实。其他自由文本不自动解读。",
             "sources",List.of(

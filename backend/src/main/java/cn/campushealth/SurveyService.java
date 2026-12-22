@@ -89,10 +89,10 @@ public class SurveyService {
                 rule.put("thresholds",map("stable",80));
                 rule.put("calculation","前两道单选题分别按（所选序号－1）÷（选项数－1）计分，两题均值乘 100 后四舍五入。");
                 if(evidence.size()==2)score=(int)Math.round(total*50);
-                explanation=score==null?"前两道单选题不足或答案无效，未计算分值。":str(rule,"calculation")+"仅供教学演示，不能用于疾病筛查。";
+                explanation=score==null?"前两道单选题不足或答案无效，未计算分值。":str(rule,"calculation")+"仅供健康管理参考，不能用于疾病筛查。";
             }
             level=score==null?"资料待补充":score>=80?"习惯较稳定":"持续关注";
-            advice=score==null?"请与审核医生核对问卷信息和评分条件。":"可结合本次回答与审核医生沟通。此分数仅供教学演示。";
+            advice=score==null?"请与审核医生核对问卷信息和评分条件。":"可结合本次回答与审核医生沟通。此分数仅供健康管理参考。";
         }
         rule.put("reminderRule",reminder);
         rule.put("reviewerId",actor.id());

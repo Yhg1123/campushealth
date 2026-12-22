@@ -113,11 +113,9 @@ const identity = computed(() => props.conversation ? otherName(props.conversatio
 const canReply = computed(() => props.conversation?.status === '进行中' || (!isDoctor.value && props.conversation?.status === '待接诊'))
 const self = message => message.sender === (isDoctor.value ? '医生' : '学生')
 const senderName = message => message.sender === 'AI助手' ? '智能候诊助手' : self(message) ? '我' : identity.value
-const cleanPresetText = value => String(value||'').replace(/^课程模拟回答：\s*/,'').replace(/；不代表组员实际情况。$/,'').replace(/^课程模拟情景：\s*/,'').replace(/^课程模拟 · AI候诊示例（预置内容）\s*/,'').replace(/^课程模拟交接示例（预置内容，非实时AI生成）\s*/,'').replace(/^课程模拟记录，非真实诊疗。/,'系统整理的案例记录，不作为本人健康档案。').replace(/沟通主题：课程模拟 · /g,'沟通主题：')
-const displaySubject = item => item?.isSimulated ? String(item.subject||'').replace(/^课程模拟\s*·\s*/,'案例沟通 · ') : item?.subject
-const displaySummary = value => cleanPresetText(value)
+const displaySubject = item => item?.isSimulated ? '预置问诊 · '+item.subject : item?.subject
 function displayMessage(message) {
-  const content = cleanPresetText(message?.content)
+  const content = message?.content || ''
   return message?.sender === 'AI助手' ? content.replace(/^AI候诊参考[，,]/, '智能候诊参考，') : content
 }
 const visibleConversations = computed(() => {
@@ -200,10 +198,10 @@ async function submit() {
         </details>
         <div v-for="(m,i) in conversation.messages" :key="m.id||i" class="message" :class="{self:self(m),ai:m.sender==='AI助手'}">
           <span class="avatar" :class="m.sender==='医生'?'doctor':''"><UiIcon v-if="m.sender==='AI助手'" name="sparkles" :size="15"/><template v-else>{{initial(self(m)?currentUser.name:identity)}}</template></span>
-          <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><time>{{ m.at }}</time></div><AiReplyText v-if="m.sender==='AI助手'" class="bubble" :text="displayMessage(m)"/><p v-else class="bubble">{{ displayMessage(m) }}</p><small v-if="m.sender==='AI助手'" class="ai-message-source">{{m.model==='local-example'?'案例参考回复 · 需医生核实':'智能生成 · 待医生核实'}}</small></div>
+          <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><time>{{ m.at }}</time></div><AiReplyText v-if="m.sender==='AI助手'" class="bubble" :text="displayMessage(m)"/><p v-else class="bubble">{{ displayMessage(m) }}</p><small v-if="m.sender==='AI助手'" class="ai-message-source">{{m.model==='local-example'?'预置回复 · 需医生核实':'智能生成 · 待医生核实'}}</small></div>
         </div>
         <AiReplyProgress v-if="aiWaiting&&!isDoctor" :conversation="conversation" @content="progressContent"/>
-        <div v-if="conversation.summary" class="consultation-summary"><strong>病历摘要</strong><p>{{ displaySummary(conversation.summary) }}</p></div>
+        <div v-if="conversation.summary" class="consultation-summary"><strong>病历摘要</strong><p>{{ conversation.summary }}</p></div>
       </div>
       <button v-if="unseen||latestBelow" type="button" class="chat-latest" aria-label="回到最新消息" @click="scrollToLatest"><UiIcon name="chevron" :size="14"/>{{unseen?`${unseen} 条新消息`:'回到最新消息'}}</button>
       <span class="sr-only" role="status" aria-live="polite">{{unseen?`${unseen} 条新消息，可以点击回到最新消息查看`:''}}</span>

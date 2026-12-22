@@ -65,7 +65,7 @@ function toggle(rule){
 </script>
 <template>
   <div class="rule-library">
-    <section class="policy-info"><UiIcon name="shield" :size="21"/><div><strong>仅供校园健康管理与教学演示</strong>
+    <section class="policy-info"><UiIcon name="shield" :size="21"/><div><strong>仅供校园健康管理参考</strong>
       <p>自编评分未经临床验证。分值反映问卷自报情况，不用于疾病诊断、分诊或治疗决策。由指定医生审核后生成记录。</p></div>
     </section>
     <section class="panel">
@@ -109,7 +109,7 @@ function toggle(rule){
           <h3>触发与处理</h3><p>资料不全时提示补充。四维问卷按维度结果给出生活习惯建议，基础评分提供一般沟通提示。体检归档和计分问卷审核通过后生成病情预测复核任务，供医生核对体检指标、答卷及经授权的病史。停用后不再生成新任务或问卷风险提示，已有随访仍可处理。说明文字供复核使用，不直接作为医嘱发送。</p>
         </template>
         <template v-else-if="current.scoringMethod==='option-index-v1'">
-          <h3>基础评分 · 教学演示</h3><p>取题序最前的两道单选题。每题按（所选序号 − 1）÷（选项数 − 1）计算，序号从 1 开始。两题均值乘 100 后四舍五入。越靠后的选项分越高。</p>
+          <h3>基础评分</h3><p>取题序最前的两道单选题。每题按（所选序号 − 1）÷（选项数 − 1）计算，序号从 1 开始。两题均值乘 100 后四舍五入。越靠后的选项分越高。</p>
           <p>0–79 分为“持续关注”，80–100 分为“习惯较稳定”。不足两道、答案缺失或选项无效时不计算分值。调整题目或选项顺序前须重新核对计分方向。</p>
         </template>
         <p v-else>仅保存说明，不计算分值。启用后会替换同类型的基础评分规则。</p>
@@ -125,7 +125,7 @@ function toggle(rule){
             </section>
           </details>
         </template>
-        <h3>依据与限制</h3><p>{{current.sourceNote||'历史版本未单独登记依据，仅限原有教学用途。请在新版本中补充来源和限制。'}}</p>
+        <h3>依据与限制</h3><p>{{current.sourceNote||'历史版本未单独登记依据。请在新版本中补充来源和限制。'}}</p>
         <h3>复核要求</h3><p>{{current.reviewSteps||'核实问卷版本、必答项和选项含义，资料不足时退回补填。对结果存疑时由医生进一步核实。'}}</p>
         <template v-if="current.description"><h3>版本说明</h3><p>{{current.description}}</p><p v-if="current.revisionNote">{{current.revisionNote}}</p></template>
       </div>
@@ -135,7 +135,7 @@ function toggle(rule){
       <form class="protocol rule-form" id="rule-form" @submit.prevent="save">
         <label>规则名称<input required maxlength="160" v-model="editing.name"/></label>
         <label>规则类型<select :disabled="!!source" v-model="editing.type"><option>评级规则</option><option>风险提示</option></select></label>
-        <label v-if="editing.type==='评级规则'">计算方式<select v-model="editing.scoringMethod"><option value="none">仅保存说明，不计分</option><option value="option-index-v1">前两道单选题归一化（教学演示）</option></select></label>
+        <label v-if="editing.type==='评级规则'">计算方式<select v-model="editing.scoringMethod"><option value="none">仅保存说明，不计分</option><option value="option-index-v1">前两道单选题归一化</option></select></label>
         <p>{{policy(editing)}} 说明字段用于审核，不能改变算法或阈值。</p>
         <label>适用范围<textarea required v-model="editing.appliesTo" maxlength="300" placeholder="适用问卷、人群和排除情形"></textarea></label>
         <label>规则说明<textarea required v-model="editing.description" maxlength="2000" placeholder="输入数据、结果含义和使用限制"></textarea></label>

@@ -13,10 +13,10 @@ const assessment=s=>state.assessments.find(a=>a.submissionId===s.id&&a.studentId
    <button @click="$emit('open',s)">
     <span><b v-if="doctor">{{userName(s.studentId)}} · </b>{{s.surveySnapshot?.title||state.surveys.find(q=>q.id===s.surveyId)?.title||'历史问卷'}}</span>
     <StatusTag :value="s.status"/>
-    <small>{{s.createdAt}} · 第 {{s.version}} 版{{s.isSimulated?' · 案例资料':''}}</small>
+    <small>{{s.createdAt}} · 第 {{s.version}} 版{{s.isSimulated?' · 预置记录':''}}</small>
     <strong>{{doctor&&s.status==='待审核'?'审核答案':'查看回答'}}<UiIcon name="chevron" :size="14"/></strong>
    </button>
-   <p v-if="s.comment">审核意见　{{s.comment}}</p>
+   <p v-if="s.comment&&!s.isSimulated">审核意见　{{s.comment}}</p>
    <button v-if="!doctor&&assessment(s)" class="answer-risk" @click="navigate('assessments',{assessment:assessment(s).id})">查看本次健康评级与风险提示<UiIcon name="arrow" :size="15"/></button>
   </article>
   <p v-if="!items.length" class="empty-state">{{doctor?'暂无符合条件的问卷':'你还没有提交过问卷'}}</p>

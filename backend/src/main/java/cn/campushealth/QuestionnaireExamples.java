@@ -46,7 +46,7 @@ public class QuestionnaireExamples implements ApplicationRunner {
                 var result=lifestyle.calculate(questions,answers);var rule=db.object(result.get("rule"));
                 db.insert("health_assessments",map("id",assessment,"student_id",student,"submission_id",submission,"assessed_on",day.toString(),"score",result.get("score"),"level",result.get("level"),"rule_name",str(rule,"name")+" V1","explanation",result.get("explanation"),"status","模拟已归档","rule_snapshot",db.encode(rule),"input_snapshot",db.encode(answers),"question_snapshot",db.encode(questions),"dimensions_json",db.encode(result.get("dimensions"))));
                 db.insert("risk_predictions",map("id","CHFX_"+(wave+1)+"_"+student,"assessment_id",assessment,"student_id",student,"level",result.get("level"),"advice",result.get("advice"),"source_snapshot",db.encode(answers),"created_at",Timestamp.valueOf(day.atTime(10,0))));
-                db.insert("health_records",map("id","CHJK_"+(wave+1)+"_"+student,"student_id",student,"type","问卷评估","title","校园生活习惯四维自评（模拟）","record_date",day.toString(),"source_id",submission,"operator_name","系统模拟（课程示例）","summary","课程模拟问卷与评估，供演示查看维度、建议及历史变化，不代表组员真实健康情况。"));count++;
+                db.insert("health_records",map("id","CHJK_"+(wave+1)+"_"+student,"student_id",student,"type","问卷评估","title","校园生活习惯四维自评（模拟）","record_date",day.toString(),"source_id",submission,"operator_name","系统模拟（课程示例）","summary","系统预置评估，不代表本人健康情况。"));count++;
                 // Simulated answers do not occupy submission_slots: students can still submit their own real answer.
             }
         }

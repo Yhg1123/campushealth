@@ -21,7 +21,7 @@ public class CampusServiceExamples implements ApplicationRunner {
         for(int day=0;day<days.size();day++)for(int part=0;part<2;part++){
             String from=part==0?"08:30":"14:00",to=part==0?"11:30":"16:30";
             if(db.count("SELECT COUNT(*) FROM exam_schedules WHERE hospital_id='H001' AND type_id='E001' AND exam_date=? AND start_time=? AND end_time=?",days.get(day).toString(),from,to)>0)continue;
-            db.insert("exam_schedules",map("id","CS_DEMO_"+day+"_"+part,"hospital_id","H001","type_id","E001","exam_date",days.get(day).toString(),"start_time",from,"end_time",to,"capacity",20,"reserved",0,"status","开放","doctor_id",doctorId,"checkin_location","校医院前台，具体检查地点按现场指引","notes","课程示例排班；请以管理员确认后的体检指引为准。"));
+            db.insert("exam_schedules",map("id","CS_DEMO_"+day+"_"+part,"hospital_id","H001","type_id","E001","exam_date",days.get(day).toString(),"start_time",from,"end_time",to,"capacity",20,"reserved",0,"status","开放","doctor_id",doctorId,"checkin_location","校医院前台，具体检查地点按现场指引","notes","请以管理员确认后的体检指引为准。"));
         }
         for(int member=1;member<=6;member++){
             String student="S00"+member;if(db.count("SELECT COUNT(*) FROM sys_users WHERE id=? AND role='student' AND enabled=TRUE",student)==0)continue;
@@ -31,10 +31,10 @@ public class CampusServiceExamples implements ApplicationRunner {
             db.insert("consultation_messages",map("consultation_id",consultation,"sender_id",doctorId,"sender_role","doctor","content","模拟回复：可结合自己的安排填写健康问卷，按需预约校内服务；持续不适时由专业人员进一步了解。","sent_at",Timestamp.valueOf(day.atTime(10,20))));
             db.insert("clinical_notes",map("consultation_id",consultation,"doctor_id",doctorId,"summary","系统生成的课程模拟摘要，示范校园健康咨询后的归档流程，未经医生实际诊疗。","created_at",Timestamp.valueOf(day.atTime(11,0))));
             db.insert("health_records",map("id","CNOTE_"+student,"student_id",student,"type","健康问诊","title","课程模拟 · 健康服务咨询归档","record_date",day.toString(),"source_id",consultation,"operator_name","系统模拟（课程示例）","summary","模拟咨询与归档记录，供查看完整服务历程，不代表真实病历。"));
-            if(member==2||member==3){var external=db.optional("SELECT id FROM hospitals WHERE service_kind='external' AND enabled=TRUE ORDER BY id LIMIT 1");if(external!=null)referrals.record(student,doctorId,"consultation",consultation,str(external,"id"),"课程模拟：演示已归档问诊后的院外进一步咨询流程，不代表实际诊疗建议。","模拟资料仅供查看信息结构。真实转诊须由医生结合实际情况填写就诊安排。",true,"系统模拟（课程示例）");}
+            if(member==2||member==3){var external=db.optional("SELECT id FROM hospitals WHERE service_kind='external' AND enabled=TRUE ORDER BY id LIMIT 1");if(external!=null)referrals.record(student,doctorId,"consultation",consultation,str(external,"id"),"预置转诊记录，不代表实际诊疗建议。","具体就诊安排请以医生意见为准。",true,"系统模拟（课程示例）");}
         }
         if(db.count("SELECT COUNT(*) FROM sys_users WHERE id='S002' AND role='student' AND enabled=TRUE")>0){
-            db.insert("exam_schedules",map("id","CS_DEMO_FULL","hospital_id","H001","type_id","E002","exam_date",days.get(0).toString(),"start_time","11:30","end_time","12:00","capacity",1,"reserved",1,"status","开放","doctor_id",doctorId,"checkin_location","校医院前台","notes","课程模拟：展示已满额状态。"));
+            db.insert("exam_schedules",map("id","CS_DEMO_FULL","hospital_id","H001","type_id","E002","exam_date",days.get(0).toString(),"start_time","11:30","end_time","12:00","capacity",1,"reserved",1,"status","开放","doctor_id",doctorId,"checkin_location","校医院前台","notes",""));
             numbers.insert(map("id","CYY_FULL","student_id","S002","schedule_id","CS_DEMO_FULL","status","已确认","created_at",now(),"is_simulated",true,"guide_snapshot",db.encode(guides.forSchedule("CS_DEMO_FULL"))));
             db.insert("appointment_slots",map("student_id","S002","schedule_id","CS_DEMO_FULL","appointment_id","CYY_FULL"));
         }

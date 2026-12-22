@@ -1,4 +1,5 @@
 <script setup>
+import {displayLabel} from '../preset-copy.mjs'
 import {computed,ref,watch} from 'vue'
 import {api} from '../api.mjs'
 import {state,role,currentUser,routeQuery,navigate,mutation,notify,refreshWorkspace,userName} from '../store'
@@ -132,7 +133,7 @@ async function process(){
       </article>
       <div v-if="!filtered.length" class="empty-state">
         <UiIcon name="shield" :size="29"/><h3>暂无{{filter==='全部'?'':filter}}记录</h3>
-        <p v-if="!records.length&&!keyword">仅使用本人已归档体检和已审核的计分问卷，预置案例不生成任务。</p>
+        <p v-if="!records.length&&!keyword">仅使用本人已归档的体检和已审核的计分问卷。</p>
         <button v-if="student&&!records.length" class="link-button" @click="navigate('surveys')">查看健康问卷 →</button>
       </div>
       <DataPager v-if="filtered.length>6" v-model:page="page" :total="filtered.length"/>
@@ -161,7 +162,7 @@ async function process(){
         <p v-if="admin">当前由{{selected.doctorName}}医生负责。仅可转交给本次体检归档或问卷审核的其他在用医生。管理页不展示病史与随访正文。</p>
         <details v-if="!student||detail.evidence" class="review-rule">
           <summary>评估规则 · {{detail.rule.reminder.name}} V{{detail.rule.reminder.version}}</summary>
-          <p>{{detail.rule.method}} · {{detail.rule.reminder.description}}</p>
+          <p>{{detail.rule.method}} · {{displayLabel(detail.rule.reminder.description)}}</p>
           <p v-for="field in ['measurements','pressure','bmi','report','survey','history']" :key="field">{{detail.rule[field]}}</p>
           <p v-if="detail.rule.reminder.reviewSteps">复核要求 · {{detail.rule.reminder.reviewSteps}}</p>
           <a v-for="s in detail.rule.sources" :key="s.url" :href="s.url" target="_blank" rel="noopener noreferrer">{{s.title}} ↗</a>

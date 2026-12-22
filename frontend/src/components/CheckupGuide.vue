@@ -32,7 +32,7 @@ function viewResult(){navigate('records',{student:props.appointment.studentId,so
 </script>
 <template>
  <section class="panel checkup-guide" aria-label="体检服务指引">
-  <div class="panel-head"><div><span class="guide-eyebrow">到场准备</span><h2>{{preview?'本次体检服务安排':role==='student'?'我的体检指引':'体检服务指引'}}</h2><p>{{appointment?'预约编号 '+appointment.appointmentNumber:'预约前先了解安排'}}<span v-if="appointment"> · {{appointment.guide?'预约时保存的服务说明':'按现行服务说明展示'}}</span></p></div><span v-if="appointment?.isSimulated" class="simulation-pill">案例资料</span><StatusTag v-if="appointment" :value="appointment.status"/><span v-else class="soft-icon"><UiIcon name="hospital"/></span></div>
+  <div class="panel-head"><div><span class="guide-eyebrow">到场准备</span><h2>{{preview?'本次体检服务安排':role==='student'?'我的体检指引':'体检服务指引'}}</h2><p>{{appointment?'预约编号 '+appointment.appointmentNumber:'预约前先了解安排'}}<span v-if="appointment"> · {{appointment.guide?'预约时保存的服务说明':'按现行服务说明展示'}}</span></p></div><span v-if="appointment?.isSimulated" class="simulation-pill">预置记录</span><StatusTag v-if="appointment" :value="appointment.status"/><span v-else class="soft-icon"><UiIcon name="hospital"/></span></div>
   <div v-if="appointment" class="guide-status" :class="{cancelled:['已取消','已拒绝','已过期','未到检','已改期'].includes(appointment.status)}" role="status"><UiIcon :name="appointment.status==='已完成'?'check':'info'" :size="18"/><div><strong>{{heading}}</strong>
     <p v-if="appointment.reason">{{appointment.reason}}</p>
     <p v-else-if="appointment.status==='已确认'&&appointment.arrivedAt">到场核验时间 {{appointment.arrivedAt}}</p>

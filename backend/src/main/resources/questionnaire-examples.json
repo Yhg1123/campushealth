@@ -1,7 +1,7 @@
 {
   "lifestyle": {
     "title": "校园生活习惯四维自评",
-    "description": "回顾最近7天的睡眠、活动、饮食与压力恢复。约4分钟完成；使用自编生活习惯规则，不属于临床诊断量表。示例记录均为课程模拟，不代表组员真实健康情况。",
+    "description": "回顾最近7天的睡眠、活动、饮食与压力恢复。约4分钟完成；使用自编生活习惯规则，不属于临床诊断量表。",
     "assessmentEnabled": true,
     "assessmentMethod": "campus-lifestyle-v1",
     "questions": [

@@ -44,7 +44,7 @@ async function retry(){busy.value=true;try{await retryAssistant(props.conversati
     <div class="chat-heading-name">
      <h2>{{identity}}</h2>
      <StatusTag :value="conversation.status"/>
-     <span v-if="conversation.isSimulated" class="simulation-pill" title="这条案例资料用于参考，属于系统整理的示例。">案例资料</span>
+     <span v-if="conversation.isSimulated" class="simulation-pill" title="系统预置问诊，不代表本人健康情况。">预置记录</span>
      <DoctorVisitStatus v-else-if="!doctor&&conversation.doctorId&&active" class="chat-visit" compact :doctor-id="conversation.doctorId"/>
      <span v-else-if="doctor&&active&&ai.enabled&&!ai.doctorOnline&&!conversation.aiBrief?.text" class="chat-assistant-active">智能候诊中</span>
     </div>
@@ -64,5 +64,5 @@ async function retry(){busy.value=true;try{await retryAssistant(props.conversati
  </header>
  <div v-if="!doctor&&active&&ai.enabled&&handoffWaiting" class="chat-handoff-note" role="status">交接摘要已整理，请等待医生或继续补充新情况。</div>
   <div v-if="error&&active&&!conversation.isSimulated" class="assistant-error" role="alert"><strong>智能回复失败</strong><span>{{error}} {{failureGuidance}}</span><TableAction v-if="!doctor&&ai.enabled&&ai.attempts<3" :disabled="busy" @click="retry" icon="sparkles" tone="neutral">重试智能回复</TableAction></div>
-  <RecordDrawer v-if="briefOpen&&doctor" title="智能交接摘要" :subtitle="conversation.aiBrief?.example?'系统整理的案例资料 · 供医生核对':'深度求索 自动整理 · 尚未经医生审核'" @close="briefOpen=false"><div class="assistant-brief"><h3>接诊参考</h3><p>{{conversation.aiBrief.text.replace(/^课程模拟交接示例（预置内容，非实时AI生成）\n?/,'')}}</p><small>{{conversation.aiBrief.at}} · {{conversation.aiBrief.example?'系统整理的案例资料，供医生核对后完善正式记录。':stale?'有新消息，请结合完整对话核对或重新生成摘要。':'请核实学生原始信息后，再形成正式病历。'}}</small></div></RecordDrawer>
+  <RecordDrawer v-if="briefOpen&&doctor" title="智能交接摘要" :subtitle="conversation.aiBrief?.example?'系统预置记录 · 供医生核对':'深度求索 自动整理 · 尚未经医生审核'" @close="briefOpen=false"><div class="assistant-brief"><h3>接诊参考</h3><p>{{conversation.aiBrief.text}}</p><small>{{conversation.aiBrief.at}} · {{conversation.aiBrief.example?'预置摘要，未经医生核实。':stale?'有新消息，请结合完整对话核对或重新生成摘要。':'请核实学生原始信息后，再形成正式病历。'}}</small></div></RecordDrawer>
 </template>

@@ -244,7 +244,7 @@ async function save() {
         <label class="flag"><input v-model="draft.assessmentEnabled" type="checkbox"/>审核后生成健康评估</label>
         <template v-if="draft.assessmentEnabled">
           <label>评估方式<select v-model="draft.assessmentMethod" data-field="method">
-            <option value="legacy">基础评分（教学演示）</option>
+            <option value="legacy">基础评分</option>
             <option value="campus-lifestyle-v1">四维生活习惯自评</option>
           </select></label>
           <div v-if="fourDimensions(draft)" class="coverage">
@@ -254,7 +254,7 @@ async function save() {
             </div>
             <p class="hint">仅必答单选题计分。四个维度各占 25%，请逐项核对分值，分数越高表示习惯越稳定。</p>
           </div>
-          <p v-else class="hint">按前两道单选题的选项顺序计分。请核对题序和选项方向，仅供教学演示。</p>
+          <p v-else class="hint">按前两道单选题的选项顺序计分。请核对题序和选项方向，评分仅供健康管理参考。</p>
         </template>
         <p class="hint">保存后回到列表发布。发布后题目锁定，后续修改需创建新版本。</p>
       </div>
