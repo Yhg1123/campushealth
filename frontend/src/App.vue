@@ -9,6 +9,7 @@ import StudentPages from './pages/StudentPages.vue'
 import DoctorPages from './pages/DoctorPages.vue'
 import AdminPages from './pages/AdminPages.vue'
 import AccountSecurity from './components/AccountSecurity.vue'
+import ServiceHelp from './components/ServiceHelp.vue'
 import SidebarAccount from './components/SidebarAccount.vue'
 import SidebarNavigation from './components/SidebarNavigation.vue'
 import AccountHome from './mobile/AccountHome.vue'
@@ -34,10 +35,13 @@ function requestLogout(){
   const message=role.value==='admin'?'退出后需要重新登录。':'退出后需要重新登录，未发送的问诊草稿会清空。'
   confirmAction('退出登录',message,logout,'确认退出')
 }
-function help(){mobileMenu.value=false;openForm({title:'校园健康服务帮助',description:role.value==='student'?'在体检预约中选择医院和时段，提交后可在“我的预约”查看进度。健康问诊由医生接诊后继续沟通；体检、问诊及评估记录可在健康档案查看。':doctorH5.value?'在工作台签到后，学生可以看到你的接诊地点与时间。在“我的”可切换线上接诊状态、查看签到记录和修改密码。线上状态与线下签到分别管理。':'通过左侧导航处理当前角色的健康服务。操作前请核对人员、时间及记录状态；档案与历史记录保留原始来源。账号问题可由管理员重置密码。',submitText:'知道了',onSubmit:()=>{}})}
+function help(){
+  mobileMenu.value=false
+  openForm({title:'校园健康服务帮助',fields:[{type:'serviceHelp'}]})
+}
 function nav(page){navigate(page);mobileMenu.value=false}
 let previousFocus
-watch(()=>modal.open,async open=>{if(open){previousFocus=document.activeElement;await nextTick();document.querySelector('.modal .consultation-facts button,.modal input,.modal textarea,.modal select,.modal .btn-primary')?.focus()}else previousFocus?.focus?.()})
+watch(()=>modal.open,async open=>{if(open){previousFocus=document.activeElement;await nextTick();document.querySelector('.modal .help-topic,.modal .consultation-facts button,.modal input,.modal textarea,.modal select,.modal .btn-primary')?.focus()}else previousFocus?.focus?.()})
 // 功能模块 · 前端表单与数据展示组件优化
 const examEntry = ref(null)
 function dismissModal() {
@@ -76,6 +80,7 @@ function dialogKeys(event){if(event.key==='Escape')dismissModal();if(event.key==
   <AccountSecurity v-if="passwordOpen" @close="passwordOpen=false"/><DataManager v-model="dataTools"/><div v-if="storageStatus.error" class="storage-warning" role="alert"><span>{{storageStatus.error}}</span><button v-if="role==='admin'" class="btn btn-small" @click="exportDemoBackup">导出业务数据</button><button v-if="!storageStatus.blocked" class="btn btn-small" @click="retryPersistence">重试连接</button></div><div v-if="toast" class="toast" role="status"><UiIcon name="check" :size="18"/>{{toast}}</div>
   <div v-if="modal.open" class="modal-backdrop" @click.self="dismissModal"><section class="modal" :class="{'exam-modal':modal.fields[0]?.type==='examEntry','archive-modal':modal.fields[0]?.type==='consultationFacts'}" role="dialog" aria-modal="true" aria-labelledby="modal-title" @keydown="dialogKeys"><div class="modal-heading"><h2 id="modal-title">{{modal.title}}</h2><button class="icon-button" aria-label="关闭对话框" @click="dismissModal"><UiIcon name="close"/></button></div><p v-if="modal.description" class="modal-description">{{modal.description}}</p>
     <ExamEntry v-if="modal.fields[0]?.type==='examEntry'" ref="examEntry" :appointment="modal.values.appointment" :earliest="modal.values.earliest" :today="modal.values.today" @close="closeModal"/>
+    <ServiceHelp v-else-if="modal.fields[0]?.type==='serviceHelp' && role" :role="role" :page="currentPage" :mobile="studentH5||doctorH5" @close="closeModal"/>
     <form v-else @submit.prevent="submitModal"><div class="modal-fields">
     <template v-for="f in visibleModalFields" :key="f.key">
       <ConsultationFacts v-if="f.type==='consultationFacts'" v-model="modal.values[f.key]" :field="f" :disabled="modal.busy"/>

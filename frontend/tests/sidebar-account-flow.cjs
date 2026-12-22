@@ -25,6 +25,20 @@ module.exports=async({pages,output,mark})=>{
   })
   assert.ok(await fits(),role+' 账号区与业务导航不能重叠')
   await sidebar.screenshot({path:path.join(output,'server-sidebar-account-'+role+'.png')})
+  await action('使用帮助').click()
+  const help=page.getByRole('dialog',{name:'校园健康服务帮助'})
+  const firstTopic={student:'怎么找医生、预约体检？',doctor:'怎么确认预约、核验学生到场？',admin:'怎么创建账号、分配医生和科室？'}
+  assert.equal(await help.locator('[aria-expanded=true]').innerText(),firstTopic[role])
+  for(const other of Object.keys(firstTopic).filter(key=>key!==role)){
+    assert.equal(await help.getByText(firstTopic[other],{exact:true}).count(),0)
+  }
+  await help.getByRole('button',{name:/怎么修改密码/}).press('Enter')
+  assert.equal(await help.locator('ol:visible').count(),1)
+  assert.match(await help.locator('ol:visible').innerText(),/左侧栏底部/)
+  await page.keyboard.press('Escape')
+  await help.waitFor({state:'hidden'})
+  assert.equal(await action('使用帮助').evaluate(button=>document.activeElement===button),true)
+  assert.equal(page.url(),address)
   await action('退出登录').click()
   await page.getByRole('dialog').getByRole('button',{name:'取消',exact:true}).click()
   await page.getByRole('dialog').waitFor({state:'hidden'})
@@ -42,4 +56,5 @@ module.exports=async({pages,output,mark})=>{
   assert.equal(page.url(),address)
  }
  mark('学生、医生和管理员共用左栏账号入口，短屏收起可改密、取消退出保留原页面')
+ mark('使用帮助按角色展示，键盘切换问题和关闭后保留原页与焦点')
 }

@@ -106,6 +106,14 @@ async function fill(label,value){await page.getByRole('dialog').getByLabel(label
  const menus={student:['健康首页','找医生','体检预约','健康问诊','健康档案','健康问卷','评级与风险提示','个人资料'],doctor:['医生工作台','签到与签退','问诊处理','问卷审核','体检预约','体检结果录入','授权健康档案'],admin:['管理概览','人员与账号','医生管理','校医院科室','体检类型','体检排班','预约管理','问诊管理','健康档案','问卷管理','评估规则','评级与风险记录','活动与海报','操作日志']}
  for(const role of Object.keys(menus)){page=pages[role];await page.setViewportSize({width:1440,height:1024});for(const name of menus[role]){await nav(name);assert.ok((await page.locator('.content').innerText()).length>25);const screenId=await page.locator('.app-shell').getAttribute('data-page');
  const pageLabel=(role==='student'?'学生':role)+name
+ if(role==='doctor'&&screenId==='results'){
+   await page.getByRole('button',{name:'使用帮助',exact:true}).click()
+   const help=page.getByRole('dialog',{name:'校园健康服务帮助'})
+   assert.match(await help.locator('[aria-expanded=true]').innerText(),/逐项登记体检结果/)
+   assert.match(await help.locator('ol:visible').innerText(),/待出报告/)
+   await help.screenshot({path:path.join(output,'server-help-results.png')})
+   await dialog('知道了')
+ }
  await checkSearchSpacing(page,pageLabel+'桌面')
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${role}/${name}桌面横向溢出`);await page.screenshot({path:path.join(output,`server-page-${role}-${screenId}.png`),fullPage:true});if(name===menus[role][0])await page.screenshot({path:path.join(output,`server-${role}-overview.png`),fullPage:true});await page.setViewportSize({width:390,height:844});
  await checkSearchSpacing(page,pageLabel+'手机')
