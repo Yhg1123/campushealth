@@ -32,9 +32,10 @@ export function returnedSubmissionForVersion(submissions, surveyId, version) {
     return null
   }
   const latest = submissions
-    .filter(submission => submission && submission.surveyId === surveyId && submission.version === version && !submission.isSimulated)
-    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')) ||
-      String(b.id || '').localeCompare(String(a.id || '')))[0]
+    .map((submission, index) => ({ submission, index }))
+    .filter(({ submission }) => submission && submission.surveyId === surveyId && submission.version === version && !submission.isSimulated)
+    .sort((a, b) => String(b.submission.createdAt || '').localeCompare(String(a.submission.createdAt || '')) ||
+      a.index - b.index)[0]?.submission
   return latest?.status === '已退回' ? latest : null
 }
 
@@ -59,4 +60,26 @@ export function surveySeriesVersions(surveys, survey) {
     .filter(item => (item.seriesCode || item.id) === series)
     .sort((a, b) => Number(b.version) - Number(a.version) ||
       String(b.id || '').localeCompare(String(a.id || '')))
+}
+
+export function returnedAssessmentSubmission(submissions) {
+  if (!Array.isArray(submissions)) {
+    return null
+  }
+  const checked = new Set()
+  for (const submission of submissions) {
+    if (!submission || submission.isSimulated) {
+      continue
+    }
+    const key = `${submission.surveyId}:${submission.version}`
+    if (checked.has(key)) {
+      continue
+    }
+    checked.add(key)
+    const returned = returnedSubmissionForVersion(submissions, submission.surveyId, submission.version)
+    if (returned?.surveySnapshot?.assessmentEnabled) {
+      return returned
+    }
+  }
+  return null
 }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { moveQuestion, isAnswered, missingRequiredQuestions, returnedSubmissionForVersion, answersForQuestions, surveySeriesVersions } from '../src/survey-utils.mjs'
+import { moveQuestion, isAnswered, missingRequiredQuestions, returnedSubmissionForVersion, answersForQuestions, surveySeriesVersions, returnedAssessmentSubmission } from '../src/survey-utils.mjs'
 
 test('题目上移和下移会改变顺序并保留题目内容', () => {
   const questions = [
@@ -71,6 +71,15 @@ test('只把最新一次真实提交为已退回的记录作为可修改提交',
   assert.equal(returnedSubmissionForVersion([{ ...returned, version: 3 }], 'WJ1', 2), null)
 })
 
+test('同一分钟内按服务端返回顺序判断最新提交', () => {
+  const base = { surveyId: 'WJ', version: 2, createdAt: '2026-12-22 09:40' }
+  const returned = { ...base, id: 'TJ1', status: '已退回' }
+  const pending = { ...base, id: 'TJ2', status: '待审核' }
+
+  assert.equal(returnedSubmissionForVersion([pending, returned], 'WJ', 2), null)
+  assert.equal(returnedSubmissionForVersion([returned], 'WJ', 2)?.id, 'TJ1')
+})
+
 test('退回问卷重新填写时带入上次答案并复制多选数组', () => {
   const questions = [
     { id: 'q1', type: '多选' },
@@ -99,4 +108,18 @@ test('版本历史只包含同一问卷系列并按版本倒序', () => {
   const single = [{ id: 'Z1', version: 1 }]
   assert.deepEqual(surveySeriesVersions(single, single[0]).map(item => item.id), ['Z1'])
   assert.deepEqual(surveySeriesVersions(null, single[0]), [])
+})
+
+test('评估页只提示最新提交仍为已退回的评估问卷', () => {
+  const surveySnapshot = { assessmentEnabled: true }
+  const base = { surveyId: 'WJ', version: 2, surveySnapshot }
+  const returned = { ...base, id: 'TJ1', status: '已退回', createdAt: '2026-12-22 09:00' }
+  const pending = { ...base, id: 'TJ2', status: '待审核', createdAt: '2026-12-22 09:30' }
+  const approved = { ...base, id: 'TJ3', status: '已通过', createdAt: '2026-12-22 10:00' }
+
+  assert.equal(returnedAssessmentSubmission([returned])?.id, 'TJ1')
+  assert.equal(returnedAssessmentSubmission([pending, returned]), null)
+  assert.equal(returnedAssessmentSubmission([approved, returned]), null)
+  assert.equal(returnedAssessmentSubmission([{ ...returned, isSimulated: true }]), null)
+  assert.equal(returnedAssessmentSubmission([{ ...returned, surveySnapshot: { assessmentEnabled: false } }]), null)
 })

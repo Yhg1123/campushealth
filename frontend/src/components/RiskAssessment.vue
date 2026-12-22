@@ -4,6 +4,7 @@ import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'
 import HealthyRecipes from './HealthyRecipes.vue'
 import {state,currentUser,routeQuery,navigate,userName,aiStatus,explainAssessment,openForm,confirmAction} from '../store'
+import {returnedAssessmentSubmission} from '../survey-utils.mjs'
 const HealthProfile3D=defineAsyncComponent(()=>import('./HealthProfile3D.vue'))
 const emit=defineEmits(['consult'])
 const historyKind=ref('all'),selectedId=ref(''),activeDimensionId=ref('')
@@ -12,7 +13,7 @@ const selected=computed(()=>routeQuery.value.assessment?entries.value.find(a=>a.
 const history=computed(()=>entries.value.filter(a=>historyKind.value==='all'||(historyKind.value==='simulated'?a.isSimulated:!a.isSimulated)))
 const mySubmissions=computed(()=>state.submissions.filter(s=>s.studentId===currentUser.value.id))
 const pending=computed(()=>mySubmissions.value.filter(s=>!s.isSimulated&&s.status==='待审核'&&s.surveySnapshot?.assessmentEnabled))
-const returned=computed(()=>mySubmissions.value.find(s=>!s.isSimulated&&s.status==='已退回'&&s.surveySnapshot?.assessmentEnabled))
+const returned=computed(()=>returnedAssessmentSubmission(mySubmissions.value))
 const available=computed(()=>state.surveys.find(s=>s.status==='已发布'&&s.assessmentMethod==='campus-lifestyle-v1'&&s.start<=state.serverDate&&s.end>=state.serverDate&&!mySubmissions.value.some(v=>v.surveyId===s.id&&!v.isSimulated&&['待审核','已通过'].includes(v.status))))
 const dimensions=computed(()=>selected.value?.dimensions||[])
 const incomplete=computed(()=>selected.value?.score==null||dimensions.value.some(d=>d.score==null))
