@@ -26,7 +26,7 @@ const answersSurvey=ref('')
 const clinicKind=ref('campus')
 const page=ref(1),search=ref(''),filterRole=ref(''),statusFilter=ref(''),editor=ref(null)
 const titles={predictions:'病情预测管理',overview:'管理概览',users:'人员与账号',doctors:'医生管理',hospitals:'校医院科室',types:'体检类型',schedules:'体检排班',appointments:'预约管理',consultations:'问诊管理',records:'健康档案',surveys:'问卷管理',rules:'评估规则',assessments:'评级与风险记录',banners:'活动与海报',audit:'操作日志'}
-const descriptions={predictions:'管理复核任务、核对规则版本，跟进待处理的随访。',overview:'集中查看校园健康服务，关注每一项待办与进展。',users:'学生可自行注册。医生和管理员账号请通过“新增账号”创建并分配。',doctors:'分配校内接诊科室，关联外聘医生的来源医院，查看排班和预约。',hospitals:'管理校内接诊科室，维护外聘医生和转诊所需的院外协作机构。',types:'配置检查内容、准备要求与到场流程，供学生预约时查看。',schedules:'关联科室、体检类型、负责医生和报到地点，发布清晰的体检安排。',appointments:'处理预约确认与取消，保持排班名额与预约状态一致。',consultations:'查看健康问诊与负责关系，保留沟通和病历历史。',records:'按学生查看健康记录，追溯体检、问诊与评估来源。',surveys:'编排问卷、维护发布版本，跟踪学生填写与审核进度。',rules:'维护生活习惯评估规则与版本，让每次计算依据清晰可查。',assessments:'查看评级、风险提示、来源提交及使用的规则版本。',banners:'管理学生首页的活动入口和登录页的公开轮播海报。',audit:'按操作人、操作类型或详情查找记录，核对操作时间与处理结果。'}
+const descriptions={predictions:'管理复核任务、核对规则版本，跟进待处理的随访。',overview:'集中查看校园健康服务，关注每一项待办与进展。',users:'学生可自行注册。医生和管理员账号请通过“新增账号”创建并分配。',doctors:'分配校内接诊科室，关联外聘医生的来源医院，查看排班和预约。',hospitals:'管理校内接诊科室，维护外聘医生和转诊所需的院外协作机构。',types:'配置检查内容、准备要求与到场流程，供学生预约时查看。',schedules:'关联科室、体检类型、负责医生和报到地点，发布清晰的体检安排。',appointments:'处理预约确认与取消，保持排班名额与预约状态一致。',consultations:'查看健康问诊与负责关系，保留沟通和病历历史。',records:'按学生查看健康记录，追溯体检、问诊与评估来源。',surveys:'编排问卷、维护发布版本，跟踪学生填写与审核进度。',rules:'维护生活习惯评估规则与版本，让每次计算依据清晰可查。',assessments:'查看健康评级、风险提示和规则版本，可在详情中查阅原始问卷。',banners:'管理学生首页的活动入口和登录页的公开轮播海报。',audit:'按操作人、操作类型或详情查找记录，核对操作时间与处理结果。'}
 watch(currentPage,()=>{clinicKind.value='campus';page.value=1;search.value='';filterRole.value='';statusFilter.value=''})
 watch([search,filterRole,statusFilter],()=>page.value=1)
 // 【前端】【后台管理】各资源的列表字段和表单配置，实际写入由 editEntity 发起。
@@ -39,7 +39,7 @@ const config=computed(()=>({
  rules:{key:'rules',singular:'评估规则',prefix:'R',columns:[['name','规则名称'],['type','规则类型'],['version','版本'],['description','规则说明'],['appliesTo','适用范围'],['sourceNote','依据与来源'],['reviewSteps','复核步骤'],['revisionNote','变更说明'],['enabled','状态']]},
  appointments:{key:'appointments',singular:'预约',columns:[['appointmentNumber','预约编号'],['studentId','学生'],['scheduleId','体检安排'],['createdAt','提交时间'],['status','预约状态']]},
  consultations:{key:'consultations',singular:'问诊',columns:[['subject','问诊标题'],['studentId','学生'],['doctorId','负责医生'],['createdAt','发起时间'],['status','状态']]},
- assessments:{key:'assessments',singular:'评估记录',columns:[['studentId','学生'],['date','评估日期'],['score','参考分值'],['level','评估结果'],['rule','规则版本'],['submissionId','来源提交']]},
+ assessments:{key:'assessments',singular:'评估记录',columns:[['studentId','学生'],['date','评估日期'],['score','参考分值'],['level','评估结果'],['rule','规则版本']]},
  audit:{key:'logs',singular:'操作日志',columns:[['at','操作时间'],['operator','操作人'],['action','操作类型'],['detail','操作详情'],['result','处理结果']]}
 }[currentPage.value]))
 const rows=computed(()=>{const c=config.value;if(!c)return[]

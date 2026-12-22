@@ -644,6 +644,26 @@ assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await
  assert.equal(await page.evaluate(()=>localStorage.getItem('campus-health-demo-v1')),null)
  mark('个人资料紧凑布局、既往病史持久化、自我跟进记录及AI候诊主动授权')
  page=pages.admin
+ // 【前端测试】【健康评估】列表和 CSV 隐藏内部答卷编号，详情仍能打开同一份原始问卷。
+ await nav('评级与风险记录')
+ await page.reload()
+ const assessmentTable=page.getByRole('table').filter({hasText:'参考分值'})
+ const firstAssessment=assessmentTable.locator('tbody tr').first()
+ await firstAssessment.waitFor()
+ const assessmentHeaders=['学生','评估日期','参考分值','评估结果','规则版本']
+ assert.deepEqual(await assessmentTable.getByRole('columnheader').allTextContents(),[...assessmentHeaders,'操作'])
+ const originalId=(await snapshot()).assessments[0].submissionId
+ assert.ok(originalId && !(await assessmentTable.innerText()).includes(originalId))
+ const assessmentDownload=page.waitForEvent('download')
+ await page.locator('.heading-actions').getByRole('button',{name:'导出',exact:true}).click()
+ const assessmentCsv=await fs.readFile(await (await assessmentDownload).path(),'utf8')
+ assert.equal(assessmentCsv.trimStart().split(/\r?\n/)[0],assessmentHeaders.map(h=>'"'+h+'"').join(','))
+ assert.ok(!assessmentCsv.includes(originalId))
+ await page.screenshot({path:path.join(output,'server-assessment-list.png')})
+ await firstAssessment.getByRole('button',{name:'查看详情',exact:true}).click()
+ await page.getByRole('button',{name:'查看原始问卷',exact:true}).click()
+ await page.getByLabel('问卷回答详情',{exact:true}).getByText(originalId,{exact:false}).first().waitFor()
+ mark('管理员评级列表和导出隐藏来源提交编号，仍可从详情查看原始问卷')
  await nav('操作日志')
  const logTable=page.locator('.audit-table')
  await logTable.getByRole('columnheader',{name:'操作详情'}).waitFor()
