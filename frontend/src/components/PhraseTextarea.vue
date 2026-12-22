@@ -2,11 +2,13 @@
 import {computed, nextTick, ref, useId} from 'vue'
 import UiIcon from './UiIcon.vue'
 
-const props = defineProps({field: {type: Object, required: true}, disabled: Boolean})
+const props = defineProps({field: {type: Object, required: true}, disabled: Boolean, prefix:{type:String,default:''}})
 const value = defineModel({type: String, default: ''})
 const inputId = useId()
 const input = ref(null)
 const limit = computed(() => props.field.maxlength || 1000)
+const reserved = computed(() => props.prefix ? props.prefix.length + 1 : 0)
+const available = computed(() => limit.value - reserved.value)
 
 // 按整行识别常用语。医生改写过的句子作为手写内容保留。
 const options = computed(() => {
@@ -18,7 +20,7 @@ const options = computed(() => {
     const next = selected
       ? lines.filter((_, i) => i !== index).join('\n')
       : value.value + separator + text
-    return {label, text, selected, next, tooLong: next.length > limit.value}
+    return {label, text, selected, next, tooLong: !selected && next.length > available.value}
   })
 })
 async function toggle(option) {
@@ -34,8 +36,8 @@ async function toggle(option) {
   <div class="field phrase-field" :class="{wide: field.wide}">
     <div class="phrase-heading">
       <label :for="inputId">{{field.label}}<b v-if="field.required" class="required" aria-hidden="true"> *</b></label>
-      <span>常用语可多选，再点取消</span>
-      <span class="count">{{value.length}} / {{limit}}</span>
+      <span>{{field.phraseHint || '常用语可多选，再点取消'}}</span>
+      <span class="count">{{value.length + reserved}} / {{limit}}</span>
     </div>
     <div class="phrases" role="group" :aria-label="field.phraseLabel || field.label+'常用语'">
       <button v-for="option in options" :key="option.text" type="button"
@@ -45,14 +47,17 @@ async function toggle(option) {
         {{option.label}}
       </button>
     </div>
+    <div v-if="prefix" class="fact-preview" aria-label="归档时一并写入的问诊情况">{{prefix}}</div>
     <textarea :id="inputId" ref="input" v-model="value" :rows="field.rows || 3"
-      :placeholder="field.placeholder" :maxlength="limit" :required="field.required" :disabled="disabled"></textarea>
-    <small v-if="options.some(o => o.tooLong)" role="status">剩余字数不足，无法添加灰色的常用语。</small>
+      :placeholder="field.placeholder" :maxlength="available" :required="field.required" :disabled="disabled"></textarea>
+    <small v-if="value.length>available" role="alert" class="required">归档内容超出 {{value.length-available}} 字，请精简。</small>
+    <small v-else-if="options.some(o => o.tooLong)" role="status">剩余字数不足，无法添加灰色的常用语。</small>
   </div>
 </template>
 
 <style scoped>
 .phrase-field {min-width:0}
+.fact-preview {white-space:pre-line;overflow-wrap:anywhere;background:#f3f7fc;color:#354d6b;border-radius:8px;padding:8px 12px}
 .phrase-heading {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .phrase-heading span {color:#657994;font-size:12px}
 .count {margin-left:auto;font-variant-numeric:tabular-nums}

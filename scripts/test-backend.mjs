@@ -252,12 +252,43 @@ try{
  const checkedIn=(await d1.get()).appointments.find(a=>a.id===serviceBooking.id)
  assert.ok(checkedIn.checkedInAt&&checkedIn.noticeAt&&!checkedIn.arrivedAt)
  await d1.post(decision+'/result',{...serviceValues,version:checkedIn.version},409)
+ await d1.post(decision+'/result-draft',{version:checkedIn.version,height:170.5},409)
  await d1.post(decision+'/arrive',{version:checkedIn.version})
  await d1.post(decision+'/arrive',{version:serviceValues.version},409)
  const attended=(await serviceStudent.get()).appointments.find(a=>a.id===serviceBooking.id)
  assert.ok(attended.arrivedAt)
  await admin.post(decision+'/cancel',{version:attended.version,reason:'到场后取消'},409)
- await d1.post(decision+'/result',{...serviceValues,version:attended.version})
+ {
+  const draftPath=decision+'/result-draft'
+  const entry=await d1.get(draftPath)
+  assert.equal(entry.revision,0)
+  assert.ok(entry.items.some(it=>it.key==='oral'))
+  const partial={date:initial.serverDate,version:attended.version,height:170.5,draftRevision:0}
+  await d2.post(draftPath,partial,403)
+  await serviceStudent.request(draftPath,{expect:403})
+  await d1.post(draftPath,partial)
+  await d1.post(draftPath,partial,409)
+  const next={...partial,draftRevision:1,blood:'待出报告',visionLeft:'5.0',oral:'检查记录测试',pulse:76}
+  await d1.post(draftPath,next)
+  const restored=await d1.get(draftPath)
+  assert.equal(restored.revision,2)
+  assert.equal(restored.data.visionLeft,'5.0')
+  assert.equal((await d1.get()).appointments.find(a=>a.id===serviceBooking.id).hasExamDraft,true)
+  const unfinished=await serviceStudent.get()
+  assert.equal(unfinished.appointments.find(a=>a.id===serviceBooking.id).hasExamDraft,undefined)
+  assert.equal(unfinished.records.some(r=>r.sourceId===serviceBooking.id),false)
+  assert.equal(unfinished.appointments.find(a=>a.id===serviceBooking.id).status,'已确认')
+  assert.ok(!JSON.stringify(unfinished).includes('检查记录测试'))
+  const publish={...serviceValues,...next,draftRevision:2}
+  await d1.post(decision+'/result',publish,400)
+  publish.blood='已核对测试报告'
+  await d1.post(decision+'/result',{...publish,draftRevision:1},409)
+  await d1.post(decision+'/result',{...publish,pulse:-1},400)
+  await d1.post(decision+'/result',publish)
+  assert.equal((await d1.get()).appointments.find(a=>a.id===serviceBooking.id).hasExamDraft,false)
+  await d1.post(draftPath,{...partial,draftRevision:2},409)
+  mark('体检逐项暂存、本人续填、草稿隔离、待报告不能归档与并发版本校验')
+ }
  await serviceStudent.post('/appointments',{scheduleId:serviceSlot.id},409)
  assert.equal((await serviceStudent.get(apiSlot))[0].reserved,1)
  mark('核验到场后归档，已完成体检不可重复占用时段')
@@ -265,6 +296,7 @@ try{
  const serviceReport=completedService.records.find(r=>r.sourceId===serviceBooking.id)
  assert.ok(serviceReport.reportedAt>0)
  assert.equal(serviceReport.values.recommendConsultation,true)
+ assert.equal(serviceReport.values.findings.find(v=>v.key==='oral').value,'检查记录测试')
  assert.ok(!completedService.consultations.some(c=>c.examAppointmentId===serviceBooking.id))
  await s1.post('/consultations',reportRequest,400)
  const referralRequest={sourceType:'exam',sourceId:serviceBooking.id,hospitalId:'H002',reason:'服务验证',instructions:'服务验证'}

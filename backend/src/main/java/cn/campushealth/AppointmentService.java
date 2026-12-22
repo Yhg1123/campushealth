@@ -163,21 +163,66 @@ public class AppointmentService {
             auth.audit(null,"体检预约过期",id,reason+"，已释放名额");
         }
     }
-    double measure(Map<String,Object> request,String key,double min,double max){try{double n=Double.parseDouble(str(request,key));require(Double.isFinite(n)&&n>=min&&n<=max,key+" 超出允许范围。");return n;}catch(NumberFormatException e){throw new ApiException(400,key+" 必须为有效数值。");}}
-    // 功能模块 · 体检结果录入与健康档案管理开发
-    @Transactional public void result(Actor actor,String id,Map<String,Object> request){
+    // 功能模块 · 体检现场分项登记。暂存与归档使用同一预约锁及负责医生校验。
+    private Booking examBooking(Actor actor,String id){
         actor.require("doctor");
         var b=lockAppointment(id);
         checkDoctor(actor,b,true);
+        var a=b.row();
+        conflict("已确认".equals(a.get("status"))&&!bool(a.get("is_simulated")),"仅已确认且未归档的预约可以登记结果。");
+        return b;
+    }
+    private Map<String,Object> draft(Actor actor,String id){
+        var row=db.optional("SELECT doctor_id,revision,data_json FROM exam_result_drafts WHERE appointment_id=? FOR UPDATE",id);
+        if(row==null) return map("revision",0);
+        if(!actor.id().equals(row.get("doctor_id")))throw new ApiException(403,"仅登记医生可继续录入。");
+        return row;
+    }
+    private int checkRevision(Actor actor,String id,Map<String,Object> request){
+        int revision=((Number)draft(actor,id).get("revision")).intValue();
+        int expected=request.containsKey("draftRevision")?integer(request,"draftRevision",0,Integer.MAX_VALUE):0;
+        conflict(revision==expected,"其他窗口已更新登记内容，请重新打开后核对。");
+        return revision;
+    }
+    @Transactional public Object examDraft(Actor actor,String id){
+        var b=examBooking(actor,id);
+        conflict(b.row().get("arrived_at")!=null,"请先核验学生到场。");
+        var row=draft(actor,id);
+        String typeId=str(b.slot(),"type_id");
+        return map("items",ExamMeasurements.ITEMS,"required",ExamMeasurements.required(typeId),
+                "firstGroup",ExamMeasurements.firstGroup(typeId),"revision",row.get("revision"),
+                "version",b.row().get("version"),"data",db.decode(row.get("data_json")));
+    }
+    @Transactional public Object saveExamDraft(Actor actor,String id,Map<String,Object> request){
+        var b=examBooking(actor,id);
+        version(b.row(),request);
+        conflict(b.row().get("arrived_at")!=null,"请先核验学生到场。");
+        int revision=checkRevision(actor,id,request);
+        var data=ExamMeasurements.collect(request,str(b.slot(),"type_id"),str(b.slot(),"exam_date"),false);
+        if(revision==0){
+            db.insert("exam_result_drafts",map("appointment_id",id,"doctor_id",actor.id(),
+                    "revision",1,"data_json",db.encode(data),"updated_at",now()));
+            auth.audit(actor,"暂存体检登记",id);
+        }else{
+            db.update("UPDATE exam_result_drafts SET data_json=?,updated_at=?,revision=revision+1 WHERE appointment_id=?",
+                    db.encode(data),now(),id);
+        }
+        return map("revision",revision+1);
+    }
+    // 功能模块 · 体检结果录入与健康档案管理开发
+    @Transactional public void result(Actor actor,String id,Map<String,Object> request){
+        var b=examBooking(actor,id);
         var a=b.row();var s=b.slot();
         version(a,request);
-        conflict("已确认".equals(a.get("status"))&&!bool(a.get("is_simulated")),"只有已确认且尚未录入结果的预约可以归档。");
-        LocalDate date=LocalDate.parse(text(request,"date",10));require(!date.isAfter(today())&&!date.isBefore(LocalDate.parse(str(s,"exam_date"))),"测量日期不能晚于今天或早于预约体检日期。");
-        double height=measure(request,"height",50,250),weight=measure(request,"weight",10,300),systolic=measure(request,"systolic",40,260),diastolic=measure(request,"diastolic",20,200);require(systolic>diastolic,"收缩压必须大于舒张压。");String summary=text(request,"summary",4000);
+        var data=ExamMeasurements.collect(request,str(s,"type_id"),str(s,"exam_date"),true);
         conflict(a.get("arrived_at")!=null,"请先核验学生到场，再录入体检结果。");
-        db.insert("exam_results",map("appointment_id",id,"doctor_id",actor.id(),"measured_on",date.toString(),"height",height,"weight",weight,"systolic",systolic,"diastolic",diastolic,"summary",summary,"created_at",now()));
-        var metrics=map("height",height,"weight",weight,"systolic",systolic,"diastolic",diastolic);
-        if(bool(request.get("recommendConsultation")))metrics.put("recommendConsultation",true);
+        checkRevision(actor,id,request);
+        var metrics=ExamMeasurements.metrics(data);
+        String date=str(data,"date"),summary=str(data,"summary");
+        db.insert("exam_results",map("appointment_id",id,"doctor_id",actor.id(),"measured_on",date,
+                "height",data.get("height"),"weight",data.get("weight"),"systolic",data.get("systolic"),"diastolic",data.get("diastolic"),
+                "findings_json",db.encode(metrics.getOrDefault("findings",List.of())),"summary",summary,"created_at",now()));
+        db.update("DELETE FROM exam_result_drafts WHERE appointment_id=?",id);
         db.insert("health_records",map("id",id("JK"),"student_id",a.get("student_id"),"type","体检结果","title",(a.get("guide_snapshot")==null?db.one("SELECT name FROM exam_types WHERE id=?",s.get("type_id")).get("name"):db.object(db.decode(a.get("guide_snapshot"))).get("typeName")),"record_date",date.toString(),"source_id",id,"operator_name",actor.name(),"summary",summary,"values_json",db.encode(metrics)));
         db.update("UPDATE appointments SET status='已完成',exam_date=?,student_notice_at=?,doctor_notice_at=NULL,version=version+1 WHERE id=?",date.toString(),now(),id);
         // A completed appointment keeps its historical consumption but is no longer an active duplicate lock.

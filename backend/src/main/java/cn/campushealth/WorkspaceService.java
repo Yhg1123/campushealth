@@ -11,7 +11,7 @@ import static cn.campushealth.Database.*;
 public class WorkspaceService {
     final Database db;final DoctorPresence presence;final DoctorAttendance attendance;final PosterService posters;
     public WorkspaceService(Database db,DoctorPresence presence,DoctorAttendance attendance,PosterService posters){this.db=db;this.presence=presence;this.attendance=attendance;this.posters=posters;}
-    private static final Set<String> BOOLEAN_FIELDS = Set.of("enabled","assessmentEnabled","required","mustChangePassword","isSimulated","aiEnabled");
+    private static final Set<String> BOOLEAN_FIELDS = Set.of("enabled","assessmentEnabled","required","mustChangePassword","isSimulated","aiEnabled","hasExamDraft");
     private static final Set<String> JSON_FIELDS = Set.of("values","questionSnapshot","surveySnapshot","ruleSnapshot","inputSnapshot","guide","scoring","dimensions","hospitalSnapshot");
 
     // 同一次查询的列名与转换规则一致。直接生成接口字段，避免逐行复制列名和重复查找。
@@ -140,7 +140,10 @@ public class WorkspaceService {
         result.put("doctorAttendance",attendance.mine(actor));
         String appointmentScope=admin?"":student?" WHERE student_id=?":" WHERE schedule_id IN (SELECT id FROM exam_schedules WHERE hospital_id=? AND (doctor_id=? OR doctor_id IS NULL))";
         String notice=student?"student_notice_at":admin?"NULL":"IF((SELECT doctor_id FROM exam_schedules WHERE id=appointments.schedule_id) IS NOT NULL,doctor_notice_at,NULL)";
-        result.put("appointments",rows("SELECT id,appointment_number AS appointmentNumber,student_id AS studentId,schedule_id AS scheduleId,status,reason,checked_in_at AS checkedInAt,arrived_at AS arrivedAt,arrived_by AS arrivedBy,"+notice+" AS noticeAt,created_at AS createdAt,exam_date AS examDate,guide_snapshot AS guide,is_simulated AS isSimulated,(SELECT er.doctor_id FROM exam_results er WHERE er.appointment_id=appointments.id) AS resultDoctorId,version FROM appointments"+appointmentScope+" ORDER BY created_at DESC,id DESC",admin?new Object[]{}:student?new Object[]{actor.id()}:new Object[]{actor.hospitalId(),actor.id()}));
+        String draftFlag=actor.role().equals("doctor")
+                ?"EXISTS(SELECT 1 FROM exam_result_drafts draft WHERE draft.appointment_id=appointments.id AND draft.doctor_id=?) AS hasExamDraft,"
+                :"";
+        result.put("appointments",rows("SELECT "+draftFlag+"id,appointment_number AS appointmentNumber,student_id AS studentId,schedule_id AS scheduleId,status,reason,checked_in_at AS checkedInAt,arrived_at AS arrivedAt,arrived_by AS arrivedBy,"+notice+" AS noticeAt,created_at AS createdAt,exam_date AS examDate,guide_snapshot AS guide,is_simulated AS isSimulated,(SELECT er.doctor_id FROM exam_results er WHERE er.appointment_id=appointments.id) AS resultDoctorId,version FROM appointments"+appointmentScope+" ORDER BY created_at DESC,id DESC",admin?new Object[]{}:student?new Object[]{actor.id()}:new Object[]{actor.id(),actor.hospitalId(),actor.id()}));
         result.put("consultations",admin?consultations(actor,""):student?consultations(actor,"WHERE c.student_id=?",actor.id()):consultations(actor,"WHERE c.doctor_id=? OR (c.status='待接诊' AND c.doctor_id IS NULL)",actor.id()));
         String placeholders=allowed.isEmpty()?"'__none__'":String.join(",",Collections.nCopies(allowed.size(),"?"));
         result.put("records",rows("SELECT h.id,h.student_id AS studentId,h.type,h.title,h.record_date AS date,h.source_id AS sourceId,h.operator_name AS operator,h.summary,h.values_json AS `values`,UNIX_TIMESTAMP(er.created_at) AS reportedAt FROM health_records h LEFT JOIN exam_results er ON h.type='体检结果' AND er.appointment_id=h.source_id WHERE h.student_id IN ("+placeholders+") ORDER BY h.record_date DESC,reportedAt DESC,h.id DESC",allowed.toArray()));

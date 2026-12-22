@@ -28,6 +28,14 @@ public class BusinessController {
     @PostMapping("/appointments/{id}/arrive") public Object arrive(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.arrive(actor,id,body);return ok();}
     @PostMapping("/appointments/{id}/read") public Object readNotice(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.readNotice(actor,id,body);return ok();}
     @PostMapping("/appointments/{id}/cancel") public Object cancel(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.cancel(actor,id,body);return ok();}
+    @GetMapping("/appointments/{id}/result-draft")
+    public Object examDraft(@RequestAttribute Actor actor,@PathVariable String id) {
+        return appointments.examDraft(actor,id);
+    }
+    @PostMapping("/appointments/{id}/result-draft")
+    public Object saveExamDraft(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body) {
+        return appointments.saveExamDraft(actor,id,body);
+    }
     @PostMapping("/appointments/{id}/result") public Object result(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.result(actor,id,body);return ok();}
     @PostMapping("/consultations") public Object consultation(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return consultations.create(actor,body);}
     @PostMapping("/consultations/{id}/accept") public Object accept(@RequestAttribute Actor actor,@PathVariable String id){consultations.accept(actor,id);return ok();}

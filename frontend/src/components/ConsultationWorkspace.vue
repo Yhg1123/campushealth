@@ -1,4 +1,5 @@
 <script setup>
+import ExamFindings from './ExamFindings.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import AiReplyText from './AiReplyText.vue'
 import UiIcon from './UiIcon.vue'
@@ -193,11 +194,7 @@ async function submit() {
         <details v-if="linkedReport" :key="conversation.id" class="linked-report" @toggle="onScroll">
           <summary>查看体检报告 · {{ linkedReport.title }}（{{ linkedReport.date }}）</summary>
           <p>{{ linkedReport.summary }}</p>
-          <div v-if="linkedReport.values" class="report-metrics">
-            <span>身高 {{ linkedReport.values.height }} cm</span>
-            <span>体重 {{ linkedReport.values.weight }} kg</span>
-            <span>血压 {{ linkedReport.values.systolic }}/{{ linkedReport.values.diastolic }} mmHg</span>
-          </div>
+          <ExamFindings v-if="linkedReport.values" :values="linkedReport.values" compact/>
           <small v-if="linkedReport.values?.recommendConsultation">体检医生建议问诊</small>
           <button v-if="!isDoctor" type="button" class="btn btn-small" @click="navigate('records',{source:linkedReport.sourceId})">查看完整体检档案</button>
         </details>
@@ -237,6 +234,5 @@ async function submit() {
 .linked-report{max-width:680px;margin:0 auto 18px;background:white;border:1px solid #cbdff8;border-radius:12px;color:#26496c;font-size:14px;line-height:1.7;overflow-wrap:anywhere}
 .linked-report summary{cursor:pointer;padding:12px 16px;font-weight:600;color:#205bb0}
 .linked-report p{margin:0 16px 12px;white-space:pre-wrap}
-.report-metrics{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 16px 12px;font-size:13px}
 .linked-report small{display:block;margin:0 16px 12px;color:#177568}
 </style>

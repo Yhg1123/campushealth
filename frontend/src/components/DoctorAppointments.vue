@@ -60,7 +60,7 @@ function decide(row,action){
      <button class="btn btn-small btn-danger" @click="decide(row,'reject')">拒绝预约</button>
     </template>
     <button v-if="row.canArrive" class="btn btn-small btn-primary" @click="decide(row,'arrive')">核验到场</button>
-    <button v-if="row.stage==='ready'" class="btn btn-small btn-primary" @click="navigate('results',{appointment:row.a.id})">录入结果</button>
+    <button v-if="row.stage==='ready'" class="btn btn-small btn-primary" @click="navigate('results',{appointment:row.a.id})">{{row.a.hasExamDraft?'继续录入':'录入结果'}}</button>
     <button v-if="['已确认','已完成'].includes(row.a.status)&&state.authorizedStudentIds.includes(row.a.studentId)" class="btn btn-small"
      @click="navigate('records',{student:row.a.studentId,source:row.a.status==='已完成'?row.a.id:''})">健康档案</button>
    </div>

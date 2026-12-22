@@ -1,6 +1,7 @@
 <script setup>
 import {scheduleEnded} from '../booking-utils.mjs'
 import {examPhase} from '../appointment-utils.mjs'
+import {archiveSummary, describeFacts, factGroups, summaryLimit} from '../consultation-facts.mjs'
 import {useConversation} from '../use-conversation'
 import {ref,computed,watch} from 'vue'
 import UiIcon from '../components/UiIcon.vue'
@@ -14,7 +15,7 @@ import DoctorAppointments from '../components/DoctorAppointments.vue'
 import DoctorOverview from '../components/DoctorOverview.vue'
 import AnswerList from '../mobile/AnswerList.vue'
 import DoctorAttendance from '../components/DoctorAttendance.vue'
-import {currentUser,referralForm,reviewSubmissionApi,saveExamResult,generateAiDraft,aiStatus,state,currentPage,routeQuery,replacePageQuery,navigate,DEMO_DAY,demoDateLabel,userName,hospitalName,typeName,scheduleFor,notify,openForm,confirmAction,acceptConsultation,endConsultation,log,uniqueId,nowText} from '../store'
+import {currentUser,referralForm,reviewSubmissionApi,generateAiDraft,aiStatus,state,currentPage,routeQuery,replacePageQuery,navigate,DEMO_DAY,demoDateLabel,userName,hospitalName,typeName,scheduleFor,notify,openForm,confirmAction,acceptConsultation,endConsultation,log,uniqueId,nowText} from '../store'
 defineProps({mobile:Boolean})
 const titles={appointments:'体检预约',attendance:'签到与签退',overview:'医生工作台',consultations:'问诊处理',review:'问卷审核',results:'体检结果录入',records:'授权健康档案'}
 const descriptions={appointments:'处理本人排班的预约申请，核验到场后录入体检结果。',attendance:'发布到岗时间和接诊地点，让学生更方便找到你。',consultations:'及时接诊，认真回复，让每一次健康沟通都有回应。',review:'核对学生问卷答案，保留审核意见与评估依据。',results:'核对预约与学生信息，录入已完成体检的检查结果。',records:'查看授权范围内的学生健康记录，了解相关健康服务历史。'}
@@ -65,8 +66,9 @@ watch(currentPage,()=>{reviewDetail.value=null;reviewError.value=''})
 function accept(c){confirmAction('接诊确认',`接诊后，你将成为“${consultationTitle(c)}”的负责医生。`,async()=>{await acceptConsultation(c);selectConversation(c.id)},'确认接诊')}
 // 问诊归档常用语只补充处理意见，病历内容由负责医生核对后提交。
 const summaryField={
- key:'summary',label:'病历摘要与处理意见',type:'textarea',required:true,wide:true,maxlength:4000,
- placeholder:'请填写本次问诊的主要情况和处理意见，可选择上方常用语补充。',
+ key:'summary',label:'病历摘要与处理意见',type:'textarea',required:true,wide:true,maxlength:summaryLimit,
+ prefix:values=>describeFacts(values.facts),phraseHint:'处理建议可多选、可编辑',
+ placeholder:'填写主要情况和处理意见，已选的问诊情况会一并归档。',
  phraseLabel:'归档常用语',
  phrases:[
   {label:'记录变化',text:'请记录不适出现的时间、持续时长和变化情况。'},
@@ -81,16 +83,24 @@ function finish(c,draft){
  const reviewing=draft!==undefined
  openForm({
   title:reviewing?'审核智能摘要草稿':'结束问诊并归档',
-  description:reviewing?'请根据实际问诊核对内容，修正后再归档。智能生成的内容不能替代医生判断。':'结束后问诊仅可查看。请核对摘要和处理意见，归档后将同步至学生健康档案。',
-  fields:[{...summaryField,rows:reviewing?10:5}],values:{summary:draft??''},
+  description:reviewing?'请核对智能草稿，删除重复或与所选情况不符的内容后再归档。':'核对后归入学生健康档案，问诊将转为只读。',
+  fields:[{key:'facts',type:'consultationFacts',groups:factGroups},{...summaryField,rows:reviewing?7:4}],
+  values:{facts:{},summary:draft??''},
   submitText:reviewing?'确认摘要并归档':'结束并归档',
-  onSubmit:async v=>{await endConsultation(c,v.summary);selectConversation(c.id)}
+  onSubmit:async v=>{await endConsultation(c,archiveSummary(v.facts,v.summary));selectConversation(c.id)}
  })
 }
 function openReview(s){reviewDetail.value=s;reviewComment.value=s.comment||'';reviewError.value=''}
 // 功能模块 · 健康问卷审核与退回修改功能开发
 function review(approve){const s=reviewDetail.value;reviewError.value='';if(!s||s.status!=='待审核'){reviewError.value='该提交已经审核。';return}if(!approve&&!reviewComment.value.trim()){reviewError.value='退回时请填写审核意见。';return}confirmAction(approve?'确认通过审核':'确认退回问卷',approve?'服务端将按原问卷快照和当前有效评分规则生成评估。':'退回后保留历史回答，学生可重新填写。',async()=>{await reviewSubmissionApi(s,approve,reviewComment.value);reviewDetail.value=null},approve?'通过审核':'确认退回')}
-function recordResult(a){const copy={...a};openForm({title:'录入体检结果',description:`${userName(a.studentId)} · ${a.guide?.typeName||typeName(scheduleFor(a.scheduleId)?.typeId)} · ${a.appointmentNumber}。请确认学生已完成本次体检。`,fields:[{key:'height',label:'身高（cm）',type:'number',required:true,min:50,max:250},{key:'weight',label:'体重（kg）',type:'number',required:true,min:10,max:300},{key:'systolic',label:'收缩压（mmHg）',type:'number',required:true,min:40,max:260},{key:'diastolic',label:'舒张压（mmHg）',type:'number',required:true,min:20,max:200},{key:'date',label:'测量日期',type:'date',min:examDate(a),max:state.serverDate||DEMO_DAY,required:true,wide:true},{key:'summary',label:'检查摘要与说明',type:'textarea',required:true,wide:true},{key:'recommendConsultation',type:'checkbox',wide:true,label:'建议学生就本次报告咨询医生',hint:'只在报告中提示，学生可自行决定是否发起问诊。'}],values:{date:state.serverDate||DEMO_DAY},submitText:'保存结果并归档',onSubmit:v=>saveExamResult(copy,v)})}
+function recordResult(a){
+ openForm({
+  title:'录入体检结果',
+  description:[userName(a.studentId),a.guide?.typeName||typeName(scheduleFor(a.scheduleId)?.typeId),a.appointmentNumber].join(' · '),
+  fields:[{type:'examEntry'}],
+  values:{appointment:{...a},earliest:examDate(a),today:state.serverDate||DEMO_DAY}
+ })
+}
 function surveyTitle(id){return state.surveys.find(q=>q.id===id)?.title||'健康问卷'}
 function answerText(value){const clean=item=>String(item||'').replace(/^课程模拟回答：\s*/,'').replace(/；不代表组员实际情况。$/,'');return Array.isArray(value)?value.map(clean).join('、')||'未填写（选填）':value?clean(value):'未填写（选填）'}
 
@@ -129,7 +139,7 @@ function aiDraft(c){
    <strong v-if="resultGuide">{{userName(resultGuide.studentId)}} · {{typeName(scheduleFor(resultGuide.scheduleId)?.typeId)}}</strong>
    <span v-else role="status">未找到可查看的预约，请重新选择。</span>
   </div>
-  <div v-if="resultGuide&&phaseOf(resultGuide)==='ready'" class="exam-guide-nav"><button class="btn btn-primary" @click="recordResult(resultGuide)">录入本次体检结果</button></div>
+  <div v-if="resultGuide&&phaseOf(resultGuide)==='ready'" class="exam-guide-nav"><button class="btn btn-primary" @click="recordResult(resultGuide)">{{resultGuide.hasExamDraft?'继续录入本次体检结果':'录入本次体检结果'}}</button></div>
   <CheckupGuide v-if="resultGuide" :appointment="resultGuide" class="section-gap"/>
   <section class="panel">
    <div class="tabs exam-tabs" role="group" aria-label="体检进度">
@@ -141,14 +151,14 @@ function aiDraft(c){
     <header><strong>{{userName(a.studentId)}} · {{a.guide?.typeName||typeName(scheduleFor(a.scheduleId)?.typeId)}}</strong><StatusTag :value="a.status"/></header>
     <p>{{a.examDate||scheduleFor(a.scheduleId)?.date}}　{{a.appointmentNumber}}</p>
     <div><button class="btn" @click="navigate('results',{appointment:a.id,phase:examFilter})">服务安排</button>
-     <button v-if="phaseOf(a)==='ready'" class="btn btn-primary" @click="recordResult(a)">录入结果</button>
+     <button v-if="phaseOf(a)==='ready'" class="btn btn-primary" @click="recordResult(a)">{{a.hasExamDraft?'继续录入':'录入结果'}}</button>
      <button v-else-if="phaseOf(a)==='archived'" class="btn btn-soft" @click="navigate('records',{student:a.studentId,source:a.id})">健康档案</button>
      <button v-else-if="phaseOf(a)==='arrival'" class="btn btn-soft btn-small" @click="navigate('appointments',{appointment:a.id})">前往核验</button><small v-else>体检当天核验后可录入</small>
     </div>
    </article>
    <p v-if="!eligible.length" class="empty-state">暂无匹配的体检预约</p>
   </div>
-  <div v-else class="table-wrap"><table><thead><tr><th>学生</th><th>预约编号</th><th>体检类型</th><th>预约日期</th><th>状态</th><th>操作</th></tr></thead><tbody><tr v-for="a in eligible" :key="a.id"><td><strong>{{userName(a.studentId)}}</strong><small>{{state.users.find(u=>u.id===a.studentId)?.number}}</small></td><td>{{a.appointmentNumber}}</td><td>{{a.guide?.typeName||typeName(scheduleFor(a.scheduleId)?.typeId)}}</td><td>{{a.examDate||scheduleFor(a.scheduleId)?.date}}</td><td><StatusTag :value="a.status"/></td><td><div class="table-actions"><TableAction @click="navigate('results',{appointment:a.id,phase:examFilter})" icon="calendar">服务安排</TableAction><button v-if="phaseOf(a)==='ready'" class="btn btn-small btn-primary" @click="recordResult(a)">录入结果</button><TableAction v-else-if="phaseOf(a)==='archived'" @click="navigate('records',{student:a.studentId,source:a.id})" icon="folder">查看健康档案</TableAction><button v-else-if="phaseOf(a)==='arrival'" class="btn btn-soft btn-small" @click="navigate('appointments',{appointment:a.id})">前往核验</button><small v-else>体检当天核验后可录入</small></div></td></tr></tbody></table><div v-if="!eligible.length" class="empty-state"><UiIcon name="pulse" :size="36"/><h3>暂无匹配的体检预约</h3><p>可切换上方分类，或清除搜索条件查看其他安排。</p></div></div></section><div class="notice"><UiIcon name="shield" :size="17"/><p>录入前请核对学生身份与测量日期。保存结果会同步将预约置为“已完成”，并在学生健康档案中生成来源记录。如需进一步沟通，可在报告中建议问诊。院外转诊建议由接诊医生在病历归档后填写。</p></div></template>
+  <div v-else class="table-wrap"><table><thead><tr><th>学生</th><th>预约编号</th><th>体检类型</th><th>预约日期</th><th>状态</th><th>操作</th></tr></thead><tbody><tr v-for="a in eligible" :key="a.id"><td><strong>{{userName(a.studentId)}}</strong><small>{{state.users.find(u=>u.id===a.studentId)?.number}}</small></td><td>{{a.appointmentNumber}}</td><td>{{a.guide?.typeName||typeName(scheduleFor(a.scheduleId)?.typeId)}}</td><td>{{a.examDate||scheduleFor(a.scheduleId)?.date}}</td><td><StatusTag :value="a.status"/></td><td><div class="table-actions"><TableAction @click="navigate('results',{appointment:a.id,phase:examFilter})" icon="calendar">服务安排</TableAction><button v-if="phaseOf(a)==='ready'" class="btn btn-small btn-primary" @click="recordResult(a)">{{a.hasExamDraft?'继续录入':'录入结果'}}</button><TableAction v-else-if="phaseOf(a)==='archived'" @click="navigate('records',{student:a.studentId,source:a.id})" icon="folder">查看健康档案</TableAction><button v-else-if="phaseOf(a)==='arrival'" class="btn btn-soft btn-small" @click="navigate('appointments',{appointment:a.id})">前往核验</button><small v-else>体检当天核验后可录入</small></div></td></tr></tbody></table><div v-if="!eligible.length" class="empty-state"><UiIcon name="pulse" :size="36"/><h3>暂无匹配的体检预约</h3><p>可切换上方分类，或清除搜索条件查看其他安排。</p></div></div></section><div class="notice"><UiIcon name="shield" :size="17"/><p>录入前请核对学生身份与测量日期。保存结果会同步将预约置为“已完成”，并在学生健康档案中生成来源记录。如需进一步沟通，可在报告中建议问诊。院外转诊建议由接诊医生在病历归档后填写。</p></div></template>
  <HealthRecords v-else-if="currentPage==='records'"/>
 </template>
 
