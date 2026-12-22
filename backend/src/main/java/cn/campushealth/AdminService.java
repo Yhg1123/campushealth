@@ -56,6 +56,19 @@ public class AdminService {
                 String doctor=str(request,"doctorId"),location=str(request,"checkinLocation"),notes=str(request,"notes");require(location.length()<=240&&notes.length()<=1000,"报到地点或补充说明过长。");if(!doctor.isEmpty()&&(opening||prior==null||!doctor.equals(str(prior,"doctor_id")))){var assigned=db.one("SELECT role,enabled,hospital_id FROM sys_users WHERE id=? FOR UPDATE",doctor);require(str(assigned,"role").equals("doctor")&&bool(assigned.get("enabled"))&&hospital.equals(str(assigned,"hospital_id")),"负责医生必须是该医院已启用的医生。");}require(!str(request,"status").equals("开放")||!doctor.isEmpty(),"开放排班前请分配负责医生。");
                 String start=text(request,"start",5),end=text(request,"end",5),status=text(request,"status",16);LocalTime from=LocalTime.parse(start),to=LocalTime.parse(end);require(from.isBefore(to),"结束时间必须晚于开始时间。");require(Set.of("开放","关闭").contains(status),"排班状态无效。");LocalDate date=LocalDate.parse(text(request,"date",10));require(!status.equals("开放")||!date.isBefore(today()),"不能开放过去日期的排班。");int capacity=integer(request,"capacity",1,500),reserved=prior==null?0:((Number)prior.get("reserved")).intValue();require(capacity>=reserved,"总名额不能低于已占名额。");
                 if(prior!=null&&db.count("SELECT COUNT(*) FROM appointments WHERE schedule_id=?",id)>0)require(hospital.equals(str(prior,"hospital_id"))&&type.equals(str(prior,"type_id"))&&date.toString().equals(str(prior,"exam_date"))&&start.equals(str(prior,"start_time"))&&end.equals(str(prior,"end_time"))&&doctor.equals(str(prior,"doctor_id"))&&location.equals(str(prior,"checkin_location"))&&notes.equals(str(prior,"notes")),"已有预约的排班只能调整容量或关闭，医生、地点和时间等安排请另建新排班。");
+                // 已锁定负责医生。用当前读核对其他排班，首尾相接允许，关闭但仍有待办预约的时段也占用医生。
+                if(opening){
+                    var overlap=db.optional("""
+                        SELECT s.start_time,s.end_time FROM exam_schedules s
+                        WHERE s.doctor_id=? AND s.exam_date=? AND s.id<>?
+                          AND s.start_time<? AND s.end_time>?
+                          AND (s.status='开放' OR EXISTS (
+                              SELECT 1 FROM appointments a WHERE a.schedule_id=s.id AND a.status IN ('待确认','已确认')
+                          ))
+                        ORDER BY s.start_time LIMIT 1 FOR UPDATE
+                        """,doctor,date,id,end,start);
+                    if(overlap!=null) throw new ApiException(409,"医生排班时间冲突，"+date+" "+overlap.get("start_time")+"–"+overlap.get("end_time")+" 已有安排，请调整时间或更换医生。");
+                }
                 values.putAll(map("hospital_id",hospital,"type_id",type,"exam_date",date.toString(),"start_time",start,"end_time",end,"capacity",capacity,"reserved",reserved,"status",status,"doctor_id",doctor.isEmpty()?null:doctor,"checkin_location",location,"notes",notes));
             }
             case "rules"->{

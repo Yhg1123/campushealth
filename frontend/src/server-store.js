@@ -46,7 +46,7 @@ export function setRole(){notify('请退出当前账号，再登录其他身份�
 export async function retryPersistence(){try{await(role.value?refreshWorkspace():bootstrap());notify('已重新连接服务器。')}catch(error){notify(error.message)}}
 export const modal=reactive({open:false,title:'',description:'',fields:[],values:{},error:'',submitText:'保存',onSubmit:null,busy:false})
 export const visibleModalFields=computed(()=>modal.fields.filter(f=>!f.visible||f.visible(modal.values)))
-export function openForm({title,description='',fields=[],values={},submitText='保存',onSubmit}){Object.assign(modal,{open:true,title,description,fields,values:{...values},error:'',submitText,onSubmit})}
+export function openForm({title,description='',fields=[],values={},submitText='保存',onSubmit}){toast.value='';Object.assign(modal,{open:true,title,description,fields,values:{...values},error:'',submitText,onSubmit})}
 export function closeModal(){if(!modal.busy)modal.open=false}
 export async function submitModal(){if(modal.busy)return;for(const f of visibleModalFields.value){const value=modal.values[f.key];if((typeof f.required==='function'?f.required(modal.values):f.required)&&!String(value??'').trim()){modal.error=`请填写${f.label}`;return}if(f.type==='number'&&value!==''&&value!=null&&(!Number.isFinite(Number(value))||(f.min!=null&&Number(value)<Number(f.min))||(f.max!=null&&Number(value)>Number(f.max)))){modal.error=`${f.label}超出允许范围`;return}}
  modal.busy=true;try{const result=await modal.onSubmit?.(modal.values);if(result!==false)modal.open=false}catch(error){modal.error=error.message;if(error.status===409)await refreshWorkspace().catch(()=>{})}finally{modal.busy=false}}
@@ -61,6 +61,11 @@ export function log(){}
 export async function mutation(path,body,method='POST'){pendingRequests.value++;try{const result=await api(path,{method,body});await refreshWorkspace();return result}finally{pendingRequests.value--}}
 export async function bookSchedule(id){const result=await mutation('/appointments',{scheduleId:id});notify('预约已提交，等待负责医生或管理员确认。');return state.appointments.find(a=>a.id===result.id)}
 export async function cancelAppointment(ap,reason){await mutation(`/appointments/${ap.id}/cancel`,{reason,version:ap.version});notify('预约已取消，名额已释放。')}
+export async function rescheduleAppointment(ap,slot){
+ const result=await mutation('/appointments/'+ap.id+'/reschedule',{version:ap.version,scheduleId:slot.id,scheduleVersion:slot.version})
+ notify('改期成功，请等待新预约确认。')
+ return result
+}
 export async function appointmentAction(ap,action,reason){
  const messages={reject:'已拒绝预约，名额已释放。',arrive:'已核验到场，可以录入体检结果。','check-in':'报到成功，请等候现场医生核验。'}
  await mutation('/appointments/'+ap.id+'/'+action,{version:ap.version,reason})

@@ -1,9 +1,32 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {appointmentWindow} from '../src/appointment-utils.mjs'
+import {appointmentWindow,appointmentSteps,rescheduleChoices} from '../src/appointment-utils.mjs'
 import {checkupGuide} from '../src/checkup-guide.mjs'
 
 const guide={date:'2026-12-09',start:'08:30',end:'11:30'}
+test('改期忽略将被替换的时段，仍检查本人其他预约、余号、开始时间与科室项目',()=>{
+ const slot={...guide,id:'old',typeId:'t',hospitalId:'h',status:'开放',capacity:2,reserved:1}
+ const a={id:'a',scheduleId:slot.id,slot,status:'待确认'}
+ const next={...slot,id:'next',start:'09:00'}
+ const slots=[slot,next,{...next,hospitalId:'h2'},{...next,typeId:'t2'},{...next,reserved:2}]
+ const choices=(time,others=[])=>rescheduleChoices(a,slots,[a,...others],guide.date,time)
+ assert.deepEqual(choices('08:59:59'),[next])
+ assert.deepEqual(choices('09:00:00'),[])
+ assert.deepEqual(choices('08:50',[{...a,id:'b',scheduleId:'b',status:'已完成'}]),[])
+ assert.equal(appointmentWindow({...a,status:'已确认'},guide,slot,'2026-12-08','18:00:01').canReschedule,false)
+ assert.equal(appointmentWindow({...a,isSimulated:true},guide,slot,'2026-12-08','12:00').canReschedule,false)
+})
+test('进度保留真实报到与归档时间，直接核验不虚构报到，终止后没有待办节点',()=>{
+ const history={createdAt:'08:00',confirmedAt:'08:10',arrivedAt:'08:30',archivedAt:'09:40',status:'已完成'}
+ assert.deepEqual(appointmentSteps(history).map(s=>s.at),['08:00','08:10','08:30','09:40'])
+ assert.equal(appointmentSteps({...history,checkedInAt:'08:20'})[2].at,'08:20')
+ for(const status of ['已过期','未到检','已取消','已拒绝','已改期']){
+   const steps=appointmentSteps({status,createdAt:'07:00',closedAt:'11:30'})
+   assert.equal(steps.at(-1).label,status)
+   assert.equal(steps.at(-1).at,'11:30')
+   assert.ok(steps.every(s=>s.state==='done'||s.state==='closed'))
+ }
+})
 test('已确认预约在前一天18点整仍可取消，超过一秒后仅显示联系调整',()=>{
  const a={status:'已确认'}
  assert.equal(appointmentWindow(a,guide,{},'2026-12-08','18:00:00').canCancel,true)

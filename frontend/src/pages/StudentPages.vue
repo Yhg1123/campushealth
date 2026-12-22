@@ -147,7 +147,7 @@ watch([currentPage,()=>routeQuery.value.survey],()=>{chosenSurvey.value=null;if(
    <AppointmentBooking v-if="tab==='available'" :schedules="availableSchedules" :appointments="bookingAppointments" :today="bookingToday" :mobile="mobile" @book="book"/>
    <MyAppointments v-else :mobile="mobile" :appointments="myAppointments" :appointment-id="routeQuery.appointment" :bookable="bookableSchedules" @book="openOverviewAppointments()" @cancel="cancel"/>
   </section>
-  <div class="notice"><UiIcon name="info" :size="16"/><p><strong>预约小提示：</strong>请按预约时段到场，携带学生证。已确认预约请于体检前一天18:00前取消；检查准备要求以体检中心通知为准。可用名额以提交时的实时结果为准。</p></div>
+  <div class="notice"><UiIcon name="info" :size="16"/><p><strong>预约小提示：</strong>请按预约时段到场，携带学生证。已确认预约可在体检前一天 18:00 前直接改期或取消。检查准备要求以体检中心通知为准。可用名额以提交时的实时结果为准。</p></div>
  </template>
  <template v-else-if="currentPage==='consultations'">
   <section class="panel">

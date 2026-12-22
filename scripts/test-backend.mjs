@@ -153,7 +153,7 @@ try{
  mark('学生数据隔离、角色越权、CSRF及取消来源拦截后的登录与退出')
  // 测试入口 · 体检预约业务异常场景测试
  const date=new Date(initial.serverDate+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+3);const future=date.toISOString().slice(0,10)
- const schedule=await admin.post('/admin/schedules',{hospitalId:'H001',typeId:'E001',doctorId:'D001',date:future,start:'08:30',end:'09:30',capacity:1,status:'开放'})
+ const schedule=await admin.post('/admin/schedules',{hospitalId:'H001',typeId:'E001',doctorId:'D001',date:future,start:'19:30',end:'20:30',capacity:1,status:'开放'})
  const booked=await Promise.all([s1,s2].map(async client=>{try{return{client,result:await client.post('/appointments',{scheduleId:schedule.id,studentId:'S006'})}}catch(e){assert.match(e.message,/409/);return null}}))
  const winners=booked.filter(Boolean);assert.equal(winners.length,1);const winner=winners[0].client,loser=winner===s1?s2:s1,booking=winners[0].result.id
  let workspace=await admin.get(),ap=workspace.appointments.find(a=>a.id===booking);assert.equal(workspace.schedules.find(s=>s.id===schedule.id).reserved,1);assert.equal(ap.studentId,winner.user.id)
@@ -207,6 +207,43 @@ try{
  const second=numbered.find(a=>a.id===parallelBookings[1].id)
  await s2.post('/appointments/'+second.id+'/cancel',{reason:'隔离测试完成',version:second.version})
  mark('按体检分钟跨科室并发分配预约编号，三端一致，取消不回收编号')
+ const overlapPayload={hospitalId:'H001',doctorId:'D001',typeId:'E001',date:overlapDate.toISOString().slice(0,10),start:'08:45',end:'09:10',capacity:2,status:'开放'}
+ await admin.post('/admin/schedules',overlapPayload,409)
+ const closedSlot=await admin.post('/admin/schedules',{...overlapPayload,status:'关闭'})
+ const closedRow=(await admin.get()).schedules.find(s=>s.id===closedSlot.id)
+ await admin.put('/admin/schedules/'+closedSlot.id,{...closedRow,status:'开放'},409)
+ const sameDoctor=await Promise.allSettled(['16:00','16:10'].map(start=>testSlot('H001','D001',start,'17:00')))
+ assert.equal(sameDoctor.filter(r=>r.status==='fulfilled').length,1)
+ assert.match(sameDoctor.find(r=>r.status==='rejected').reason.message,/时间冲突/)
+ mark('医生手动排班冲突校验覆盖新增、重新开放、并发、相邻时段和不同医生')
+
+ const originBooking=await s1.post('/appointments',{scheduleId:early.id})
+ await admin.post('/appointments/'+originBooking.id+'/confirm',{version:0})
+ const targetSlot=await admin.post('/admin/schedules',{...overlapPayload,start:'11:00',end:'11:30',capacity:1})
+ const blocker=await s2.post('/appointments',{scheduleId:targetSlot.id})
+ const changePath='/appointments/'+originBooking.id+'/reschedule'
+ const changeRequest={version:1,scheduleId:targetSlot.id,scheduleVersion:1}
+ await s2.post(changePath,changeRequest,403)
+ await s1.post(changePath,{...changeRequest,scheduleId:late.id},400)
+ await s1.post(changePath,changeRequest,409)
+ const afterFailure=await s1.get()
+ assert.equal(afterFailure.appointments.find(a=>a.id===originBooking.id).status,'已确认')
+ assert.equal(afterFailure.schedules.find(s=>s.id===early.id).reserved,1)
+ await s2.post('/appointments/'+blocker.id+'/cancel',{reason:'释放改期目标',version:0})
+ await s1.post(changePath,changeRequest,409)
+ const moveAttempts=await Promise.allSettled([1,2].map(()=>s1.post(changePath,{...changeRequest,scheduleVersion:2})))
+ assert.equal(moveAttempts.filter(x=>x.status==='fulfilled').length,1)
+ const changeId=moveAttempts.find(x=>x.status==='fulfilled').value.id
+ const afterMove=await s1.get(),oldAppointment=afterMove.appointments.find(a=>a.id===originBooking.id),newAppointment=afterMove.appointments.find(a=>a.id===changeId)
+ assert.equal(oldAppointment.status,'已改期')
+ assert.ok(oldAppointment.confirmedAt&&oldAppointment.closedAt)
+ assert.equal(newAppointment.previousAppointmentId,originBooking.id)
+ assert.equal(newAppointment.status,'待确认')
+ assert.ok(newAppointment.appointmentNumber.startsWith(prefix.slice(0,8)+'1100'))
+ assert.equal(afterMove.schedules.find(s=>s.id===early.id).reserved,0)
+ assert.equal(afterMove.schedules.find(s=>s.id===targetSlot.id).reserved,1)
+ await cancelTestAppointment(changeId)
+ mark('改期保留前后编号和时间，越权、跨科室、满额、版本变化及并发重复提交不丢失原预约')
  // Keep this entire responsibility/guide scenario inside the isolated test schema.
  const serviceType=await admin.post('/admin/types',{name:'服务关联验证',description:'核验项目、准备与到场流程。',duration:35,preparation:'携带身份凭证。',serviceFlow:'等待预约确认\n到指定报到点核验身份\n按现场指引完成检查\n查看健康档案',enabled:true})
  const servicePayload={hospitalId:'H001',typeId:serviceType.id,doctorId:'D001',checkinLocation:'隔离测试报到处',notes:'请先核验预约编号。',date:initial.serverDate,start:'00:00',end:'23:59',capacity:3,status:'开放'}
@@ -327,7 +364,10 @@ try{
  assert.equal((await admin.get()).users.find(u=>u.id==='D002').externalHospitalId,originalD2.hospitalId)
  // 独立排班验证拒绝、逾期及签到后跨时段补录，不等待真实时间流逝。
  const dayAfter=new Date(Date.parse(initial.serverDate+'T00:00:00Z')+40*86400000).toISOString().slice(0,10)
- const extra=await admin.post('/admin/schedules',{...servicePayload,date:dayAfter,start:'12:00',end:'14:00',capacity:3})
+ const extra=await admin.post('/admin/schedules',{...servicePayload,date:dayAfter,start:'12:00',end:'14:00',capacity:4})
+ const reported=await (await new Client().login('DEMO-S005')).post('/appointments',{scheduleId:extra.id})
+ await d1.post('/appointments/'+reported.id+'/confirm',{version:0})
+ await databaseQuery("UPDATE "+testName+".appointments SET checked_in_at=NOW() WHERE id='"+reported.id+"'")
  const rejected=await s1.post('/appointments',{scheduleId:extra.id})
  await d1.post('/appointments/'+rejected.id+'/reject',{version:0,reason:'请改约其他时间'})
  assert.equal((await s1.get()).appointments.find(a=>a.id===rejected.id).status,'已拒绝')
@@ -340,12 +380,14 @@ try{
  await databaseQuery("UPDATE "+testName+".appointments SET arrived_at=NOW(),arrived_by='D001' WHERE id='"+present.id+"'; UPDATE "+testName+".exam_schedules SET exam_date=DATE_SUB('"+initial.serverDate+"',INTERVAL 1 DAY) WHERE id='"+extra.id+"'")
  const expiredViews=await Promise.all([s1.get(),s2.get(),admin.get()])
  for(const view of expiredViews)assert.equal(view.schedules.find(s=>s.id===extra.id).reserved,1)
- for(const row of [pending,missed])assert.equal(expiredViews[2].appointments.find(a=>a.id===row.id).status,'已过期')
+ for(const row of [pending,reported])assert.equal(expiredViews[2].appointments.find(a=>a.id===row.id).status,'已过期')
+ assert.equal(expiredViews[2].appointments.find(a=>a.id===missed.id).status,'未到检')
+ assert.ok(expiredViews[2].appointments.find(a=>a.id===missed.id).closedAt)
  assert.equal(expiredViews[2].appointments.find(a=>a.id===present.id).status,'已确认')
  assert.equal(Number(await databaseQuery("SELECT COUNT(*) FROM "+testName+".appointment_slots WHERE schedule_id='"+extra.id+"'")),1)
  await d1.post('/appointments/'+pending.id+'/confirm',{version:0},409)
  await d1.post('/appointments/'+present.id+'/result',{...serviceValues,version:1})
- mark('拒绝后释放、待确认及未到场自动过期、并发清理只释放一次、到场后保留补录权限')
+ mark('未确认与已报到未核验按过期处理，未到检单列，名额只释放一次，核验后仍可补录')
  mark('预约指引快照保留、同院医生分工权限、指定医生录入及原服务名称归档')
 
  // 测试入口 · 在线问诊与健康档案功能测试

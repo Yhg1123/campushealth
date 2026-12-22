@@ -25,7 +25,7 @@ export function useDoctorAppointments(){
      (x.stage==='history'?y.order.localeCompare(x.order):x.order.localeCompare(y.order))||
      x.a.appointmentNumber.localeCompare(y.a.appointmentNumber))
   })
-  const matches=(row,key)=>key==='all'||row.stage===key||(key==='today'&&row.s.date===today.value&&row.a.status==='已确认')
+  const matches=(row,key)=>key==='all'||row.stage===key||row.a.status===key||(key==='today'&&row.s.date===today.value&&row.a.status==='已确认')
   const count=key=>entries.value.filter(row=>matches(row,key)).length
   return {entries,matches,count}
 }

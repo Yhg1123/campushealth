@@ -123,6 +123,7 @@
 .list-card-side { gap: 18px; }
 .field, .content .field, .modal .field { font-size: 13px; color: #53647c; line-height: 1.6; gap: 8px; }
 .field small { color: #8491a5; font-size: 11px; line-height: 1.7; }
+.field small.selection-hint { white-space: pre-line; overflow-wrap: anywhere; color: #405b80; font-size: 13px; padding: 10px 12px; border-radius: 8px; background: #f5f8fd; }
 .content .field input, .content .field select, .content .field textarea, .modal .field input, .modal .field select, .modal .field textarea, .editor-input { font-size: 14px; color: #334155; min-height: 44px; border-radius: 8px; border-color: #dce4ee; padding: 11px 13px; line-height: 1.7; }
 .field input:disabled { background: #f5f7fa; color: #8491a5; border-color: #e5eaf1; }
 .form-grid, .modal-fields { gap: 20px 18px; }

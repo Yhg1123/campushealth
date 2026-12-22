@@ -14,7 +14,12 @@ const requestedMissing=ref('')
 const preferredView = ref(''), availableOnly = ref(false)
 const view = computed(() => preferredView.value || (props.mobile ? 'cards' : 'overview'))
 // 功能模块 · 体检项目与医生排班查询功能实现
-const requestedDoctor=computed(()=>routeQuery.value.doctor||'')
+const requestedDoctor=ref('')
+const doctors=computed(()=>{
+  const assigned=new Set(props.schedules.map(s=>s.doctorId))
+  return state.users.filter(u=>u.role==='医生'&&u.enabled&&(!hospital.value||hospital.value===u.hospitalId)
+    &&(assigned.has(u.id)||u.id===requestedDoctor.value))
+})
 const doctorSlots=computed(()=>props.schedules.filter(s=>!requestedDoctor.value||s.doctorId===requestedDoctor.value))
 const availableTypes = computed(() => state.examTypes.filter(t=>t.enabled&&(!hospital.value||doctorSlots.value.some(s=>s.hospitalId===hospital.value&&s.typeId===t.id))))
 const filtered = computed(() => doctorSlots.value.filter(s => (!period.value||schedulePeriod(s.start)===period.value) && (!hospital.value || s.hospitalId===hospital.value) && (!examType.value || s.typeId===examType.value)))
@@ -85,13 +90,17 @@ function shiftRange(delta) {
   rangeStart.value=next<props.today?props.today:next
   selectDate((days.value.find(d=>d.available)||days.value.find(d=>d.slots.length)||days.value[0]).date)
 }
+function changeHospital(){
+  if(!doctors.value.some(d=>d.id===requestedDoctor.value))requestedDoctor.value=''
+  changeFilter()
+}
 function changeFilter(){
   if(!availableTypes.value.some(t=>t.id===examType.value))examType.value=''
   rangeStart.value=props.today
   selectDate(firstDate.value||filtered.value[0]?.date||props.today)
 }
 function reset(){
-  hospital.value='';examType.value='';period.value='';availableOnly.value=false;preferredView.value=''
+  requestedDoctor.value='';hospital.value='';examType.value='';period.value='';availableOnly.value=false;preferredView.value=''
   replacePageQuery('appointments',{})
   rangeStart.value=props.today
   selectDate(firstDate.value||filtered.value[0]?.date||props.today,false)
@@ -121,6 +130,7 @@ watch([filtered,()=>props.appointments,()=>state.serverTime],()=>{
 watch([routeQuery,()=>props.today],([query,today],prior)=>{
   if(query===savedQuery&&today===prior?.[1])return
   period.value=['morning','afternoon','evening'].includes(query.period)?query.period:''
+  requestedDoctor.value=query.doctor||''
   hospital.value=query.hospital||''
   examType.value=query.type||''
   preferredView.value=['overview','cards'].includes(query.layout)?query.layout:''
@@ -140,12 +150,16 @@ watch([routeQuery,()=>props.today],([query,today],prior)=>{
 <template>
   <div class="appointment-booking" :class="{'has-selection':canBook}">
     <p v-if="requestedMissing" class="notice" role="status">{{requestedMissing}}</p>
-    <div v-if="requestedDoctor" class="booking-doctor-context" aria-label="当前医生排班筛选"><UiIcon name="user" :size="16"/><span>正在查看 {{userName(requestedDoctor)}} 的体检排班</span><DoctorVisitStatus :doctor-id="requestedDoctor"/><button class="link-button" @click="reset">查看全部医生</button></div>
+    <div v-if="requestedDoctor" class="booking-doctor-context" aria-label="当前医生排班筛选"><UiIcon name="user" :size="16"/><span>正在查看 {{userName(requestedDoctor)}} 的体检排班</span><DoctorVisitStatus :doctor-id="requestedDoctor"/><button class="link-button" @click="requestedDoctor='';changeFilter()">查看全部医生</button></div>
     <div class="booking-service-filters">
-      <label v-if="!requestedDoctor" class="filter-field">校内科室<select v-model="hospital" @change="changeFilter" aria-label="校内科室"><option value="">全部科室</option><option v-for="h in state.hospitals.filter(h=>h.enabled&&h.kind==='campus')" :key="h.id" :value="h.id">{{h.name}}</option></select></label>
+      <label class="filter-field">校内科室<select v-model="hospital" @change="changeHospital" aria-label="校内科室"><option value="">全部科室</option><option v-for="h in state.hospitals.filter(h=>h.enabled&&h.kind==='campus')" :key="h.id" :value="h.id">{{h.name}}</option></select></label>
+      <label class="filter-field">负责医生<select v-model="requestedDoctor" aria-label="负责医生" @change="changeFilter">
+        <option value="">全部医生</option>
+        <option v-for="d in doctors" :key="d.id" :value="d.id">{{d.name}}{{hospital?'':' · '+hospitalName(d.hospitalId)}}</option>
+      </select></label>
       <label class="filter-field">体检类型<select v-model="examType" @change="changeFilter" aria-label="体检类型"><option value="">全部体检类型</option><option v-for="t in availableTypes" :key="t.id" :value="t.id">{{t.name}}</option></select></label>
       <label class="filter-field">体检时段<select v-model="period" aria-label="体检时段" @change="selectDate(selectedDate)"><option value="">全部时段</option><option value="morning">上午</option><option value="afternoon">下午</option><option value="evening">晚间</option></select></label>
-      <button v-if="!mobile||hospital||examType||period" class="btn" type="button" @click="reset">重置选择</button>
+      <button v-if="!mobile||hospital||requestedDoctor||examType||period" class="btn" type="button" @click="reset">重置选择</button>
       <p class="booking-filter-hint"><UiIcon name="shield" :size="16"/>仅展示已开放的体检安排</p>
     </div>
 
@@ -208,6 +222,11 @@ watch([routeQuery,()=>props.today],([query,today],prior)=>{
 </template>
 
 <style scoped>
+.booking-service-filters .filter-field {flex:1 1 145px;min-width:0}
+.booking-service-filters .filter-field select {min-width:0;text-overflow:ellipsis}
+@media(max-width:760px){
+  .booking-service-filters .filter-field {flex:1 1 calc(50% - 6px);max-width:calc(50% - 4px)}
+}
 .existing-visits{margin:0 0 14px;padding:0 14px;border-radius:12px;background:#eef5ff;color:#2b4f78;font-size:13px;line-height:1.6}
 .existing-visits>div{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:11px 0}
 .existing-visits>div+div{border-top:1px solid #d9e6f5}

@@ -22,6 +22,7 @@ public class BusinessController {
     }
     @PostMapping("/health-followups") public Object healthFollowup(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return healthFollowups.add(actor,body);}
     @PostMapping("/appointments") public Object book(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return appointments.book(actor,body);}
+    @PostMapping("/appointments/{id}/reschedule") public Object reschedule(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){return appointments.reschedule(actor,id,body);}
     @PostMapping("/appointments/{id}/confirm") public Object confirm(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.confirm(actor,id,body);return ok();}
     @PostMapping("/appointments/{id}/reject") public Object reject(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.reject(actor,id,body);return ok();}
     @PostMapping("/appointments/{id}/check-in") public Object checkIn(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.checkIn(actor,id,body);return ok();}

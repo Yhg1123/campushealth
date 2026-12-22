@@ -7,7 +7,7 @@ import StatusTag from './StatusTag.vue'
 import CheckupGuide from './CheckupGuide.vue'
 
 const query=ref('')
-const tabs=[['all','全部'],['pending','待确认'],['today','今日安排'],['awaiting','待体检'],['ready','待录入'],['history','历史']]
+const tabs=[['all','全部'],['pending','待确认'],['today','今日安排'],['awaiting','待体检'],['ready','待录入'],['未到检','未到检'],['已过期','已过期'],['history','历史']]
 const phase=computed(()=>tabs.some(([key])=>key===routeQuery.value.phase)?routeQuery.value.phase:'all')
 const {entries,matches,count}=useDoctorAppointments()
 const selected=computed(()=>entries.value.find(row=>row.a.id===routeQuery.value.appointment))
