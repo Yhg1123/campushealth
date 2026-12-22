@@ -476,6 +476,83 @@ try{
  await newStudent.request('/health-records/S001',{expect:403});await newStudent.post('/admin/hospitals',{name:'forbidden'},403);await newStudent.request('/consultations',{method:'POST',body:{subject:'test',content:'test'},headers:{'X-CSRF-Token':''},expect:403})
  assert.equal(Number(await databaseQuery(`SELECT COUNT(*) FROM ${testName}.sys_users u JOIN ${testName}.student_profiles p ON p.user_id=u.id WHERE u.username='REGISTER001'`)),1);await new Client().login('REGISTER001','CampusReg@2026')
  mark('真实学生注册、密码及重名并发校验、禁止自授权限与自动会话隔离')
+ {
+  const date=new Date(Date.parse(initial.serverDate+'T00:00:00Z')+51*86400000).toISOString().slice(0,10)
+  const team={name:'入学体检一组',members:[{doctorId:'D001',items:['height','weight']},{doctorId:'D002',items:['oral']}]}
+  const payload={...servicePayload,date,team}
+  for(const members of [[team.members[0]],[...team.members,{doctorId:'D001',items:['pulse']}],
+   [team.members[0],{doctorId:'D002',items:['height']}],[team.members[0],{doctorId:'D002',items:['systolic']}],
+   [team.members[0],{doctorId:'D002',items:['bad']}]]){
+   await admin.post('/admin/schedules',{...payload,team:{...team,members}},400)
+  }
+  const slot=await admin.post('/admin/schedules',payload)
+  await admin.post('/admin/schedules',{...servicePayload,date,doctorId:'D002',hospitalId:otherCampus.hospitalId,start:'10:00'},409)
+  const booking=await newStudent.post('/appointments',{scheduleId:slot.id})
+  const path='/appointments/'+booking.id
+  const schedule=(await admin.get()).schedules.find(s=>s.id===slot.id)
+  assert.equal(schedule.reserved,1)
+  assert.equal(schedule.team.name,team.name)
+  await admin.put('/admin/schedules/'+slot.id,{...schedule,team:null},400)
+  await admin.put('/admin/schedules/'+slot.id,{...schedule,capacity:4})
+  await d2.post(path+'/confirm',{version:0},403)
+  await d1.post(path+'/confirm',{version:0})
+  await d2.request(path+'/result-draft',{expect:409})
+  assert.ok(!(await d2.get()).appointments.some(a=>a.id===booking.id))
+  // 仅在隔离库推进体检日期，保留同日个人排班的测试数据。
+  await databaseQuery("UPDATE "+testName+".exam_schedules SET exam_date='"+initial.serverDate+"' WHERE id='"+slot.id+"'")
+  await d2.post(path+'/arrive',{version:1},403)
+  await d1.post(path+'/arrive',{version:1})
+  const memberView=await d2.get()
+  assert.ok(memberView.appointments.some(a=>a.id===booking.id&&a.guide.team.name===team.name))
+  assert.ok(!memberView.authorizedStudentIds.includes(newStudent.user.id))
+  const common={version:2,date:initial.serverDate}
+  const lead={...common,height:169,weight:56},member={...common,oral:'隔离测试所见',summary:'分项备注'}
+  const draft=path+'/result-draft',submit=path+'/submit-items'
+  assert.deepEqual((await d2.get(draft)).required,['oral'])
+  await d2.post(draft,lead,400)
+  await d2.post(submit,{...member,oral:'待出报告'},400)
+  await Promise.all([d1.post(draft,lead),d2.post(draft,member)])
+  assert.equal((await d1.get(draft)).data.oral,undefined)
+  assert.equal((await d2.get(draft)).data.height,undefined)
+  await d1.post(submit,lead,409)
+  await d1.post(submit,{...lead,draftRevision:1})
+  await d1.post(path+'/result',{version:2,summary:'提前归档'},409)
+  const partial=await newStudent.get()
+  assert.deepEqual(partial.appointments.find(a=>a.id===booking.id).submittedDoctors,['D001'])
+  assert.ok(!partial.records.some(r=>r.sourceId===booking.id))
+  await d2.post(submit,{...member,draftRevision:1})
+  await d2.post(draft,{...member,draftRevision:2},409)
+  assert.equal((await d2.get(draft)).review,undefined)
+  assert.equal((await d1.get(draft)).review.findings[0].value,member.oral)
+  const correction={version:2,doctorId:'D002',reason:'请核实单位'}
+  await d2.post(path+'/return-items',correction,403)
+  await d1.post(path+'/return-items',{...correction,doctorId:'S001'},400)
+  await d1.post(path+'/return-items',correction)
+  const returned=await d2.get(draft)
+  assert.equal(returned.data.returnReason,correction.reason)
+  assert.equal(returned.data.oral,member.oral)
+  assert.ok((await d2.get()).appointments.find(a=>a.id===booking.id).needsCorrection)
+  assert.ok((await d1.get(draft)).submitted)
+  assert.ok(!JSON.stringify((await newStudent.get()).appointments).includes(correction.reason))
+  await d2.post(draft,{...member,version:3,draftRevision:returned.revision})
+  assert.equal((await d2.get(draft)).data.returnReason,correction.reason)
+  await d2.post(submit,{...member,version:3,draftRevision:returned.revision+1})
+  await d1.post(path+'/result',{version:2,summary:'旧窗口提交'},409)
+  const archive={version:3,summary:'全组汇总'}
+  await d2.post(path+'/result',archive,403)
+  await d1.post(path+'/result',{...archive,height:170},400)
+  await d1.post(path+'/result',archive)
+  await d1.post(path+'/result',archive,409)
+  const completed=await newStudent.get()
+  const reports=completed.records.filter(r=>r.sourceId===booking.id)
+  assert.equal(reports.length,1)
+  assert.equal(reports[0].values.height,169)
+  assert.ok(!JSON.stringify(reports).includes(correction.reason))
+  assert.equal(reports[0].values.findings[0].value,member.oral)
+  assert.equal(reports[0].values.contributors.find(m=>m.doctorId==='D002').note,member.summary)
+  assert.equal(completed.appointments.find(a=>a.id===booking.id).status,'已完成')
+  mark('跨科体检组排班冲突与分工校验、独立暂存、组员权限、定向退回与版本保护、全组提交后组长唯一归档')
+ }
  const hashes=await databaseQuery(`SELECT COUNT(*) FROM ${testName}.sys_users WHERE password_hash LIKE '$2%'`);assert.equal(Number(hashes),(await admin.get()).users.length)
  await stop();await start();const persisted=await new Client().login('DEMO-S001');workspace=await persisted.get();assert.equal(workspace.consultations.find(x=>x.id===c.id).status,'已结束');assert.equal(workspace.assessments.find(a=>a.id===assessment.id).score,50);assert.equal((await admin.get()).submissions.filter(s=>s.id.startsWith('CHSIM_')).length,18)
  mark('密码BCrypt哈希保存及服务重启后的MySQL持久化')

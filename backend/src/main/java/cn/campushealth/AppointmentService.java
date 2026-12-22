@@ -206,61 +206,193 @@ public class AppointmentService {
             auth.audit(null,missed?"体检未到检":"体检预约过期",id,reason+" 已释放名额");
         }
     }
-    // 功能模块 · 体检现场分项登记。暂存与归档使用同一预约锁及负责医生校验。
-    private Booking examBooking(Actor actor,String id){
+    // 功能模块 · 体检现场分项登记。仅组长核验到场，组员在核验后分别登记。
+    private record Entry(Booking booking,List<String> assigned) {
+        boolean grouped(){return assigned!=null;}
+        Map<String,Object> collect(Map<String,Object> body,boolean submit){
+            var s=booking.slot();
+            return grouped()?ExamMeasurements.collect(body,str(s,"exam_date"),submit,assigned,assigned)
+                :ExamMeasurements.collect(body,str(s,"type_id"),str(s,"exam_date"),submit);
+        }
+    }
+
+    private Entry examBooking(Actor actor,String id){
         actor.require("doctor");
         var b=lockAppointment(id);
-        checkDoctor(actor,b,true);
+        List<String> assigned=null;
+        if(str(b.slot(),"team_name").isEmpty())checkDoctor(actor,b,true);
+        else{
+            var m=db.optional("SELECT items_json FROM exam_schedule_members WHERE schedule_id=? AND doctor_id=?",
+                b.slot().get("id"),actor.id());
+            if(m==null)throw new ApiException(403,"仅本组医生可以登记检查。");
+            assigned=ExamTeam.definitions((List<?>)db.decode(m.get("items_json"))).stream().map(ExamMeasurements.Item::key).toList();
+            conflict(!assigned.isEmpty(),"未找到分配的检查项目。");
+        }
         var a=b.row();
         conflict("已确认".equals(a.get("status"))&&!bool(a.get("is_simulated")),"仅已确认且未归档的预约可以登记结果。");
-        return b;
+        return new Entry(b,assigned);
     }
+
     private Map<String,Object> draft(Actor actor,String id){
-        var row=db.optional("SELECT doctor_id,revision,data_json FROM exam_result_drafts WHERE appointment_id=? FOR UPDATE",id);
-        if(row==null) return map("revision",0);
-        if(!actor.id().equals(row.get("doctor_id")))throw new ApiException(403,"仅登记医生可继续录入。");
-        return row;
+        var row=db.optional("SELECT revision,data_json,submitted_at FROM exam_result_drafts WHERE appointment_id=? AND doctor_id=? FOR UPDATE",id,actor.id());
+        return row==null?map("revision",0):row;
     }
-    private int checkRevision(Actor actor,String id,Map<String,Object> request){
-        int revision=((Number)draft(actor,id).get("revision")).intValue();
+    private Map<String,Object> checkRevision(Actor actor,String id,Map<String,Object> request){
+        var row=draft(actor,id);
+        conflict(row.get("submitted_at")==null,"本人项目已经提交，请刷新后核对进度。");
+        int revision=((Number)row.get("revision")).intValue();
         int expected=request.containsKey("draftRevision")?integer(request,"draftRevision",0,Integer.MAX_VALUE):0;
         conflict(revision==expected,"其他窗口已更新登记内容，请重新打开后核对。");
-        return revision;
+        return row;
     }
+
     @Transactional public Object examDraft(Actor actor,String id){
-        var b=examBooking(actor,id);
+        var entry=examBooking(actor,id);
+        var b=entry.booking();
         conflict(b.row().get("arrived_at")!=null,"请先核验学生到场。");
         var row=draft(actor,id);
         String typeId=str(b.slot(),"type_id");
-        return map("items",ExamMeasurements.ITEMS,"required",ExamMeasurements.required(typeId),
-                "firstGroup",ExamMeasurements.firstGroup(typeId),"revision",row.get("revision"),
-                "version",b.row().get("version"),"data",db.decode(row.get("data_json")));
+        var items=entry.grouped()?ExamTeam.definitions(entry.assigned()):ExamMeasurements.ITEMS;
+        var view=map("items",items,"required",entry.grouped()?entry.assigned():ExamMeasurements.required(typeId),
+            "firstGroup",entry.grouped()?items.getFirst().group():ExamMeasurements.firstGroup(typeId),
+            "revision",row.get("revision"),"version",b.row().get("version"),"data",db.decode(row.get("data_json")));
+        if(entry.grouped()){
+            boolean lead=actor.id().equals(b.slot().get("doctor_id"));
+            var submissions=teamProgress(b);
+            view.put("teamName",b.slot().get("team_name"));
+            view.put("submitted",row.get("submitted_at")!=null);
+            view.put("lead",lead);
+            view.put("progress",submissions.stream().map(m->map("name",m.get("name"),"labels",m.get("labels"),"submitted",m.get("submittedAt")!=null)).toList());
+            if(lead&&complete(submissions)){
+                var review=combine(submissions);
+                var metrics=ExamMeasurements.metrics(review);
+                metrics.put("contributors",submissions);
+                metrics.put("teamName",b.slot().get("team_name"));
+                view.put("review",metrics);
+            }
+        }
+        return view;
     }
+
     @Transactional public Object saveExamDraft(Actor actor,String id,Map<String,Object> request){
-        var b=examBooking(actor,id);
-        version(b.row(),request);
-        conflict(b.row().get("arrived_at")!=null,"请先核验学生到场。");
-        int revision=checkRevision(actor,id,request);
-        var data=ExamMeasurements.collect(request,str(b.slot(),"type_id"),str(b.slot(),"exam_date"),false);
+        return writeEntry(actor,id,request,false);
+    }
+    @Transactional public void submitItems(Actor actor,String id,Map<String,Object> request){
+        writeEntry(actor,id,request,true);
+    }
+    private Object writeEntry(Actor actor,String id,Map<String,Object> request,boolean submit){
+        var entry=examBooking(actor,id);
+        conflict(entry.booking().row().get("arrived_at")!=null,"请先核验学生到场。");
+        require(!submit||entry.grouped(),"个人排班请直接保存结果并归档。");
+        version(entry.booking().row(),request);
+        var previous=checkRevision(actor,id,request);
+        int revision=((Number)previous.get("revision")).intValue();
+        var data=entry.collect(request,submit);
+        if(!submit&&entry.grouped()&&revision>0){
+            var note=db.object(db.decode(previous.get("data_json"))).get("returnReason");
+            if(note!=null)data.put("returnReason",note);
+        }
+        var timestamp=now();
         if(revision==0){
             db.insert("exam_result_drafts",map("appointment_id",id,"doctor_id",actor.id(),
-                    "revision",1,"data_json",db.encode(data),"updated_at",now()));
-            auth.audit(actor,"暂存体检登记",id);
+                "revision",1,"data_json",db.encode(data),"updated_at",timestamp,
+                "submitted_at",submit?timestamp:null,"signer",submit?actor.name():null));
+            if(!submit)auth.audit(actor,"暂存体检登记",id);
         }else{
-            db.update("UPDATE exam_result_drafts SET data_json=?,updated_at=?,revision=revision+1 WHERE appointment_id=?",
-                    db.encode(data),now(),id);
+            db.update("""
+                UPDATE exam_result_drafts SET data_json=?,updated_at=?,revision=revision+1,submitted_at=?,signer=?
+                WHERE appointment_id=? AND doctor_id=?
+                """,db.encode(data),timestamp,submit?timestamp:null,submit?actor.name():null,id,actor.id());
         }
+        if(submit)auth.audit(actor,"提交体检分项",id);
         return map("revision",revision+1);
     }
+
+    // 组长核对时仅退回指定医生的分项。提升预约版本，防止其他窗口基于旧结果归档。
+    @Transactional public void returnItems(Actor actor,String id,Map<String,Object> request){
+        var entry=examBooking(actor,id);
+        var b=entry.booking();
+        checkDoctor(actor,b,true);
+        require(entry.grouped(),"仅体检组可以退回分项。");
+        version(b.row(),request);
+        String target=text(request,"doctorId",48),reason=str(request,"reason").strip();
+        require(!reason.isEmpty()&&reason.length()<=300,"请填写退回原因，最多 300 字。");
+        var rows=teamProgress(b);
+        conflict(complete(rows),"请等待全组提交后再审核。");
+        require(rows.stream().anyMatch(m->target.equals(m.get("doctorId"))),"请选择本组医生。");
+        conflict(db.update("""
+            UPDATE exam_result_drafts SET submitted_at=NULL,signer=NULL,updated_at=?,revision=revision+1,
+                data_json=JSON_SET(data_json,'$.returnReason',?)
+            WHERE appointment_id=? AND doctor_id=? AND submitted_at IS NOT NULL
+            """,now(),reason,id,target)==1,"分项状态已变化，请重新核对。");
+        db.update("UPDATE appointments SET version=version+1 WHERE id=?",id);
+        auth.audit(actor,"退回体检分项",id);
+    }
+
+    // 只合并已签名的分项，不读取同组医生的草稿。预约行锁保证审核与归档之间数据一致。
+    private List<Map<String,Object>> teamProgress(Booking b){
+        var rows=db.list("""
+            SELECT m.doctor_id AS doctorId,COALESCE(d.signer,u.name) AS name,m.items_json,
+                d.submitted_at AS submittedAt,d.data_json
+            FROM exam_schedule_members m JOIN sys_users u ON u.id=m.doctor_id
+            LEFT JOIN exam_result_drafts d ON d.appointment_id=? AND d.doctor_id=m.doctor_id AND d.submitted_at IS NOT NULL
+            WHERE m.schedule_id=? ORDER BY m.doctor_id
+            """,b.row().get("id"),b.slot().get("id"));
+        for(var m:rows){
+            var keys=(List<?>)db.decode(m.remove("items_json"));
+            m.put("labels",ExamTeam.definitions(keys).stream().map(ExamMeasurements.Item::label).toList());
+            m.put("items",keys);
+        }
+        return rows;
+    }
+    private boolean complete(List<Map<String,Object>> rows){
+        return rows.size()>=2&&rows.stream().allMatch(m->m.get("submittedAt")!=null);
+    }
+    private Map<String,Object> combine(List<Map<String,Object>> rows){
+        conflict(complete(rows),"请等待全组医生提交所有检查项目后再归档。");
+        var data=map();
+        String latest="";
+        for(var m:rows){
+            var part=db.object(db.decode(m.remove("data_json")));
+            for(var key:(List<?>)m.get("items")){
+                conflict(part.get(key)!=null&&!data.containsKey(key),"分项记录不完整或重复，请核对。");
+                data.put(key.toString(),part.get(key));
+            }
+            String date=str(part,"date");
+            if(date.compareTo(latest)>0)latest=date;
+            m.put("date",date);
+            m.put("note",part.get("summary"));
+            m.put("submittedAt",format(m.get("submittedAt")));
+        }
+        data.put("date",latest);
+        data.put("contributors",rows);
+        return data;
+    }
+
     // 功能模块 · 体检结果录入与健康档案管理开发
     @Transactional public void result(Actor actor,String id,Map<String,Object> request){
-        var b=examBooking(actor,id);
+        var entry=examBooking(actor,id);
+        var b=entry.booking();
         var a=b.row();var s=b.slot();
+        checkDoctor(actor,b,true);
         version(a,request);
-        var data=ExamMeasurements.collect(request,str(s,"type_id"),str(s,"exam_date"),true);
-        conflict(a.get("arrived_at")!=null,"请先核验学生到场，再录入体检结果。");
-        checkRevision(actor,id,request);
+        Map<String,Object> data;
+        if(entry.grouped()){
+            conflict(a.get("arrived_at")!=null,"请先核验学生到场。");
+            require(ExamMeasurements.ITEMS.stream().noneMatch(i->request.containsKey(i.key())),"汇总时不可改写分项测量值。");
+            data=combine(teamProgress(b));
+            data.put("summary",text(request,"summary",4000));
+            data.put("recommendConsultation",bool(request.get("recommendConsultation")));
+        }else{
+            checkRevision(actor,id,request);
+            data=entry.collect(request,true);
+            conflict(a.get("arrived_at")!=null,"请先核验学生到场。");
+        }
         var metrics=ExamMeasurements.metrics(data);
+        if(entry.grouped()){
+            metrics.put("contributors",data.get("contributors"));
+            metrics.put("teamName",s.get("team_name"));
+        }
         String date=str(data,"date"),summary=str(data,"summary");
         db.insert("exam_results",map("appointment_id",id,"doctor_id",actor.id(),"measured_on",date,
                 "height",data.get("height"),"weight",data.get("weight"),"systolic",data.get("systolic"),"diastolic",data.get("diastolic"),

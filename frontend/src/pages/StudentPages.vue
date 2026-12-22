@@ -69,7 +69,7 @@ const activeSurveys=computed(()=>state.surveys.filter(x=>x.status==='已发布'&
 const submissionDetail=computed(()=>mySubmissions.value.find(s=>s.id===routeQuery.value.submission))
 const completedQuestions=computed(()=>chosenSurvey.value?.questions.filter(q=>Array.isArray(answers.value[q.id])?answers.value[q.id].length:String(answers.value[q.id]||'').trim()).length||0)
 watch(currentPage,()=>{surveyError.value=''})
-function book(s){openForm({title:'确认体检预约',description:`${hospitalName(s.hospitalId)} · ${typeName(s.typeId)}\n${s.date} ${s.start}–${s.end}。\n负责医生：${s.doctorId?userName(s.doctorId):'本院体检医生协作接待'}\n报到地点：${s.checkinLocation||state.hospitals.find(h=>h.id===s.hospitalId)?.address||'请联系服务科室确认'}\n请核对安排，提交后等待负责医生或管理员确认。`,submitText:'提交预约',onSubmit:async()=>{const a=await bookSchedule(s.id);navigate('appointments',{appointment:a.id})}})}
+function book(s){openForm({title:'确认体检预约',description:`${hospitalName(s.hospitalId)} · ${typeName(s.typeId)}\n${s.date} ${s.start}–${s.end}。\n${s.team?s.team.name+' · '+s.team.members.length+' 位医生\n组长':'负责医生'}：${s.doctorId?userName(s.doctorId):'本院体检医生协作接待'}\n报到地点：${s.checkinLocation||state.hospitals.find(h=>h.id===s.hospitalId)?.address||'请联系服务科室确认'}\n请核对安排，提交后等待负责医生或管理员确认。`,submitText:'提交预约',onSubmit:async()=>{const a=await bookSchedule(s.id);navigate('appointments',{appointment:a.id})}})}
 function cancel(a){openForm({title:'取消体检预约',description:'取消后释放本次预约名额，历史记录会保留。',fields:[{key:'reason',label:'取消原因',type:'textarea',required:true,wide:true}],submitText:'确认取消',onSubmit:async v=>{
  await cancelAppointment(a,v.reason)
  replacePageQuery('appointments',{appointment:a.id})

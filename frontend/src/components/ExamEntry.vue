@@ -1,13 +1,20 @@
 <script setup>
 import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
 import {api} from '../api.mjs'
-import {refreshWorkspace, saveExamResult} from '../store'
+import ExamFindings from './ExamFindings.vue'
+import {mutation, notify, refreshWorkspace, saveExamResult} from '../store'
 
 const props = defineProps({appointment:Object, earliest:String, today:String})
 const emit = defineEmits(['close'])
 const path = '/appointments/' + props.appointment.id + '/result-draft'
 const definition = ref(null)
 const values = ref({})
+const returning = ref(false)
+const correction = ref({doctorId:'',reason:''})
+const assessment = ref({summary:'',recommendConsultation:false})
+const team = computed(()=>definition.value?.teamName)
+const submitted = computed(()=>definition.value?.submitted)
+const review = computed(()=>definition.value?.review)
 const active = ref('')
 const busy = ref(false), saving = ref(false), revision = ref(0)
 const error = ref(''), saveError = ref('')
@@ -119,11 +126,44 @@ async function archive() {
   try {
     await flush()
     if (dirty.value || saveError.value) return
+    if(team.value){
+      await mutation('/appointments/'+props.appointment.id+'/submit-items',{
+        ...values.value,version:definition.value.version,draftRevision:revision.value
+      })
+      notify('本人项目已提交。全组提交后由组长审核归档。')
+      if(definition.value.lead){
+        await load()
+        if(review.value)return
+      }
+      emit('close')
+      return
+    }
     await saveExamResult({...props.appointment,version:definition.value.version},
       {...values.value,draftRevision:revision.value})
     emit('close')
   } catch (e) { error.value = e.message }
   finally { busy.value = false }
+}
+async function returnItems(){
+  if(busy.value||!correction.value.doctorId||!correction.value.reason)return
+  busy.value=true
+  try {
+    await mutation('/appointments/'+props.appointment.id+'/return-items',{
+      version:definition.value.version,...correction.value
+    })
+    notify('已退回所选医生的分项，其他医生的结果已保留。')
+    emit('close')
+  } catch(e){error.value=e.message}
+  finally{busy.value=false}
+}
+async function publish(){
+  if(busy.value||!review.value||returning.value)return
+  busy.value=true
+  try {
+    await saveExamResult({...props.appointment,version:definition.value.version},assessment.value)
+    emit('close')
+  } catch(e){error.value=e.message}
+  finally{busy.value=false}
 }
 </script>
 
@@ -132,18 +172,53 @@ async function archive() {
     {{error || '正在读取登记进度…'}}
     <button v-if="error" type="button" class="btn" @click="load">重新读取</button>
   </div>
+  <form v-else-if="review" class="exam-form" @submit.prevent="returning?returnItems():publish()">
+    <fieldset :disabled="busy">
+      <div class="team-note">全组已提交，请核对各项结果及登记医生，填写汇总意见后生成一份报告。</div>
+      <ExamFindings :values="review" compact/>
+      <div v-if="returning" class="correction">
+        <label>退回给<select v-model="correction.doctorId" required>
+          <option disabled value="">选择登记医生</option>
+          <option v-for="m in review.contributors" :key="m.doctorId" :value="m.doctorId">{{m.name}} · {{m.labels.join('、')}}</option>
+        </select></label>
+        <label>退回原因<textarea rows="2" maxlength="300" v-model.trim="correction.reason" placeholder="说明需要核对的项目，仅发给登记医生" required></textarea></label>
+        <small>退回后需重新审核，当前未提交的汇总意见不会保存。</small>
+      </div>
+      <template v-else>
+      <label class="field" for="group-summary">体检汇总意见 <b class="required">*</b></label>
+      <textarea id="group-summary" v-model.trim="assessment.summary" required maxlength="4000" rows="3" placeholder="核对结果后填写本次体检摘要和后续安排"></textarea>
+      <label class="recommend"><input type="checkbox" v-model="assessment.recommendConsultation"/>建议学生就本次报告咨询医生</label>
+      </template>
+    </fieldset>
+    <div class="entry-actions">
+      <p v-if="error" role="alert">{{error}}</p>
+      <div class="buttons">
+        <button type="button" class="link-button" :disabled="busy" @click="returning=!returning;error=''">{{returning?'返回审核':'退回分项'}}</button>
+        <button type="button" class="btn" :disabled="busy" @click="leave">取消</button>
+        <button v-if="returning" type="submit" class="btn btn-danger" :disabled="busy||!correction.reason||!correction.doctorId">确认退回</button>
+        <button v-else type="submit" class="btn btn-primary" :disabled="busy||!assessment.summary">确认汇总并归档</button>
+      </div>
+    </div>
+  </form>
+  <div v-else-if="submitted" class="exam-form">
+    <div class="team-note">{{team}} · 本人已提交，等待全组完成后由组长审核。</div>
+    <p v-for="m in definition.progress" :key="m.name+m.labels.join()">{{m.name}} · {{m.labels.join('、')}} · {{m.submitted?'已提交':'待提交'}}</p>
+    <div class="buttons"><button class="btn" @click="load">刷新进度</button><button class="btn" @click="leave">关闭</button></div>
+  </div>
   <form v-else class="exam-form" @submit.prevent="archive">
+    <p v-if="definition.data?.returnReason" class="pending">组长退回原因　{{definition.data.returnReason}}</p>
+    <div v-if="team" class="team-note">{{team}} · 本人负责 {{items.length}} 项，已登记 {{filled.length-pending.length}} 项。仅显示分配给你的项目。</div>
     <fieldset :disabled="busy">
       <div class="entry-meta">
         <label>测量日期 <input type="date" v-model="values.date" :min="earliest" :max="today" required/></label>
         <span role="status">{{progress}}</span>
       </div>
-      <nav aria-label="体检登记分组">
+      <nav v-if="!team||groups.length>1" aria-label="体检登记分组">
         <button v-for="g in groups" :key="g" type="button" :aria-pressed="active===g" @click="active=g">
           {{g}} <b>{{filled.filter(i=>i.group===g).length}}</b>
         </button>
       </nav>
-      <div class="measurements">
+      <div class="measurements" :class="{single:team&&groups.length===1}">
         <div v-for="(item,index) in visible" :key="item.key" class="measurement" :class="{full:['exam','report'].includes(item.kind)}">
           <label :for="'exam-'+item.key">{{item.label}}<span v-if="item.unit">（{{item.unit}}）</span><b v-if="definition.required.includes(item.key)" class="required"> *</b></label>
           <div class="controls">
@@ -168,25 +243,31 @@ async function archive() {
         </button>
         <p v-if="!filled.length">只登记本次实际检查的项目，空白项不写入报告。</p>
       </details>
-      <label class="field" for="exam-summary">检查摘要与说明 <b class="required">*</b></label>
-      <textarea id="exam-summary" v-model="values.summary" maxlength="4000" required rows="3"
-        placeholder="归档时填写本次检查摘要和后续安排。暂存时可留空。"></textarea>
-      <label class="recommend"><input type="checkbox" v-model="values.recommendConsultation"/>建议学生就本次报告咨询医生</label>
+      <label class="field" for="exam-summary">{{team?'分项备注（可选）':'检查摘要与说明'}} <b v-if="!team" class="required">*</b></label>
+      <textarea id="exam-summary" v-model="values.summary" maxlength="4000" :required="!team" rows="3"
+         :placeholder="team?'仅填写本人检查项目的补充说明，随报告展示。':'归档时填写本次检查摘要和后续安排。暂存时可留空。'"></textarea>
+      <label v-if="!team" class="recommend"><input type="checkbox" v-model="values.recommendConsultation"/>建议学生就本次报告咨询医生</label>
     </fieldset>
     <div class="entry-actions">
       <p v-if="saveError||error" role="alert">{{saveError||error}}</p>
       <p v-else-if="pending.length" class="pending">{{pending.map(i=>i.label).join('、')}}待出报告，补录后再归档。</p>
       <div class="buttons">
         <button v-if="saveError" class="link-button" type="button" :disabled="saving||busy" @click="emit('close')">放弃未保存修改</button>
-        <small v-else>归档后学生可见，结果不可修改</small>
+        <small v-else>{{team?'提交后锁定本人项目，由组长审核归档':'归档后学生可见，结果不可修改'}}</small>
         <button class="btn" type="button" :disabled="busy" @click="leave">{{saveError?'重试暂存':'暂存并关闭'}}</button>
-        <button class="btn btn-primary" type="submit" :disabled="busy||!!pending.length">保存结果并归档</button>
+        <button class="btn btn-primary" type="submit" :disabled="busy||!!pending.length">{{team?'提交本人项目':'保存结果并归档'}}</button>
       </div>
     </div>
   </form>
 </template>
 
 <style scoped>
+.correction{display:grid;gap:10px;margin:12px 0}
+.correction select{display:block;width:100%;padding:8px;border:1px solid #d6e1f0;border-radius:8px;background:white;color:inherit}
+.pending{overflow-wrap:anywhere}
+.team-note{background:#edf5ff;border-radius:8px;padding:10px 14px;color:#24579b;font-size:14px;line-height:1.6;margin-bottom:12px;overflow-wrap:anywhere}
+.measurements.single,#group-summary{margin-top:14px}
+.exam-form .exam-findings{margin:12px 0;padding:12px 14px;border-radius:10px;background:#f5f8fc}
 :global(.modal.exam-modal),:global(.modal.archive-modal) {width:min(760px,100%);padding:22px 26px}
 :global(.modal.exam-modal .modal-description),:global(.modal.archive-modal .modal-description) {margin:0 0 14px}
 .exam-form {color:#354969;font-size:14px}

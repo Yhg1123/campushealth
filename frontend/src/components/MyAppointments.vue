@@ -29,7 +29,7 @@ const filters=computed(()=>[
 const filter=computed(()=>filters.value.some(f=>f.id===routeQuery.value.filter)?routeQuery.value.filter:'all')
 const filtered=computed(()=>{
  const query=search.value.trim().toLowerCase()
- return entries.value.filter(entry=>matches(entry,filter.value)&&(!query||[entry.appointment.appointmentNumber,entry.appointment.id,entry.guide.hospitalName,entry.guide.typeName,entry.guide.date,entry.guide.doctorName,entry.guide.checkinLocation].join(' ').toLowerCase().includes(query)))
+ return entries.value.filter(entry=>matches(entry,filter.value)&&(!query||[entry.appointment.appointmentNumber,entry.appointment.id,entry.guide.hospitalName,entry.guide.typeName,entry.guide.team?.name,entry.guide.date,entry.guide.doctorName,entry.guide.checkinLocation].join(' ').toLowerCase().includes(query)))
 })
 const selected=computed(()=>props.appointmentId
  ? filtered.value.find(entry=>entry.appointment.id===props.appointmentId)
@@ -53,12 +53,12 @@ function reschedule({appointment,guide}){
    description:guide.hospitalName+' · '+guide.typeName+'\n原安排　'+guide.date+' '+guide.start+'–'+guide.end+
      '\n改期成功后释放原名额，新预约等待确认。若新时段不可用，原预约保留。',
    fields:[{key:'scheduleId',type:'select',label:'新体检时段',wide:true,required:true,
-     options:choices.map(s=>({value:s.id,label:s.date+' '+s.start+'–'+s.end+' · '+(s.doctorId?userName(s.doctorId):'科室安排')})),
+     options:choices.map(s=>({value:s.id,label:s.date+' '+s.start+'–'+s.end+' · '+(s.team?s.team.name+' · 组长 '+userName(s.doctorId):s.doctorId?userName(s.doctorId):'科室安排')})),
      hint:values=>{
        const s=choices.find(slot=>slot.id===values.scheduleId)
        if(!s)return '请选择同科室、同项目的其他可约时段。'
        const location=s.checkinLocation||state.hospitals.find(h=>h.id===s.hospitalId)?.address||'请联系科室确认'
-       return '负责医生　'+(s.doctorId?userName(s.doctorId):'科室安排')+'\n报到地点　'+location+'\n剩余名额　'+remaining(s)+' 个'
+       return (s.team?'体检组　':'负责医生　')+(s.team?s.team.name+' · 组长 '+userName(s.doctorId):s.doctorId?userName(s.doctorId):'科室安排')+'\n报到地点　'+location+'\n剩余名额　'+remaining(s)+' 个'
      }}],
    values:{scheduleId:''},submitText:'确认改期',
    onSubmit:async v=>{
@@ -136,7 +136,7 @@ const dateParts=value=>value?{month:Number(value.slice(5,7)),day:Number(value.sl
     <div class="appointment-cards">
      <button v-for="entry in filtered" :key="entry.appointment.id" type="button" class="appointment-card" :class="{selected:selected?.appointment.id===entry.appointment.id,past:entry.window.ended&&!entry.window.upcoming}" :data-appointment-id="entry.appointment.id" :aria-pressed="selected?.appointment.id===entry.appointment.id" @click="select(entry)">
       <span class="appointment-date-block"><span>{{dateParts(entry.guide.date).month}}月</span><strong>{{dateParts(entry.guide.date).day}}</strong><small>{{entry.guide.date?weekday(entry.guide.date):'待安排'}}</small></span>
-      <span class="appointment-card-copy"><span class="appointment-card-top"><strong>{{entry.guide.typeName||'体检预约'}}</strong><UiIcon v-if="selected?.appointment.id===entry.appointment.id" name="check" :size="15"/></span><span class="appointment-card-time">{{entry.guide.start?.slice(0,5)||'待安排'}}<template v-if="entry.guide.end">–{{entry.guide.end.slice(0,5)}}</template></span><span class="appointment-card-location"><UiIcon name="hospital" :size="12"/>{{entry.guide.checkinLocation||entry.guide.hospitalName||'地点待补充'}}</span><span class="appointment-card-foot"><StatusTag :value="entry.appointment.status"/><small>{{entry.window.ended&&entry.window.active?'时段已过 · 待核对':entry.guide.date===state.serverDate&&entry.window.active?'今天体检':entry.appointment.isSimulated?'案例资料':'查看安排'}}</small></span></span>
+      <span class="appointment-card-copy"><span class="appointment-card-top"><strong>{{entry.guide.typeName||'体检预约'}}{{entry.guide.team?' · '+entry.guide.team.name:''}}</strong><UiIcon v-if="selected?.appointment.id===entry.appointment.id" name="check" :size="15"/></span><span class="appointment-card-time">{{entry.guide.start?.slice(0,5)||'待安排'}}<template v-if="entry.guide.end">–{{entry.guide.end.slice(0,5)}}</template></span><span class="appointment-card-location"><UiIcon name="hospital" :size="12"/>{{entry.guide.checkinLocation||entry.guide.hospitalName||'地点待补充'}}</span><span class="appointment-card-foot"><StatusTag :value="entry.appointment.status"/><small>{{entry.window.ended&&entry.window.active?'时段已过 · 待核对':entry.guide.date===state.serverDate&&entry.window.active?'今天体检':entry.appointment.isSimulated?'案例资料':'查看安排'}}</small></span></span>
      </button>
     </div>
    </aside>

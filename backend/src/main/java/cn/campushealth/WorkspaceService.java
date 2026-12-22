@@ -11,8 +11,8 @@ import static cn.campushealth.Database.*;
 public class WorkspaceService {
     final Database db;final DoctorPresence presence;final DoctorAttendance attendance;final PosterService posters;
     public WorkspaceService(Database db,DoctorPresence presence,DoctorAttendance attendance,PosterService posters){this.db=db;this.presence=presence;this.attendance=attendance;this.posters=posters;}
-    private static final Set<String> BOOLEAN_FIELDS = Set.of("enabled","assessmentEnabled","required","mustChangePassword","isSimulated","aiEnabled","hasExamDraft");
-    private static final Set<String> JSON_FIELDS = Set.of("values","questionSnapshot","surveySnapshot","ruleSnapshot","inputSnapshot","guide","scoring","dimensions","hospitalSnapshot");
+    private static final Set<String> BOOLEAN_FIELDS = Set.of("enabled","assessmentEnabled","required","mustChangePassword","isSimulated","aiEnabled","hasExamDraft","needsCorrection");
+    private static final Set<String> JSON_FIELDS = Set.of("values","submittedDoctors","questionSnapshot","surveySnapshot","ruleSnapshot","inputSnapshot","guide","scoring","dimensions","hospitalSnapshot");
 
     // 同一次查询的列名与转换规则一致。直接生成接口字段，避免逐行复制列名和重复查找。
     public List<Map<String,Object>> rows(String sql,Object...args){
@@ -120,7 +120,13 @@ public class WorkspaceService {
         // 功能模块 · 体检项目与医生排班查询功能实现
         var examTypes=rows("SELECT id,name,description,duration,preparation,service_flow AS serviceFlow,enabled,version FROM exam_types ORDER BY id");
         result.put("examTypes",examTypes);
-        var schedules=rows("SELECT id,hospital_id AS hospitalId,type_id AS typeId,exam_date AS date,start_time AS start,end_time AS end,capacity,reserved,status,doctor_id AS doctorId,checkin_location AS checkinLocation,notes,version FROM exam_schedules ORDER BY exam_date,start_time,id");
+        var schedules=rows("SELECT id,team_name AS teamName,hospital_id AS hospitalId,type_id AS typeId,exam_date AS date,start_time AS start,end_time AS end,capacity,reserved,status,doctor_id AS doctorId,checkin_location AS checkinLocation,notes,version FROM exam_schedules ORDER BY exam_date,start_time,id");
+        var members=ExamTeam.members(db,"").stream().collect(java.util.stream.Collectors.groupingBy(m->str(m,"scheduleId")));
+        for(var s:schedules){
+            String name=str(s,"teamName");
+            s.remove("teamName");
+            s.put("team",name.isEmpty()?null:map("name",name,"members",members.getOrDefault(str(s,"id"),List.of())));
+        }
         result.put("schedules",schedules);
         result.put("doctorAvailability",attendance.directory(schedules,examTypes,serverNow));
         return result;
@@ -135,15 +141,27 @@ public class WorkspaceService {
         result.put("profile",profile(actor.id(),student));
         result.put("healthFollowups",student?rows("SELECT id,trend,note,DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS createdAt FROM health_followups WHERE student_id=? ORDER BY created_at DESC,id DESC LIMIT 12",actor.id()):List.of());
         var visibleUsers=admin?users("ORDER BY role,id"):student?users("WHERE id=? OR (role='doctor' AND enabled=TRUE)",actor.id()):users("WHERE id=? OR (role='doctor' AND enabled=TRUE) OR id IN (SELECT student_id FROM consultations WHERE doctor_id=? OR (status='待接诊' AND doctor_id IS NULL)) OR id IN (SELECT student_id FROM questionnaire_submissions WHERE reviewer_id=?) OR id IN (SELECT a.student_id FROM appointments a JOIN exam_schedules s ON s.id=a.schedule_id WHERE s.hospital_id=? AND (s.doctor_id=? OR s.doctor_id IS NULL))",actor.id(),actor.id(),actor.id(),actor.hospitalId(),actor.id());
+        if(admin)result.put("examItems",ExamMeasurements.ITEMS);
+        // 跨科室组员只在到场后看到分项任务及学生姓名，不由此获得学生完整档案权限。
+        if(actor.role().equals("doctor")){
+            var known=new HashSet<>(visibleUsers.stream().map(u->str(u,"id")).toList());
+            for(var u:rows("""
+                SELECT DISTINCT u.id,u.name,'学生' AS role FROM sys_users u JOIN appointments a ON a.student_id=u.id
+                JOIN exam_schedule_members m ON m.schedule_id=a.schedule_id
+                WHERE m.doctor_id=? AND a.arrived_at IS NOT NULL AND a.status='已确认' AND a.is_simulated=FALSE
+                """,actor.id()))if(known.add(str(u,"id")))visibleUsers.add(u);
+        }
         result.put("users",visibleUsers);
         result.put("doctorPresence",actor.role().equals("doctor")?presence.view(actor.id()):null);
         result.put("doctorAttendance",attendance.mine(actor));
-        String appointmentScope=admin?"":student?" WHERE student_id=?":" WHERE schedule_id IN (SELECT id FROM exam_schedules WHERE hospital_id=? AND (doctor_id=? OR doctor_id IS NULL))";
+        String appointmentScope=admin?"":student?" WHERE student_id=?":" WHERE schedule_id IN (SELECT id FROM exam_schedules WHERE hospital_id=? AND (doctor_id=? OR doctor_id IS NULL))"
+                +" OR (arrived_at IS NOT NULL AND status='已确认' AND is_simulated=FALSE AND schedule_id IN (SELECT schedule_id FROM exam_schedule_members WHERE doctor_id=?))";
         String notice=student?"student_notice_at":admin?"NULL":"IF((SELECT doctor_id FROM exam_schedules WHERE id=appointments.schedule_id) IS NOT NULL,doctor_notice_at,NULL)";
         String draftFlag=actor.role().equals("doctor")
-                ?"EXISTS(SELECT 1 FROM exam_result_drafts draft WHERE draft.appointment_id=appointments.id AND draft.doctor_id=?) AS hasExamDraft,"
+                ?"EXISTS(SELECT 1 FROM exam_result_drafts draft WHERE draft.appointment_id=appointments.id AND draft.doctor_id=? AND draft.submitted_at IS NULL) AS hasExamDraft,"
+                +"EXISTS(SELECT 1 FROM exam_result_drafts d WHERE d.appointment_id=appointments.id AND d.doctor_id=? AND JSON_CONTAINS_PATH(d.data_json,'one','$.returnReason')) AS needsCorrection,"
                 :"";
-        result.put("appointments",rows("SELECT "+draftFlag+"id,appointment_number AS appointmentNumber,student_id AS studentId,schedule_id AS scheduleId,status,reason,confirmed_at AS confirmedAt,closed_at AS closedAt,previous_appointment_id AS previousAppointmentId,(SELECT er.created_at FROM exam_results er WHERE er.appointment_id=appointments.id) AS archivedAt,checked_in_at AS checkedInAt,arrived_at AS arrivedAt,arrived_by AS arrivedBy,"+notice+" AS noticeAt,created_at AS createdAt,exam_date AS examDate,guide_snapshot AS guide,is_simulated AS isSimulated,(SELECT er.doctor_id FROM exam_results er WHERE er.appointment_id=appointments.id) AS resultDoctorId,version FROM appointments"+appointmentScope+" ORDER BY created_at DESC,id DESC",admin?new Object[]{}:student?new Object[]{actor.id()}:new Object[]{actor.id(),actor.hospitalId(),actor.id()}));
+        result.put("appointments",rows("SELECT "+draftFlag+"(SELECT JSON_ARRAYAGG(d.doctor_id) FROM exam_result_drafts d WHERE d.appointment_id=appointments.id AND d.submitted_at IS NOT NULL) AS submittedDoctors,id,appointment_number AS appointmentNumber,student_id AS studentId,schedule_id AS scheduleId,status,reason,confirmed_at AS confirmedAt,closed_at AS closedAt,previous_appointment_id AS previousAppointmentId,(SELECT er.created_at FROM exam_results er WHERE er.appointment_id=appointments.id) AS archivedAt,checked_in_at AS checkedInAt,arrived_at AS arrivedAt,arrived_by AS arrivedBy,"+notice+" AS noticeAt,created_at AS createdAt,exam_date AS examDate,guide_snapshot AS guide,is_simulated AS isSimulated,(SELECT er.doctor_id FROM exam_results er WHERE er.appointment_id=appointments.id) AS resultDoctorId,version FROM appointments"+appointmentScope+" ORDER BY created_at DESC,id DESC",admin?new Object[]{}:student?new Object[]{actor.id()}:new Object[]{actor.id(),actor.id(),actor.hospitalId(),actor.id(),actor.id()}));
         result.put("consultations",admin?consultations(actor,""):student?consultations(actor,"WHERE c.student_id=?",actor.id()):consultations(actor,"WHERE c.doctor_id=? OR (c.status='待接诊' AND c.doctor_id IS NULL)",actor.id()));
         String placeholders=allowed.isEmpty()?"'__none__'":String.join(",",Collections.nCopies(allowed.size(),"?"));
         result.put("records",rows("SELECT h.id,h.student_id AS studentId,h.type,h.title,h.record_date AS date,h.source_id AS sourceId,h.operator_name AS operator,h.summary,h.values_json AS `values`,UNIX_TIMESTAMP(er.created_at) AS reportedAt FROM health_records h LEFT JOIN exam_results er ON h.type='体检结果' AND er.appointment_id=h.source_id WHERE h.student_id IN ("+placeholders+") ORDER BY h.record_date DESC,reportedAt DESC,h.id DESC",allowed.toArray()));

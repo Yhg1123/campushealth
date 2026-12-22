@@ -29,7 +29,7 @@ function visit(){
     <template v-if="appointment">
      <span class="ticket-caption">下次体检 <b>{{appointment.status}}</b></span>
      <strong>{{guide.date===today?'今天':dateLabel(guide.date)}} {{guide.start?.slice(0,5)}}–{{guide.end?.slice(0,5)}}</strong>
-     <span class="ticket-place">{{guide.typeName}} · {{guide.checkinLocation||guide.hospitalName}}</span>
+     <span class="ticket-place">{{guide.typeName}}{{guide.team?' · '+guide.team.name:''}} · {{guide.checkinLocation||guide.hospitalName}}</span>
      <span class="ticket-action">{{appointment.status==='待确认'?'查看预约进度':'查看到场指引'}}<UiIcon name="arrow" :size="15"/></span>
     </template>
     <template v-else>

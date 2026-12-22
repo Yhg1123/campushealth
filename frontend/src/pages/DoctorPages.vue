@@ -1,6 +1,6 @@
 <script setup>
 import {scheduleEnded} from '../booking-utils.mjs'
-import {examPhase} from '../appointment-utils.mjs'
+import {examPhase,examTask,examMember} from '../appointment-utils.mjs'
 import {archiveSummary, describeFacts, factGroups, summaryLimit} from '../consultation-facts.mjs'
 import {useConversation} from '../use-conversation'
 import {ref,computed,watch} from 'vue'
@@ -27,7 +27,7 @@ const consultTab=computed(()=>{
 })
 function openQueue(queue){navigate('consultations',{queue})}
 const reviewStatus=ref('待审核'),reviewDetail=ref(null),reviewComment=ref(''),reviewError=ref(''),page=ref(1),resultSearch=ref('')
-const assignedSchedules=computed(()=>state.schedules.filter(s=>s.doctorId===currentUser.value.id&&!scheduleEnded(s,state.serverDate||DEMO_DAY,state.serverTime)&&s.status==='开放'))
+const assignedSchedules=computed(()=>state.schedules.filter(s=>(s.doctorId===currentUser.value.id||examMember(s,currentUser.value.id))&&!scheduleEnded(s,state.serverDate||DEMO_DAY,state.serverTime)&&s.status==='开放'))
 const waiting=computed(()=>state.consultations.filter(x=>x.status==='待接诊'))
 const active=computed(()=>state.consultations.filter(x=>x.status==='进行中'&&x.doctorId===currentUser.value.id))
 const myConsultations=computed(()=>state.consultations.filter(x=>consultTab.value==='待接诊'?x.status==='待接诊':x.doctorId===currentUser.value.id&&x.status===consultTab.value))
@@ -35,12 +35,21 @@ const {conversation,selectConversation,reply,chatError,send,pending}=useConversa
 const submissions=computed(()=>state.submissions.filter(x=>(x.surveySnapshot?.reviewerId||state.surveys.find(s=>s.id===x.surveyId)?.reviewerId)===currentUser.value.id))
 const filteredSubmissions=computed(()=>submissions.value.filter(x=>!reviewStatus.value||x.status===reviewStatus.value))
 const pendingSubmissions=computed(()=>submissions.value.filter(x=>!x.isSimulated&&x.status==='待审核'))
-const examTabs=[['all','全部'],['arrival','待到场'],['ready','待录入'],['upcoming','未到日期'],['archived','已归档']]
-const examFilter=computed(()=>examTabs.some(([key])=>key===routeQuery.value.phase)?routeQuery.value.phase:'all')
+const examTabs=computed(()=>[
+ ['all','全部'],['arrival','待到场'],['ready',assignedExams.value.some(a=>taskFor(a)?.label==='待汇总'&&phaseOf(a)==='ready')?'待录入或汇总':'待录入'],
+ ...((routeQuery.value.phase==='submitted'||assignedExams.value.some(a=>phaseOf(a)==='submitted'))?[['submitted','已提交分项']]:[]),
+ ['upcoming','未到日期'],['archived','已归档']
+])
+const examFilter=computed(()=>examTabs.value.some(([key])=>key===routeQuery.value.phase)?routeQuery.value.phase:'all')
 const examDate=a=>scheduleFor(a.scheduleId)?.date
-const phaseOf=a=>examPhase(a,scheduleFor(a.scheduleId),state.serverDate||DEMO_DAY)
+const taskFor=a=>examTask(a,scheduleFor(a.scheduleId),currentUser.value.id)
+const phaseOf=a=>{
+ const phase=examPhase(a,scheduleFor(a.scheduleId),state.serverDate||DEMO_DAY)
+ return phase==='ready'&&taskFor(a)?.waiting?'submitted':phase
+}
 const assignedExams=computed(()=>state.appointments.filter(a=>{
  const slot=scheduleFor(a.scheduleId)
+ if(slot?.team)return examMember(slot,currentUser.value.id)&&phaseOf(a)
  return slot?.hospitalId===currentUser.value.hospitalId && (!slot.doctorId||slot.doctorId===currentUser.value.id) && (!a.arrivedBy||a.arrivedBy===currentUser.value.id) && phaseOf(a)
 }))
 const countExams=key=>assignedExams.value.filter(a=>key==='all'||phaseOf(a)===key).length
@@ -49,7 +58,7 @@ const resultGuide=computed(()=>assignedExams.value.find(a=>a.id===routeQuery.val
 const eligible=computed(()=>{
  const query=resultSearch.value.trim().toLowerCase()
  return assignedExams.value.filter(a=>(examFilter.value==='all'||phaseOf(a)===examFilter.value)&&
-  (!query||[a.appointmentNumber,a.id,userName(a.studentId),state.users.find(u=>u.id===a.studentId)?.number,typeName(scheduleFor(a.scheduleId)?.typeId),examDate(a)].join(' ').toLowerCase().includes(query)))
+  (!query||[a.appointmentNumber,a.id,taskFor(a)?.description,userName(a.studentId),state.users.find(u=>u.id===a.studentId)?.number,typeName(scheduleFor(a.scheduleId)?.typeId),examDate(a)].join(' ').toLowerCase().includes(query)))
 })
 function showResults(phase){
  replacePageQuery('results',{phase:phase==='all'?'':phase})
@@ -95,7 +104,7 @@ function openReview(s){reviewDetail.value=s;reviewComment.value=s.comment||'';re
 function review(approve){const s=reviewDetail.value;reviewError.value='';if(!s||s.status!=='待审核'){reviewError.value='该提交已经审核。';return}if(!approve&&!reviewComment.value.trim()){reviewError.value='退回时请填写审核意见。';return}confirmAction(approve?'确认通过审核':'确认退回问卷',approve?'服务端将按原问卷快照和当前有效评分规则生成评估。':'退回后保留历史回答，学生可重新填写。',async()=>{await reviewSubmissionApi(s,approve,reviewComment.value);reviewDetail.value=null},approve?'通过审核':'确认退回')}
 function recordResult(a){
  openForm({
-  title:'录入体检结果',
+  title:taskFor(a)?.action||'录入体检结果',
   description:[userName(a.studentId),a.guide?.typeName||typeName(scheduleFor(a.scheduleId)?.typeId),a.appointmentNumber].join(' · '),
   fields:[{type:'examEntry'}],
   values:{appointment:{...a},earliest:examDate(a),today:state.serverDate||DEMO_DAY}
@@ -139,7 +148,7 @@ function aiDraft(c){
    <strong v-if="resultGuide">{{userName(resultGuide.studentId)}} · {{typeName(scheduleFor(resultGuide.scheduleId)?.typeId)}}</strong>
    <span v-else role="status">未找到可查看的预约，请重新选择。</span>
   </div>
-  <div v-if="resultGuide&&phaseOf(resultGuide)==='ready'" class="exam-guide-nav"><button class="btn btn-primary" @click="recordResult(resultGuide)">{{resultGuide.hasExamDraft?'继续录入本次体检结果':'录入本次体检结果'}}</button></div>
+  <div v-if="resultGuide&&phaseOf(resultGuide)==='ready'" class="exam-guide-nav"><button class="btn btn-primary" @click="recordResult(resultGuide)">{{taskFor(resultGuide)?.action||(resultGuide.hasExamDraft?'继续录入本次体检结果':'录入本次体检结果')}}</button></div>
   <CheckupGuide v-if="resultGuide" :appointment="resultGuide" class="section-gap"/>
   <section class="panel">
    <div class="tabs exam-tabs" role="group" aria-label="体检进度">
@@ -149,16 +158,17 @@ function aiDraft(c){
   <div v-if="mobile" class="mobile-exams">
    <article v-for="a in eligible" :key="a.id">
     <header><strong>{{userName(a.studentId)}} · {{a.guide?.typeName||typeName(scheduleFor(a.scheduleId)?.typeId)}}</strong><StatusTag :value="a.status"/></header>
+    <p v-if="taskFor(a)">{{taskFor(a).description}}</p>
     <p>{{a.examDate||scheduleFor(a.scheduleId)?.date}}　{{a.appointmentNumber}}</p>
     <div><button class="btn" @click="navigate('results',{appointment:a.id,phase:examFilter})">服务安排</button>
-     <button v-if="phaseOf(a)==='ready'" class="btn btn-primary" @click="recordResult(a)">{{a.hasExamDraft?'继续录入':'录入结果'}}</button>
+     <button v-if="phaseOf(a)==='ready'" class="btn btn-primary" @click="recordResult(a)">{{taskFor(a)?.action||(a.hasExamDraft?'继续录入':'录入结果')}}</button><small v-else-if="phaseOf(a)==='submitted'">已提交，等待组长归档</small>
      <button v-else-if="phaseOf(a)==='archived'" class="btn btn-soft" @click="navigate('records',{student:a.studentId,source:a.id})">健康档案</button>
      <button v-else-if="phaseOf(a)==='arrival'" class="btn btn-soft btn-small" @click="navigate('appointments',{appointment:a.id})">前往核验</button><small v-else>体检当天核验后可录入</small>
     </div>
    </article>
    <p v-if="!eligible.length" class="empty-state">暂无匹配的体检预约</p>
   </div>
-  <div v-else class="table-wrap"><table><thead><tr><th>学生</th><th>预约编号</th><th>体检类型</th><th>预约日期</th><th>状态</th><th>操作</th></tr></thead><tbody><tr v-for="a in eligible" :key="a.id"><td><strong>{{userName(a.studentId)}}</strong><small>{{state.users.find(u=>u.id===a.studentId)?.number}}</small></td><td>{{a.appointmentNumber}}</td><td>{{a.guide?.typeName||typeName(scheduleFor(a.scheduleId)?.typeId)}}</td><td>{{a.examDate||scheduleFor(a.scheduleId)?.date}}</td><td><StatusTag :value="a.status"/></td><td><div class="table-actions"><TableAction @click="navigate('results',{appointment:a.id,phase:examFilter})" icon="calendar">服务安排</TableAction><button v-if="phaseOf(a)==='ready'" class="btn btn-small btn-primary" @click="recordResult(a)">{{a.hasExamDraft?'继续录入':'录入结果'}}</button><TableAction v-else-if="phaseOf(a)==='archived'" @click="navigate('records',{student:a.studentId,source:a.id})" icon="folder">查看健康档案</TableAction><button v-else-if="phaseOf(a)==='arrival'" class="btn btn-soft btn-small" @click="navigate('appointments',{appointment:a.id})">前往核验</button><small v-else>体检当天核验后可录入</small></div></td></tr></tbody></table><div v-if="!eligible.length" class="empty-state"><UiIcon name="pulse" :size="36"/><h3>暂无匹配的体检预约</h3><p>可切换上方分类，或清除搜索条件查看其他安排。</p></div></div></section><div class="notice"><UiIcon name="shield" :size="17"/><p>录入前请核对学生身份与测量日期。保存结果会同步将预约置为“已完成”，并在学生健康档案中生成来源记录。如需进一步沟通，可在报告中建议问诊。院外转诊建议由接诊医生在病历归档后填写。</p></div></template>
+  <div v-else class="table-wrap"><table><thead><tr><th>学生</th><th>预约编号</th><th>体检类型</th><th>预约日期</th><th>状态</th><th>操作</th></tr></thead><tbody><tr v-for="a in eligible" :key="a.id"><td><strong>{{userName(a.studentId)}}</strong><small>{{state.users.find(u=>u.id===a.studentId)?.number}}</small></td><td>{{a.appointmentNumber}}</td><td>{{a.guide?.typeName||typeName(scheduleFor(a.scheduleId)?.typeId)}}<small v-if="taskFor(a)">{{taskFor(a).description}}</small></td><td>{{a.examDate||scheduleFor(a.scheduleId)?.date}}</td><td><StatusTag :value="a.status"/></td><td><div class="table-actions"><TableAction @click="navigate('results',{appointment:a.id,phase:examFilter})" icon="calendar">服务安排</TableAction><button v-if="phaseOf(a)==='ready'" class="btn btn-small btn-primary" @click="recordResult(a)">{{taskFor(a)?.action||(a.hasExamDraft?'继续录入':'录入结果')}}</button><small v-else-if="phaseOf(a)==='submitted'">已提交，等待组长归档</small><TableAction v-else-if="phaseOf(a)==='archived'" @click="navigate('records',{student:a.studentId,source:a.id})" icon="folder">查看健康档案</TableAction><button v-else-if="phaseOf(a)==='arrival'" class="btn btn-soft btn-small" @click="navigate('appointments',{appointment:a.id})">前往核验</button><small v-else>体检当天核验后可录入</small></div></td></tr></tbody></table><div v-if="!eligible.length" class="empty-state"><UiIcon name="pulse" :size="36"/><h3>暂无匹配的体检预约</h3><p>可切换上方分类，或清除搜索条件查看其他安排。</p></div></div></section><div class="notice"><UiIcon name="shield" :size="17"/><p>录入前请核对学生身份与测量日期。个人排班由负责医生归档。组内医生分别提交本人项目，全组提交后由组长审核归档，学生即可查看完整报告。如需进一步沟通，可在报告中建议问诊。院外转诊建议由接诊医生在病历归档后填写。</p></div></template>
  <HealthRecords v-else-if="currentPage==='records'"/>
 </template>
 

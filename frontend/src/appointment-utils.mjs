@@ -7,6 +7,25 @@ export function examPhase(appointment, schedule, today) {
   return appointment.arrivedAt ? 'ready' : schedule.date > today ? 'upcoming' : 'arrival'
 }
 
+// 组员只能在组长核验到场后接收任务，提交后从本人的待办中移出。
+export function examMember(schedule,doctorId){
+  return schedule?.team?.members.find(m=>m.doctorId===doctorId)
+}
+
+export function examTask(a,s,doctorId){
+  const member=examMember(s,doctorId)
+  if(!member)return null
+  const submitted=a.submittedDoctors||[]
+  const done=submitted.includes(doctorId)
+  const review=done&&s.doctorId===doctorId&&s.team.members.every(m=>submitted.includes(m.doctorId))
+  return {
+    waiting:done&&!review,
+    label:a.needsCorrection?'待修正':review?'待汇总':done?'已提交':'待录入',
+    action:a.needsCorrection?'修正本人项目':review?'审核并归档':done?'查看进度':a.hasExamDraft?'继续分项录入':'录入本人项目',
+    description:s.team.name+' · '+member.labels.join('、')
+  }
+}
+
 // Display the saved appointment arrangement; cancellation follows the live schedule,
 // matching the server rule even if an administrator later changes that schedule.
 export function appointmentWindow(appointment={}, guide={}, schedule={}, today='', time='') {

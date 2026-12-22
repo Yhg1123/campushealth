@@ -13,7 +13,7 @@ import {createPreviewServer} from '../frontend/scripts/serve.mjs'
 
 const delay=ms=>new Promise(done=>setTimeout(done,ms))
 async function available(port){return new Promise(done=>{const s=net.createServer();s.on('error',()=>done(false));s.listen(port,'127.0.0.1',()=>s.close(()=>done(true)))})}
-export async function isolatedEnvironment({liveAi=false}={}){
+export async function isolatedEnvironment({liveAi=false,initialPassword='Campus@2026'}={}){
  const database=await ensureDatabase();await buildBackend();await buildFrontend()
  const name='campus_health_test_'+randomBytes(6).toString('hex');assert.match(name,/^campus_health_test_[0-9a-f]+$/)
  let backend,proxy,fixture,created=false
@@ -26,7 +26,7 @@ export async function isolatedEnvironment({liveAi=false}={}){
   if(liveAi&&!aiEnvironment.DEEPSEEK_API_KEY)throw Error('本机尚未配置 DeepSeek 密钥。');
   let apiPort,frontPort;for(let p=18080;p<18100;p++)if(await available(p)){apiPort=p;break}for(let p=5173;p<=5183;p++)if(await available(p)){frontPort=p;break}assert.ok(apiPort&&frontPort)
   await mkdir(join(root,'frontend','test-results'),{recursive:true});const log=openSync(join(root,'frontend','test-results','backend.log'),'a')
-  try{backend=spawn('java',['-Dfile.encoding=UTF-8','-Duser.timezone=Asia/Shanghai','-jar',jar],{cwd:root,windowsHide:true,stdio:['ignore',log,log],env:{...process.env,CAMPUS_API_PORT:String(apiPort),CAMPUS_MEDIA_ROOT:join(root,'frontend','test-results',name,'media'),CAMPUS_DB_URL:`jdbc:mysql://127.0.0.1:${database.port}/${name}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true`,CAMPUS_DB_USER:database.user,CAMPUS_DB_PASSWORD:database.password,CAMPUS_INITIAL_PASSWORD:'Campus@2026',CAMPUS_PROJECT_ID:'ui-integration',CAMPUS_HEALTH_INSTANCE:name,...aiEnvironment}})}finally{closeSync(log)}
+  try{backend=spawn('java',['-Dfile.encoding=UTF-8','-Duser.timezone=Asia/Shanghai','-jar',jar],{cwd:root,windowsHide:true,stdio:['ignore',log,log],env:{...process.env,CAMPUS_API_PORT:String(apiPort),CAMPUS_MEDIA_ROOT:join(root,'frontend','test-results',name,'media'),CAMPUS_DB_URL:`jdbc:mysql://127.0.0.1:${database.port}/${name}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true`,CAMPUS_DB_USER:database.user,CAMPUS_DB_PASSWORD:database.password,CAMPUS_INITIAL_PASSWORD:initialPassword,CAMPUS_PROJECT_ID:'ui-integration',CAMPUS_HEALTH_INSTANCE:name,...aiEnvironment}})}finally{closeSync(log)}
   let ready=false;for(let i=0;i<120;i++){if(backend.exitCode!==null)throw Error('UI测试后端启动失败。');try{const healthResponse=await fetch(`http://127.0.0.1:${apiPort}/api/health`,{signal:AbortSignal.timeout(900)});if(healthResponse.ok){const health=await healthResponse.json();if(health.instanceId===name&&health.pid===backend.pid){ready=true;break}}}catch{}await delay(300)}assert.ok(ready,'UI测试服务启动超时')
   // 为独立浏览器测试保留一条到场后等待补录结果的历史预约。
   await databaseQuery("UPDATE "+name+".appointments SET arrived_at=NOW(),arrived_by='D001' WHERE id='YY20261129003'")

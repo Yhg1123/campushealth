@@ -5,8 +5,8 @@ export function buildBookingBoard(slots) {
   const times=[...new Set(slots.map(timeKey))].sort()
   const resources=new Map()
   for(const slot of slots){
-    const key=JSON.stringify([slot.hospitalId,slot.typeId,slot.doctorId||'',slot.checkinLocation||''])
-    if(!resources.has(key))resources.set(key,{key,hospitalId:slot.hospitalId,typeId:slot.typeId,doctorId:slot.doctorId,location:slot.checkinLocation,cells:new Map()})
+    const key=JSON.stringify([slot.hospitalId,slot.typeId,slot.doctorId||'',slot.team?.name||'',slot.checkinLocation||''])
+    if(!resources.has(key))resources.set(key,{key,hospitalId:slot.hospitalId,typeId:slot.typeId,doctorId:slot.doctorId,teamName:slot.team?.name,location:slot.checkinLocation,cells:new Map()})
     const row=resources.get(key),time=timeKey(slot)
     if(!row.cells.has(time))row.cells.set(time,[])
     row.cells.get(time).push(slot)

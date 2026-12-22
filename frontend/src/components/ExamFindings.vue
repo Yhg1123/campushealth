@@ -29,6 +29,15 @@ const groups = computed(() => {
         </div>
       </dl>
     </section>
+    <section v-if="values.contributors?.length" class="contributors">
+      <strong>{{values.teamName}} · 分项登记</strong>
+      <dl>
+        <div v-for="m in values.contributors" :key="m.doctorId">
+          <dt>{{m.name}}<br/><small>{{m.date}}</small></dt>
+          <dd>{{m.labels.join('、')}}<br v-if="m.note"/>{{m.note}}</dd>
+        </div>
+      </dl>
+    </section>
   </div>
 </template>
 

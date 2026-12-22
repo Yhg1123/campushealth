@@ -96,11 +96,11 @@ const shifts=computed(()=>expanded.value?props.schedules:props.schedules.slice(0
           </header>
           <article v-for="row in bookings.slice(0,4)" :key="row.a.id" class="work-row" :data-booking="row.a.id">
             <span class="row-copy">
-              <strong>{{row.student.name}} · {{row.guide.typeName}}</strong>
+              <strong>{{row.student.name}} · {{row.task?.description||row.guide.typeName}}</strong>
               <small>{{row.s.date===today?'今天':row.s.date}}　{{row.s.start}}–{{row.s.end}}</small>
             </span>
             <StatusTag :value="row.label"/>
-            <button class="btn btn-small btn-soft" @click="openBooking(row)">{{row.stage==='ready'?'去录入':row.stage==='pending'?'去确认':'去核验'}}</button>
+            <button class="btn btn-small btn-soft" @click="openBooking(row)">{{row.stage==='ready'?(row.label==='待汇总'?'去审核':'去录入'):row.stage==='submitted'?'查看进度':row.stage==='pending'?'去确认':'去核验'}}</button>
           </article>
           <p v-if="!bookings.length" class="no-items"><UiIcon name="calendar"/>{{phase==='today'?'今天暂无待处理的体检':'暂无待确认的预约'}}</p>
         </section>
@@ -119,7 +119,7 @@ const shifts=computed(()=>expanded.value?props.schedules:props.schedules.slice(0
             <div v-for="s in shifts" :key="s.id" class="work-row">
               <time :datetime="s.date">{{s.date===today?'今天':s.date.slice(5)}}<b>{{s.start}}–{{s.end}}</b></time>
               <span class="row-copy">
-                <strong>{{typeName(s.typeId)}}</strong>
+                <strong>{{s.team?.name||typeName(s.typeId)}}</strong>
                 <small>{{s.checkinLocation||'报到地点待确认'}}</small>
               </span>
             </div>

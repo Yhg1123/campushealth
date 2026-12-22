@@ -3,6 +3,7 @@ import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import UiIcon from './components/UiIcon.vue'
 import PhraseTextarea from './components/PhraseTextarea.vue'
 import ExamEntry from './components/ExamEntry.vue'
+import ExamTeamEditor from './components/ExamTeamEditor.vue'
 import ConsultationFacts from './components/ConsultationFacts.vue'
 import LoginPage from './components/LoginPage.vue'
 import StudentPages from './pages/StudentPages.vue'
@@ -83,7 +84,8 @@ function dialogKeys(event){if(event.key==='Escape')dismissModal();if(event.key==
     <ServiceHelp v-else-if="modal.fields[0]?.type==='serviceHelp' && role" :role="role" :page="currentPage" :mobile="studentH5||doctorH5" @close="closeModal"/>
     <form v-else @submit.prevent="submitModal"><div class="modal-fields">
     <template v-for="f in visibleModalFields" :key="f.key">
-      <ConsultationFacts v-if="f.type==='consultationFacts'" v-model="modal.values[f.key]" :field="f" :disabled="modal.busy"/>
+      <ExamTeamEditor v-if="f.type==='examTeam'" v-model="modal.values.team" :form="modal.values" :disabled="modal.busy"/>
+      <ConsultationFacts v-else-if="f.type==='consultationFacts'" v-model="modal.values[f.key]" :field="f" :disabled="modal.busy"/>
       <PhraseTextarea v-else-if="f.phrases" v-model="modal.values[f.key]" :field="f" :disabled="modal.busy" :prefix="f.prefix?.(modal.values)"/>
       <label v-else class="field" :class="{wide:f.wide,'checkbox-field':f.type==='checkbox'}"><span>{{f.label}}<b v-if="f.required" class="required"> *</b></span><input v-if="f.type==='checkbox'" v-model="modal.values[f.key]" type="checkbox"/><textarea v-else-if="f.type==='textarea'" v-model="modal.values[f.key]" :placeholder="f.placeholder" :rows="f.rows||4" :maxlength="f.maxlength||1000" :required="typeof f.required==='function'?f.required(modal.values):f.required"></textarea><select v-else-if="f.type==='select'" v-model="modal.values[f.key]" :required="typeof f.required==='function'?f.required(modal.values):f.required"><option value="" disabled>请选择{{f.label}}</option><option v-for="o in (typeof f.options==='function'?f.options(modal.values):f.options)" :key="o.value??o" :value="o.value??o">{{o.label??o}}</option></select><input v-else v-model="modal.values[f.key]" :type="f.type||'text'" :placeholder="f.placeholder" :min="f.min" :max="f.max" :step="f.type==='number'?'any':undefined" :maxlength="f.maxlength||150" :required="typeof f.required==='function'?f.required(modal.values):f.required"/><small v-if="typeof f.hint==='function'" class="selection-hint" aria-live="polite">{{f.hint(modal.values)}}</small><small v-else-if="f.hint">{{f.hint}}</small></label>
     </template>

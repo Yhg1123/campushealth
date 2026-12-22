@@ -57,6 +57,11 @@ final class ExamMeasurements {
     }
 
     static Map<String,Object> collect(Map<String,Object> body, String typeId, String examDate, boolean publish) {
+        return collect(body,examDate,publish,null,required(typeId));
+    }
+
+    static Map<String,Object> collect(Map<String,Object> body,String examDate,boolean publish,
+                                      List<String> assigned,List<String> required) {
         var data = map();
         String date = read(body,"date","测量日期",10);
         if (publish || !date.isEmpty()) {
@@ -67,8 +72,12 @@ final class ExamMeasurements {
             } catch (DateTimeParseException e) { throw new ApiException(400,"请填写正确的测量日期。"); }
             data.put("date",date);
         }
-        var required = required(typeId);
+
         for (Item item : ITEMS) {
+            if(assigned!=null&&!assigned.contains(item.key())){
+                require(!body.containsKey(item.key()),"只能登记本人负责的检查项目。");
+                continue;
+            }
             String value = read(body,item.key(),item.label(),item.limit());
             if (value.isEmpty()) {
                 require(!publish || !required.contains(item.key()),"请填写"+item.label()+"。");
@@ -93,9 +102,9 @@ final class ExamMeasurements {
                         "收缩压必须大于舒张压。");
         }
         String summary = read(body,"summary","检查摘要与说明",4000);
-        require(!publish || !summary.isEmpty(),"请填写检查摘要与说明。");
+        require(assigned!=null || !publish || !summary.isEmpty(),"请填写检查摘要与说明。");
         data.put("summary",summary);
-        data.put("recommendConsultation",bool(body.get("recommendConsultation")));
+        if(assigned==null)data.put("recommendConsultation",bool(body.get("recommendConsultation")));
         return data;
     }
 

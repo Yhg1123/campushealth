@@ -16,7 +16,7 @@ function title(a){
 function summary(a){
  const s=a.guide||scheduleFor(a.scheduleId)||{}
  const person=role.value==='doctor'?userName(a.studentId):s.doctorName||userName(s.doctorId)
- return [person,s.typeName||typeName(s.typeId),s.date,(s.start||'')+'–'+(s.end||'')].join(' · ')
+ return [s.team?s.team.name+' · '+person:person,s.typeName||typeName(s.typeId),s.date,(s.start||'')+'–'+(s.end||'')].join(' · ')
 }
 async function open(a){
  const report=a.status==='已完成'&&role.value==='student'

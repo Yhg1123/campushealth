@@ -14,7 +14,7 @@ const selected=computed(()=>entries.value.find(row=>row.a.id===routeQuery.value.
 const results=computed(()=>{
  const term=query.value.trim().toLowerCase()
  return entries.value.filter(row=>matches(row,phase.value)&&(!term||
-  [row.student.name,row.student.number,row.a.appointmentNumber,row.guide.typeName,row.s.date,row.s.start,row.s.end].join(' ').toLowerCase().includes(term)))
+  [row.student.name,row.student.number,row.a.appointmentNumber,row.guide.typeName,row.task?.description,row.s.date,row.s.start,row.s.end].join(' ').toLowerCase().includes(term)))
 })
 function show(key){replacePageQuery('appointments',key==='all'?{}:{phase:key})}
 function describe({student,guide,s,a}){
@@ -45,12 +45,13 @@ function decide(row,action){
   <article v-for="row in (routeQuery.appointment?(selected?[selected]:[]):results)" :key="row.a.id" class="panel exam-row" :data-doctor-booking="row.a.id">
    <div class="identity">
     <header><h3>{{row.student.name}}</h3><StatusTag :value="row.label"/><span v-if="row.a.noticeAt" class="new">新消息</span></header>
-    <p>{{row.student.number}} · {{row.student.department}}</p>
+    <p v-if="row.student.number">{{row.student.number}} · {{row.student.department}}</p>
     <p v-if="selected&&row.student.phone&&row.student.phone!=='未填写'">联系电话 {{row.student.phone}}</p>
    </div>
    <div class="exam-time">
     <strong>{{row.s.date}}　{{row.s.start}}–{{row.s.end}}</strong>
     <p>{{row.guide.typeName}} · {{row.guide.checkinLocation||row.guide.hospitalName}}</p>
+    <p v-if="row.task">{{row.task.description}}</p>
     <p>预约编号 {{row.a.appointmentNumber}}</p>
    </div>
    <div class="operations">
@@ -60,7 +61,7 @@ function decide(row,action){
      <button class="btn btn-small btn-danger" @click="decide(row,'reject')">拒绝预约</button>
     </template>
     <button v-if="row.canArrive" class="btn btn-small btn-primary" @click="decide(row,'arrive')">核验到场</button>
-    <button v-if="row.stage==='ready'" class="btn btn-small btn-primary" @click="navigate('results',{appointment:row.a.id})">{{row.a.hasExamDraft?'继续录入':'录入结果'}}</button>
+    <button v-if="row.stage==='ready'" class="btn btn-small btn-primary" @click="navigate('results',{appointment:row.a.id})">{{row.task?.action||(row.a.hasExamDraft?'继续录入':'录入结果')}}</button>
     <button v-if="['已确认','已完成'].includes(row.a.status)&&state.authorizedStudentIds.includes(row.a.studentId)" class="btn btn-small"
      @click="navigate('records',{student:row.a.studentId,source:row.a.status==='已完成'?row.a.id:''})">健康档案</button>
    </div>

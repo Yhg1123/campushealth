@@ -24,13 +24,14 @@ public class AdminService {
         if(!previousKind.equals(kind) || (!enabled && previousKind.equals("external")))
             conflict(db.count("SELECT COUNT(*) FROM sys_users WHERE role='doctor' AND hospital_id=?",id)==0,"此机构仍关联医生，请先为相关医生调整接诊科室。");
     }
-    void protectDoctor(String id){conflict(db.count("SELECT COUNT(*) FROM exam_schedules s WHERE s.doctor_id=? AND ((s.status='开放' AND s.exam_date>=?) OR EXISTS (SELECT 1 FROM appointments a WHERE a.schedule_id=s.id AND a.status IN ('待确认','已确认')))",id,today().toString())==0,"该医生仍有开放排班或未完成预约，请先处理排班和预约。");}
+    void protectDoctor(String id){conflict(db.count("SELECT COUNT(*) FROM exam_schedules s WHERE (s.doctor_id=? OR EXISTS (SELECT 1 FROM exam_schedule_members m WHERE m.schedule_id=s.id AND m.doctor_id=?)) AND ((s.status='开放' AND s.exam_date>=?) OR EXISTS (SELECT 1 FROM appointments a WHERE a.schedule_id=s.id AND a.status IN ('待确认','已确认')))",id,id,today().toString())==0,"该医生仍有开放排班或未完成预约，请先处理排班和预约。");}
     void protectAdmin(Actor actor,Map<String,Object> prior,boolean enabled){if(prior!=null&&str(prior,"role").equals("admin")&&bool(prior.get("enabled"))&&!enabled){require(!actor.id().equals(str(prior,"id")),"不能停用当前登录的管理员。");require(db.count("SELECT COUNT(*) FROM sys_users WHERE role='admin' AND enabled=TRUE")>1,"至少保留一个启用的管理员。");}}
     @Transactional public Object save(Actor actor,String kind,String requestedId,Map<String,Object> request){
         actor.require("admin");String table=table(kind),id=requestedId==null?id(kind.toUpperCase().substring(0,Math.min(2,kind.length()))):requestedId;
         Map<String,Object> prior=requestedId==null?null:db.one("SELECT * FROM "+table+" WHERE id=? FOR UPDATE",id);var values=new LinkedHashMap<String,Object>();boolean enabled=bool(request.get("enabled"));
         boolean versioned=Set.of("users","hospitals","types","schedules","banners","login-banners").contains(kind);
         if(prior!=null&&versioned)appointments.version(prior,request);
+        ExamTeam changedTeam=null;
         switch(kind){
             case "users"->{
                 String name=text(request,"name",80),username=text(request,"number",64),label=text(request,"role",16),role=switch(label){case "学生"->"student";case "医生"->"doctor";case "管理员"->"admin";default->throw new ApiException(400,"账号角色无效。");};
@@ -53,21 +54,28 @@ public class AdminService {
             case "schedules"->{
                 String hospital=text(request,"hospitalId",48),type=text(request,"typeId",48);boolean opening=str(request,"status").equals("开放");require(db.count("SELECT COUNT(*) FROM hospitals WHERE id=?"+(opening?" AND enabled=TRUE":""),hospital)==1,"请选择有效的医院，开放排班需启用医院。");require(db.count("SELECT COUNT(*) FROM exam_types WHERE id=?"+(opening?" AND enabled=TRUE":""),type)==1,"请选择有效的体检类型，开放排班需启用该类型。");
                 if(opening)require(db.count("SELECT COUNT(*) FROM hospitals WHERE id=? AND service_kind='campus'",hospital)==1,"院外机构不开放直接预约，请由医生检查后填写转诊建议。");
-                String doctor=str(request,"doctorId"),location=str(request,"checkinLocation"),notes=str(request,"notes");require(location.length()<=240&&notes.length()<=1000,"报到地点或补充说明过长。");if(!doctor.isEmpty()&&(opening||prior==null||!doctor.equals(str(prior,"doctor_id")))){var assigned=db.one("SELECT role,enabled,hospital_id FROM sys_users WHERE id=? FOR UPDATE",doctor);require(str(assigned,"role").equals("doctor")&&bool(assigned.get("enabled"))&&hospital.equals(str(assigned,"hospital_id")),"负责医生必须是该医院已启用的医生。");}require(!str(request,"status").equals("开放")||!doctor.isEmpty(),"开放排班前请分配负责医生。");
+                String doctor=str(request,"doctorId"),location=str(request,"checkinLocation"),notes=str(request,"notes");require(location.length()<=240&&notes.length()<=1000,"报到地点或补充说明过长。");
+                var previousTeam=prior==null?null:ExamTeam.snapshot(db,id,str(prior,"team_name"));
+                var team=ExamTeam.parse(db,request.getOrDefault("team",previousTeam),doctor);
+                var original=ExamTeam.parse(db,previousTeam,prior==null?"":str(prior,"doctor_id"));
+                if(!team.equals(original))changedTeam=team;
+                values.put("team_name",team.name());
+                if(opening||changedTeam!=null||team.name().isEmpty())team.validateDoctors(db,doctor,hospital,opening,prior);
+                require(!str(request,"status").equals("开放")||!doctor.isEmpty(),"开放排班前请分配负责医生。");
                 String start=text(request,"start",5),end=text(request,"end",5),status=text(request,"status",16);LocalTime from=LocalTime.parse(start),to=LocalTime.parse(end);require(from.isBefore(to),"结束时间必须晚于开始时间。");require(Set.of("开放","关闭").contains(status),"排班状态无效。");LocalDate date=LocalDate.parse(text(request,"date",10));require(!status.equals("开放")||!date.isBefore(today()),"不能开放过去日期的排班。");int capacity=integer(request,"capacity",1,500),reserved=prior==null?0:((Number)prior.get("reserved")).intValue();require(capacity>=reserved,"总名额不能低于已占名额。");
-                if(prior!=null&&db.count("SELECT COUNT(*) FROM appointments WHERE schedule_id=?",id)>0)require(hospital.equals(str(prior,"hospital_id"))&&type.equals(str(prior,"type_id"))&&date.toString().equals(str(prior,"exam_date"))&&start.equals(str(prior,"start_time"))&&end.equals(str(prior,"end_time"))&&doctor.equals(str(prior,"doctor_id"))&&location.equals(str(prior,"checkin_location"))&&notes.equals(str(prior,"notes")),"已有预约的排班只能调整容量或关闭，医生、地点和时间等安排请另建新排班。");
+                if(prior!=null&&db.count("SELECT COUNT(*) FROM appointments WHERE schedule_id=?",id)>0)require(changedTeam==null&&hospital.equals(str(prior,"hospital_id"))&&type.equals(str(prior,"type_id"))&&date.toString().equals(str(prior,"exam_date"))&&start.equals(str(prior,"start_time"))&&end.equals(str(prior,"end_time"))&&doctor.equals(str(prior,"doctor_id"))&&location.equals(str(prior,"checkin_location"))&&notes.equals(str(prior,"notes")),"已有预约的排班只能调整容量或关闭，医生、组内分工、地点和时间等安排请另建新排班。");
                 // 已锁定负责医生。用当前读核对其他排班，首尾相接允许，关闭但仍有待办预约的时段也占用医生。
-                if(opening){
+                if(opening)for(String participant:team.name().isEmpty()?List.of(doctor):team.assignments().keySet()){
                     var overlap=db.optional("""
                         SELECT s.start_time,s.end_time FROM exam_schedules s
-                        WHERE s.doctor_id=? AND s.exam_date=? AND s.id<>?
+                        WHERE (s.doctor_id=? OR EXISTS (SELECT 1 FROM exam_schedule_members m WHERE m.schedule_id=s.id AND m.doctor_id=? FOR UPDATE)) AND s.exam_date=? AND s.id<>?
                           AND s.start_time<? AND s.end_time>?
                           AND (s.status='开放' OR EXISTS (
                               SELECT 1 FROM appointments a WHERE a.schedule_id=s.id AND a.status IN ('待确认','已确认')
                           ))
                         ORDER BY s.start_time LIMIT 1 FOR UPDATE
-                        """,doctor,date,id,end,start);
-                    if(overlap!=null) throw new ApiException(409,"医生排班时间冲突，"+date+" "+overlap.get("start_time")+"–"+overlap.get("end_time")+" 已有安排，请调整时间或更换医生。");
+                        """,participant,participant,date,id,end,start);
+                    if(overlap!=null) throw new ApiException(409,"医生排班时间冲突，"+db.one("SELECT name FROM sys_users WHERE id=?",participant).get("name")+" "+date+" "+overlap.get("start_time")+"–"+overlap.get("end_time")+" 已有安排，请调整时间或更换医生。");
                 }
                 values.putAll(map("hospital_id",hospital,"type_id",type,"exam_date",date.toString(),"start_time",start,"end_time",end,"capacity",capacity,"reserved",reserved,"status",status,"doctor_id",doctor.isEmpty()?null:doctor,"checkin_location",location,"notes",notes));
             }
@@ -94,6 +102,7 @@ public class AdminService {
         }
         if(prior==null){values.put("id",id);db.insert(table,values);if(kind.equals("users")&&str(values,"role").equals("student"))db.insert("student_profiles",map("user_id",id));}
         else{if(versioned)values.put("version",((Number)prior.get("version")).intValue()+1);db.edit(table,id,values);}
+        if(changedTeam!=null)changedTeam.store(db,id);
         if(kind.equals("users")&&!enabled)db.update("DELETE FROM auth_sessions WHERE user_id=?",id);
         auth.audit(actor,(requestedId==null?"新增":"更新")+auditKind(kind),id,AuditDetails.adminChange(kind,values,prior));
         return Map.of("id",id);

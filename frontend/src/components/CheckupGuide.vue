@@ -40,9 +40,31 @@ function viewResult(){navigate('records',{student:props.appointment.studentId,so
     <p v-else-if="role==='student'&&appointment.status==='已确认'">携带身份凭证，到报到地点核验预约信息。</p>
   </div></div>
   <AppointmentProgress v-if="appointment" :appointment="appointment"/>
+  <section class="team-plan" v-if="guide.team">
+    <h3>{{guide.team.name}} · {{guide.team.members.length}} 位医生</h3>
+    <p v-for="m in guide.team.members" :key="m.doctorId">
+      <strong>{{m.doctorName}}{{m.doctorId===guide.doctorId?'（组长）':''}}</strong>
+      <span>{{m.labels.join('、')}}</span>
+      <b v-if="appointment?.arrivedAt" :class="{done:appointment.status==='已完成'||appointment.submittedDoctors?.includes(m.doctorId)}">
+        {{appointment.status==='已完成'||appointment.submittedDoctors?.includes(m.doctorId)?'已提交':'待提交'}}
+      </b>
+    </p>
+    <small v-if="appointment?.status==='已完成'">全组检查已完成，报告已归档。</small>
+    <small v-else-if="!appointment||['待确认','已确认'].includes(appointment.status)">一次预约包含以上全部项目。分项提交后由组长统一审核，报告归档后可在健康档案查看。</small>
+  </section>
   <div v-if="role==='student'&&guide.doctorId" class="guide-doctor-visit"><DoctorVisitStatus :doctor-id="guide.doctorId"/><small>在岗信息实时更新，体检时间仍以本次预约为准。</small></div>
-  <div class="guide-layout"><div class="guide-main"><h3>去哪检查</h3><strong class="guide-hospital">{{guide.hospitalName||'医院安排待补充'}}</strong><p class="guide-type">{{guide.typeName}} <span v-if="guide.duration">· 预计 {{guide.duration}} 分钟</span></p><dl class="guide-facts"><div><dt><UiIcon name="calendar" :size="16"/>预约时间</dt><dd>{{guide.date}}<strong>{{guide.start}}–{{guide.end}}</strong></dd></div><div><dt><UiIcon name="hospital" :size="16"/>报到地点</dt><dd>{{guide.checkinLocation||guide.address||'请联系科室确认报到地点'}}<small v-if="guide.checkinLocation&&guide.address">服务地址：{{guide.address}}</small></dd></div><div><dt><UiIcon name="user" :size="16"/>负责医生</dt><dd>{{guide.doctorName||'本院体检医生协作接待'}}<small>{{guide.doctorDepartment||'具体检查顺序以现场工作人员指引为准'}}</small></dd></div><div><dt><UiIcon name="info" :size="16"/>联系信息</dt><dd>{{guide.phone||'未登记联系电话'}}<small v-if="guide.hours">服务时间：{{guide.hours}}</small></dd></div></dl><div class="guide-preparation"><h3>检查前准备</h3><p>{{guide.preparation||'请提前向服务科室确认检查准备要求。'}}</p><p v-if="guide.notes" class="guide-extra">{{guide.notes}}</p></div><details v-if="guide.description" class="guide-description"><summary>本次检查包含哪些内容</summary><p>{{guide.description}}</p></details></div>
+  <div class="guide-layout"><div class="guide-main"><h3>去哪检查</h3><strong class="guide-hospital">{{guide.hospitalName||'医院安排待补充'}}</strong><p class="guide-type">{{guide.typeName}} <span v-if="guide.duration">· 预计 {{guide.duration}} 分钟</span></p><dl class="guide-facts"><div><dt><UiIcon name="calendar" :size="16"/>预约时间</dt><dd>{{guide.date}}<strong>{{guide.start}}–{{guide.end}}</strong></dd></div><div><dt><UiIcon name="hospital" :size="16"/>报到地点</dt><dd>{{guide.checkinLocation||guide.address||'请联系科室确认报到地点'}}<small v-if="guide.checkinLocation&&guide.address">服务地址：{{guide.address}}</small></dd></div><div><dt><UiIcon name="user" :size="16"/>{{guide.team?'组长':'负责医生'}}</dt><dd>{{guide.doctorName||'本院体检医生协作接待'}}<small>{{guide.doctorDepartment||'具体检查顺序以现场工作人员指引为准'}}</small></dd></div><div><dt><UiIcon name="info" :size="16"/>联系信息</dt><dd>{{guide.phone||'未登记联系电话'}}<small v-if="guide.hours">服务时间：{{guide.hours}}</small></dd></div></dl><div class="guide-preparation"><h3>检查前准备</h3><p>{{guide.preparation||'请提前向服务科室确认检查准备要求。'}}</p><p v-if="guide.notes" class="guide-extra">{{guide.notes}}</p></div><details v-if="guide.description" class="guide-description"><summary>本次检查包含哪些内容</summary><p>{{guide.description}}</p></details></div>
    <aside class="guide-process"><h3>这次体检怎么进行</h3><ol><li v-for="(step,i) in steps" :key="i" :class="{reached:appointment?.status==='已完成'}"><span>{{String(i+1).padStart(2,'0')}}</span><p>{{step}}</p></li></ol><p class="front-note">{{preview?'提交后先等待预约确认。':appointment?.status==='已完成'&&role==='student'?'查看报告后，如有疑问可带报告发起问诊。':'到场后的具体检查顺序由现场工作人员安排。'}}</p><button v-if="appointment?.status==='已完成'&&record&&role!=='admin'" class="btn btn-primary" @click="viewResult">查看本次体检结果<UiIcon name="arrow" :size="16"/></button><p v-else-if="appointment?.status==='已完成'&&!record" class="front-note">本次历史结果暂未关联档案，请联系管理员核对。</p></aside>
   </div>
  </section>
 </template>
+
+<style scoped>
+.team-plan{padding:16px;border:1px solid #d8e6f8;background:#f7faff;border-radius:12px;margin:14px 0;overflow-wrap:anywhere}
+.team-plan h3{margin:0 0 8px;font-size:16px}
+.team-plan p{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:baseline;padding:8px 0;margin:0;border-top:1px solid #e1eaf6;font-size:14px}
+.team-plan p span{flex:1;min-width:95px}
+.team-plan b{font-size:12px;color:#6d7c91}
+.team-plan b.done{color:#087360}
+.team-plan small{color:#4e6587;line-height:1.6}
+</style>

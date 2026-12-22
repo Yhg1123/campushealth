@@ -37,6 +37,16 @@ public class BusinessController {
     public Object saveExamDraft(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body) {
         return appointments.saveExamDraft(actor,id,body);
     }
+    @PostMapping("/appointments/{id}/return-items")
+    public Object returnItems(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){
+        appointments.returnItems(actor,id,body);
+        return ok();
+    }
+    @PostMapping("/appointments/{id}/submit-items")
+    public Object submitItems(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){
+        appointments.submitItems(actor,id,body);
+        return ok();
+    }
     @PostMapping("/appointments/{id}/result") public Object result(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){appointments.result(actor,id,body);return ok();}
     @PostMapping("/consultations") public Object consultation(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return consultations.create(actor,body);}
     @PostMapping("/consultations/{id}/accept") public Object accept(@RequestAttribute Actor actor,@PathVariable String id){consultations.accept(actor,id);return ok();}

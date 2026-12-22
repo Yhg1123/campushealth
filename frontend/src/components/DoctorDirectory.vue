@@ -59,7 +59,7 @@ async function refresh(){if(busy.value)return;busy.value=true;try{await refreshW
  <div><span>本次接诊地点</span><strong>{{d.visit.location}}</strong><p v-if="d.visit.note">{{d.visit.note}}</p></div></div>
  <div class="doctor-visit-schedules"><h3>已公布的后续排班<span>以预约确认结果为准</span></h3>
  <button v-for="s in d.schedules" :key="s.id" :disabled="['closed','ended','full'].includes(slotStatus(s))" @click="book(d,s)">
- <div><strong>{{s.date.slice(5)}}<small>{{s.start}}–{{s.end}}</small></strong><span>{{s.typeName}}</span></div><span class="schedule-quota">{{label(s)}}<UiIcon name="chevron" :size="13"/></span></button><p v-if="!d.schedules.length" class="directory-no-schedule">暂无已公布排班，可通过健康问诊了解后续安排。</p></div>
+ <div><strong>{{s.date.slice(5)}}<small>{{s.start}}–{{s.end}}</small></strong><span>{{s.typeName}}{{slotsById.get(s.id)?.team?' · '+slotsById.get(s.id).team.name:''}}</span></div><span class="schedule-quota">{{label(s)}}<UiIcon name="chevron" :size="13"/></span></button><p v-if="!d.schedules.length" class="directory-no-schedule">暂无已公布排班，可通过健康问诊了解后续安排。</p></div>
  <footer>
  <button v-if="d.schedules.length" class="btn btn-soft btn-small" @click="book(d)">查看此医生排班<UiIcon name="arrow" :size="14"/></button>
  <button class="btn btn-small" @click="emit('consult')"><UiIcon name="chat" :size="14"/>普通问诊</button>
