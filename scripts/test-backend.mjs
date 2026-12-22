@@ -1,4 +1,5 @@
 // 【后端测试】【接口测试】在临时 MySQL 库中启动后端，按角色执行跨模块断言并清理环境。
+import {testConsultationClosure} from './test-consultation-closure.mjs'
 import {testRiskReviews} from './test-risk-reviews.mjs'
 import {testAssistantProgress} from './test-assistant-progress.mjs'
 import {testPosters} from './test-posters.mjs'
@@ -462,6 +463,7 @@ try{
  await owner.post(`/consultations/${c.id}/close`,{summary:'自动化测试病历摘要。'});await owner.post(`/consultations/${c.id}/close`,{summary:'重复归档'},409)
  workspace=await s1.get();assert.equal(workspace.consultations.find(x=>x.id===c.id).messages.length,3);assert.equal(workspace.records.filter(r=>r.sourceId===c.id).length,1)
  mark('并发唯一接诊、消息归属、结束只读与事务归档')
+ await testConsultationClosure({s1,s2,d1,d2,admin,mark})
  // 【后端测试】【院外转诊】核对接诊医生、目标机构及归档记录的关联。
  await s1.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H002',reason:'越权',instructions:'越权'},403);await other.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H002',reason:'越权',instructions:'越权'},403)
  await owner.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H001',reason:'机构类型校验',instructions:'不能把校内科室作为院外转诊'},404)

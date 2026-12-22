@@ -16,6 +16,12 @@ const emit=defineEmits(['appointments','surveys','survey','consult','followup','
 const detail=ref(null)
 function posterAction(poster){detail.value=null;if(poster.kind==='notice')detail.value=poster;else emit('poster',poster)}
 const today=computed(()=>state.serverDate||DEMO_DAY)
+// 【前端】【问诊复核】近七天的复诊提醒可直达原会话，历史意见始终保存在问诊列表。
+const revisitAdvice=computed(()=>state.consultations.filter(c=>{
+ if(c.studentId!==currentUser.value.id||c.closureDecision!=='建议复诊'||!c.closureReviewedAt)return false
+ const elapsed=Date.parse(today.value)-Date.parse(c.closureReviewedAt.slice(0,10))
+ return elapsed>=0&&elapsed<7*86400000
+}).sort((a,b)=>b.closureReviewedAt.localeCompare(a.closureReviewedAt)))
 const myAppointments=computed(()=>state.appointments.filter(item=>item.studentId===currentUser.value.id))
 const arrangement=appointment=>checkupGuide(state,state.schedules.find(slot=>slot.id===appointment.scheduleId),appointment)
 const upcoming=computed(()=>myAppointments.value.filter(appointment=>{
@@ -47,6 +53,10 @@ const shortcuts=computed(()=>[
 </script>
 
 <template>
+ <div v-if="revisitAdvice.length" class="notice revisit-alert">
+  <UiIcon name="chat" :size="18"/><p>近 7 天有 {{revisitAdvice.length}} 条问诊收到医生的复诊建议</p>
+  <button class="btn btn-small btn-soft" @click="navigate('consultations',{consultation:revisitAdvice[0].id})">查看复诊建议</button>
+ </div>
  <StudentHome v-if="mobile" :report="latestReport" :student-name="state.profile.name" :duty="state.doctorAvailability.filter(d=>d.onDuty).length"
   :doctor-name="nextConsultation?.doctorId?userName(nextConsultation.doctorId):''" :today="today" :appointment="nextAppointment" :guide="nextGuide" :conversation="nextConsultation"
   :survey="nextSurvey" :pending="pendingSurveys.length" @appointments="emit('appointments',$event)" @consult="openConversation"
@@ -103,4 +113,9 @@ const shortcuts=computed(()=>[
  .home-shortcut-action{font-size:11px;color:#486da7}
 }
 @media(prefers-reduced-motion:reduce){.home-shortcut{transition:none}}
+</style>
+
+<style scoped>
+.revisit-alert{margin:0 0 14px;align-items:center;flex-wrap:wrap}
+.revisit-alert p{flex:1;min-width:110px}
 </style>

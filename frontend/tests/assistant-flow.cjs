@@ -124,6 +124,7 @@ module.exports=async({pages,setPage,nav,dialog,fill,snapshot,output,mark})=>{
  await page.getByRole('button',{name:'结束问诊',exact:true}).click();await fill('病历摘要与处理意见','浏览器隔离测试：医生核对后归档。');await dialog('结束并归档')
  mark('医生离开后AI接续、在线接管暂停、私有交接摘要、手动草稿审核与学生关闭AI')
  await require('./ai-progress-flow.cjs')({page:pages.student,output,mark})
+ await require('./consultation-closure-flow.cjs')({pages,setPage,nav,dialog,fill,snapshot,output,mark})
  page=pages.student;setPage(page);await nav('健康问诊');await page.getByRole('button',{name:'发起问诊',exact:true}).click();await fill('问诊标题','AI调用失败显示验证');await fill('问题描述','AI_FIXTURE_FAIL');await page.getByRole('dialog').getByLabel('启用智能候诊助手').check();await dialog('提交问诊')
  await page.locator('.assistant-error').waitFor({timeout:35000});assert.match(await page.locator('.assistant-error').innerText(),/智能回复失败.*503.*学生原消息已保存/s);await page.getByRole('button',{name:'重试智能回复',exact:true}).waitFor();await page.screenshot({path:path.join(output,'server-ai-failed.png'),fullPage:true});await page.getByRole('button',{name:'关闭智能候诊',exact:true}).click();await page.getByRole('button',{name:'开启智能候诊',exact:true}).waitFor();assert.match(await page.locator('.assistant-error').innerText(),/智能候诊已关闭/);assert.equal(await page.getByRole('button',{name:'重试智能回复',exact:true}).count(),0)
  const failedCase=(await snapshot()).consultations.find(c=>c.subject==='AI调用失败显示验证');assert.equal(failedCase.messages[0].content,'AI_FIXTURE_FAIL')

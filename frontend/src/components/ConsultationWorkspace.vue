@@ -1,5 +1,6 @@
 <script setup>
 // 【前端】【在线问诊】聊天主界面，协调历史检索、长消息阅读、草稿和发送。
+import ConsultationClosure from './ConsultationClosure.vue'
 import ExamFindings from './ExamFindings.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import AiReplyText from './AiReplyText.vue'
@@ -109,7 +110,7 @@ watch(() => props.conversation?.id, id => {
   mobileListOpen.value = false
 })
 const isDoctor = computed(() => props.mode === 'doctor')
-const otherName = c => isDoctor.value ? userName(c.studentId) : (c.doctorId ? userName(c.doctorId) : '等待医生接诊')
+const otherName = c => isDoctor.value ? userName(c.studentId) : (c.doctorId || c.closureReviewerId ? userName(c.doctorId || c.closureReviewerId) : c.studentEndedAt ? '等待医生复核' : '等待医生接诊')
 const identity = computed(() => props.conversation ? otherName(props.conversation) : '')
 // 【前端】功能模块 · 医生接诊与在线消息交互开发
 const canReply = computed(() => props.conversation?.status === '进行中' || (!isDoctor.value && props.conversation?.status === '待接诊'))
@@ -122,8 +123,8 @@ function displayMessage(message) {
 }
 const visibleConversations = computed(() => {
   const query = search.value.trim().toLocaleLowerCase()
-  return props.conversations.filter(c => !query || [otherName(c),displaySubject(c),...(c.messages||[]).map(displayMessage)].join(' ').toLocaleLowerCase().includes(query))
-    .slice().sort((a,b) => (b.messages?.at(-1)?.at||b.createdAt).localeCompare(a.messages?.at(-1)?.at||a.createdAt))
+  return props.conversations.filter(c => !query || [otherName(c),displaySubject(c),c.closureDecision,c.closureNote,...(c.messages||[]).map(displayMessage)].join(' ').toLocaleLowerCase().includes(query))
+    .slice().sort((a,b) => (b.closureReviewedAt||b.studentEndedAt||b.messages?.at(-1)?.at||b.createdAt).localeCompare(a.closureReviewedAt||a.studentEndedAt||a.messages?.at(-1)?.at||a.createdAt))
 })
 const aiWaiting=computed(()=>!(props.conversation?.assistant?.status==='handed_off'&&props.conversation.assistant.attempts>=3&&props.conversation.assistant.sourceMessageId===props.conversation.messages?.at(-1)?.id)&&aiStatus.configured&&canReply.value&&props.conversation?.assistant?.enabled&&!props.conversation.assistant.doctorOnline&&props.conversation.messages?.at(-1)?.sender==='学生'&&!(props.conversation.assistant.status==='failed'&&props.conversation.assistant.sourceMessageId===props.conversation.messages.at(-1)?.id))
 const initial = name => name?.slice(0, 1) || '医'
@@ -146,7 +147,7 @@ function scrollToLatest() {
 }
 // 【前端】【智能候诊】处理生成中的进度内容，正式回复到达后改用消息正文。
 async function progressContent(){const follow=nearBottom.value;await nextTick();if(follow&&messageArea.value)messageArea.value.scrollTop=messageArea.value.scrollHeight;onScroll()}
-watch(() => [props.conversation?.id, props.conversation?.messages?.length, props.conversation?.messages?.at(-1)?.id, props.conversation?.summary], async (value,old=[]) => {
+watch(() => [props.conversation?.id, props.conversation?.messages?.length, props.conversation?.messages?.at(-1)?.id, props.conversation?.summary, props.conversation?.studentEndedAt, props.conversation?.closureReviewedAt], async (value,old=[]) => {
   if(value.every((item,i)=>item===old[i]))return
   const switched = value[0]!==old[0], appended = (value[1]||0)>(old[1]||0)
   const follow = switched || nearBottom.value || (appended && self(props.conversation?.messages?.at(-1)||{}))
@@ -173,7 +174,7 @@ async function submit() {
       <button v-for="c in visibleConversations" :key="c.id" :data-consultation-id="c.id" class="conversation-item" :class="{active:conversation?.id===c.id}" :aria-pressed="conversation?.id===c.id" @click="selectConversation(c.id)">
         <div class="conversation-person"><span class="avatar" :class="isDoctor?'':'doctor'">{{ initial(otherName(c)) }}</span><strong>{{ otherName(c) }}</strong><time>{{ (c.messages?.at(-1)?.at||c.createdAt).slice(5,10) }}</time></div>
         <h3><span v-if="isDoctor&&c.aiBrief?.text" class="brief-marker">AI 摘要</span>{{ displaySubject(c) }}</h3>
-        <div class="conversation-tail"><p class="conversation-preview">{{ displayMessage(c.messages?.at(-1)) || '暂无消息' }}</p><StatusTag :value="c.status" /></div>
+        <div class="conversation-tail"><p class="conversation-preview">{{ displayMessage(c.messages?.at(-1)) || '暂无消息' }}</p><StatusTag :value="c.studentEndedAt?(c.closureDecision||'待复核'):c.status" /></div>
       </button>
       <div v-if="!conversations.length" class="empty-state"><UiIcon name="chat" :size="32"/><h3>暂无问诊</h3><p>新的问诊会显示在这里。</p></div>
       <div v-else-if="!visibleConversations.length" class="conversation-search-empty">未找到相关问诊<button type="button" class="link-button" @click="search=''">清除搜索</button></div>
@@ -204,6 +205,7 @@ async function submit() {
           <div class="message-content"><div class="message-meta"><strong>{{ senderName(m) }}</strong><time>{{ m.at }}</time></div><AiReplyText v-if="m.sender==='AI助手'" class="bubble" :text="displayMessage(m)"/><p v-else class="bubble">{{ displayMessage(m) }}</p><small v-if="m.sender==='AI助手'" class="ai-message-source">{{m.model==='local-example'?'预置回复 · 需医生核实':'智能生成 · 待医生核实'}}</small></div>
         </div>
         <AiReplyProgress v-if="aiWaiting&&!isDoctor" :conversation="conversation" @content="progressContent"/>
+        <ConsultationClosure v-if="conversation.studentEndedAt" :visit="conversation"/>
         <div v-if="conversation.summary" class="consultation-summary"><strong>病历摘要</strong><p>{{ conversation.summary }}</p></div>
       </div>
       <button v-if="unseen||latestBelow" type="button" class="chat-latest" aria-label="回到最新消息" @click="scrollToLatest"><UiIcon name="chevron" :size="14"/>{{unseen?`${unseen} 条新消息`:'回到最新消息'}}</button>
@@ -221,7 +223,7 @@ async function submit() {
         </div>
         <p v-if="reply?.length>=850" class="chat-character-count">已输入 {{reply.length}} 字，最多 1000 字</p>
       </form>
-      <div v-else class="read-only-message"><UiIcon name="shield" :size="16"/><span>{{ conversation.status==='待接诊'?'接诊后可继续沟通，请耐心等待。':conversation.status==='已撤销'?'问诊已撤销，当前内容为只读历史记录。':'问诊已结束，当前内容为只读历史记录。' }}</span>
+      <div v-else class="read-only-message"><UiIcon name="shield" :size="16"/><span>{{ conversation.studentEndedAt?(conversation.closureDecision||'已结束 · 待医生复核'):conversation.status==='待接诊'?'接诊后可继续沟通，请耐心等待。':conversation.status==='已撤销'?'问诊已撤销，当前内容为只读历史记录。':'问诊已结束，当前内容为只读历史记录。' }}</span>
         <button v-if="archived" type="button" class="btn btn-small" @click="navigate('records',{source:conversation.id})">查看问诊档案</button>
       </div>
     </div>

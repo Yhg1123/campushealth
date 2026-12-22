@@ -71,6 +71,9 @@ public class BusinessController {
     @PostMapping("/consultations/{id}/accept") public Object accept(@RequestAttribute Actor actor,@PathVariable String id){consultations.accept(actor,id);return ok();}
     @PostMapping("/consultations/{id}/messages") public Object reply(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){consultations.reply(actor,id,body);return ok();}
     @PostMapping("/consultations/{id}/withdraw") public Object withdraw(@RequestAttribute Actor actor,@PathVariable String id){consultations.withdraw(actor,id);return ok();}
+    // 【后端】【问诊复核】学生主动结束与医生复核独立于正式病历归档。
+    @PostMapping("/consultations/{id}/student-close") public Object studentClose(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){consultations.studentClose(actor,id,body);return ok();}
+    @PostMapping("/consultations/{id}/closure-review") public Object reviewClosure(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){consultations.reviewClosure(actor,id,body);return ok();}
     @PostMapping("/consultations/{id}/close") public Object close(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){consultations.close(actor,id,body);return ok();}
     // 【后端】【健康问卷】管理员发布问卷、学生交卷、医生审核共用 SurveyService。
     @PostMapping("/surveys") public Object survey(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return surveys.save(actor,body);}

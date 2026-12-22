@@ -20,7 +20,7 @@ import AnswerList from '../mobile/AnswerList.vue'
 import StudentOverview from '../components/StudentOverview.vue'
 import DoctorDirectory from '../components/DoctorDirectory.vue'
 import { useCarousel } from '../use-carousel'
-import { aiStatus,userName,currentUser,submitSurveyApi,withdrawConsultation,saveProfileApi,saveProfileGenderApi,saveHealthFollowup,state,currentPage,routeQuery,navigate,replacePageQuery,DEMO_DAY,demoDateLabel,notify,openForm,confirmAction,hospitalName,typeName,scheduleFor,bookSchedule,cancelAppointment,createConsultation,log,uniqueId,nowText } from '../store'
+import { aiStatus,userName,currentUser,submitSurveyApi,closeAsStudent,withdrawConsultation,saveProfileApi,saveProfileGenderApi,saveHealthFollowup,state,currentPage,routeQuery,navigate,replacePageQuery,DEMO_DAY,demoDateLabel,notify,openForm,confirmAction,hospitalName,typeName,scheduleFor,bookSchedule,cancelAppointment,createConsultation,log,uniqueId,nowText } from '../store'
 const props=defineProps({mobile:Boolean})
 const healthPages = [
   {id:'records', label:'健康档案'},
@@ -97,7 +97,12 @@ function newConsultation(prefill,report){
   }
  })
 }
-function withdraw(c){confirmAction('撤销问诊','仅待接诊的问诊可以撤销，问诊历史会保留。',()=>withdrawConsultation(c),'确认撤销')}
+// 【前端】【问诊复核】关闭智能候诊、撤销和结束复核分别处理。
+function finishVisit(c){
+ const draft=reply.value.trim()?'当前输入框里的内容尚未发送。':''
+ confirmAction('确认结束问诊？',draft+'结束后将停止智能回复，不能再追加消息。医生和管理员仍可查看记录，医生会复核是否建议复诊。AI 回复仅供参考，如有紧急不适请立即线下求助。',()=>closeAsStudent(c),'确认结束')
+}
+function withdraw(c){confirmAction('撤销问诊','撤销后不再排队接诊，也不会安排医生复核。问诊历史会保留。',()=>withdrawConsultation(c),'确认撤销')}
 // 【前端】功能模块 · 问卷发布与学生在线填写开发
 // 【前端】【健康问卷】选择问卷并提交答案，提交完成后切换到对应记录。
 function startSurvey(s){chosenSurvey.value=s;answers.value={};surveyError.value='';for(const q of s.questions)answers.value[q.id]=q.type==='多选'?[]:''}
@@ -162,7 +167,10 @@ watch([currentPage,()=>routeQuery.value.survey],()=>{chosenSurvey.value=null;if(
  <template v-else-if="currentPage==='consultations'">
   <section class="panel">
    <ConsultationWorkspace :conversations="myConsultations" :conversation="conversation" mode="student" list-title="我的问诊" v-model:reply="reply" :error="chatError" :send="send" :pending="pending" @select="selectConversation">
-    <template #actions><button v-if="conversation?.status==='待接诊'" class="btn btn-small" @click="withdraw(conversation)">撤销问诊</button></template>
+    <template #actions>
+     <button v-if="conversation?.status==='待接诊'" class="btn btn-small" :disabled="pending" @click="withdraw(conversation)">撤销问诊</button>
+     <button v-if="!conversation?.isSimulated&&['待接诊','进行中'].includes(conversation?.status)" class="btn btn-small btn-soft" :disabled="pending" @click="finishVisit(conversation)">结束问诊</button>
+    </template>
    </ConsultationWorkspace>
   </section>
   <div class="notice"><UiIcon name="info" :size="16"/><p>健康问诊用于沟通健康服务和一般健康问题。持续或明显不适请及时寻求线下专业帮助。</p></div>

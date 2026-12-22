@@ -104,8 +104,14 @@ public class WorkspaceService {
     }
     // 【后端】功能模块 · 在线问诊会话功能实现
     // 【后端】【在线问诊】汇总会话及消息，附上当前角色可见的候诊信息。
+    // 【后端】【问诊复核】医生可看自己的问诊、本人复核的记录，以及尚未分配的接诊和复核任务。
+    private static final String DOCTOR_CONSULTATIONS = """
+        WHERE c.doctor_id=? OR c.closure_reviewer_id=? OR
+        (c.doctor_id IS NULL AND (c.status='待接诊' OR
+         (c.status='已结束' AND c.student_ended_at IS NOT NULL AND c.closure_reviewer_id IS NULL)))
+        """;
     public List<Map<String,Object>> consultations(Actor actor,String where,Object...args){
-        var consultations=rows("SELECT c.id,c.student_id AS studentId,c.doctor_id AS doctorId,c.exam_appointment_id AS examAppointmentId,c.subject,c.description,c.status,c.created_at AS createdAt,c.version,c.is_simulated AS isSimulated,c.ai_enabled AS aiEnabled,n.summary FROM consultations c LEFT JOIN clinical_notes n ON n.consultation_id=c.id "+where+" ORDER BY c.created_at DESC,c.id DESC",args);
+        var consultations=rows("SELECT c.id,c.student_id AS studentId,c.doctor_id AS doctorId,c.exam_appointment_id AS examAppointmentId,c.subject,c.description,c.status,c.created_at AS createdAt,c.version,c.is_simulated AS isSimulated,c.ai_enabled AS aiEnabled,c.student_ended_at AS studentEndedAt,c.closure_reviewer_id AS closureReviewerId,c.closure_reviewed_at AS closureReviewedAt,c.closure_decision AS closureDecision,c.closure_note AS closureNote,n.summary FROM consultations c LEFT JOIN clinical_notes n ON n.consultation_id=c.id "+where+" ORDER BY c.created_at DESC,c.id DESC",args);
         if(consultations.isEmpty()) return consultations;
         String scope = where.isBlank() ? "" : " WHERE consultation_id IN (SELECT c.id FROM consultations c "+where+")";
         var messages=rows("SELECT id,consultation_id,sender_id,sender_role,content,sent_at,ai_provider,ai_model FROM consultation_messages"+scope+" ORDER BY id",args);
@@ -158,7 +164,7 @@ public class WorkspaceService {
         result.put("profile",profile(actor.id(),student));
         // 【后端】【健康画像】提供学生最近的健康跟进记录，供前端 RiskAssessment.vue 计算画像状态。
         result.put("healthFollowups",student?rows("SELECT id,trend,note,DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS createdAt FROM health_followups WHERE student_id=? ORDER BY created_at DESC,id DESC LIMIT 12",actor.id()):List.of());
-        var visibleUsers=admin?users("ORDER BY role,id"):student?users("WHERE id=? OR (role='doctor' AND enabled=TRUE)",actor.id()):users("WHERE id=? OR (role='doctor' AND enabled=TRUE) OR id IN (SELECT student_id FROM consultations WHERE doctor_id=? OR (status='待接诊' AND doctor_id IS NULL)) OR id IN (SELECT student_id FROM questionnaire_submissions WHERE reviewer_id=?) OR id IN (SELECT a.student_id FROM appointments a JOIN exam_schedules s ON s.id=a.schedule_id WHERE s.hospital_id=? AND (s.doctor_id=? OR s.doctor_id IS NULL))",actor.id(),actor.id(),actor.id(),actor.hospitalId(),actor.id());
+        var visibleUsers=admin?users("ORDER BY role,id"):student?users("WHERE id=? OR (role='doctor' AND enabled=TRUE)",actor.id()):users("WHERE id=? OR (role='doctor' AND enabled=TRUE) OR id IN (SELECT c.student_id FROM consultations c " + DOCTOR_CONSULTATIONS + ") OR id IN (SELECT student_id FROM questionnaire_submissions WHERE reviewer_id=?) OR id IN (SELECT a.student_id FROM appointments a JOIN exam_schedules s ON s.id=a.schedule_id WHERE s.hospital_id=? AND (s.doctor_id=? OR s.doctor_id IS NULL))",actor.id(),actor.id(),actor.id(),actor.id(),actor.hospitalId(),actor.id());
         if(admin)result.put("examItems",ExamMeasurements.ITEMS);
         // 跨科室组员只在到场后看到分项任务及学生姓名，不由此获得学生完整档案权限。
         if(actor.role().equals("doctor")){
@@ -181,7 +187,7 @@ public class WorkspaceService {
                 :"";
         // 【后端】【体检预约】同时返回预约进度与草稿标记，供学生详情和医生待办使用。
         result.put("appointments",rows("SELECT "+draftFlag+"(SELECT JSON_ARRAYAGG(d.doctor_id) FROM exam_result_drafts d WHERE d.appointment_id=appointments.id AND d.submitted_at IS NOT NULL) AS submittedDoctors,id,appointment_number AS appointmentNumber,student_id AS studentId,schedule_id AS scheduleId,status,reason,confirmed_at AS confirmedAt,closed_at AS closedAt,previous_appointment_id AS previousAppointmentId,(SELECT er.created_at FROM exam_results er WHERE er.appointment_id=appointments.id) AS archivedAt,checked_in_at AS checkedInAt,arrived_at AS arrivedAt,arrived_by AS arrivedBy,"+notice+" AS noticeAt,created_at AS createdAt,exam_date AS examDate,guide_snapshot AS guide,is_simulated AS isSimulated,(SELECT er.doctor_id FROM exam_results er WHERE er.appointment_id=appointments.id) AS resultDoctorId,version FROM appointments"+appointmentScope+" ORDER BY created_at DESC,id DESC",admin?new Object[]{}:student?new Object[]{actor.id()}:new Object[]{actor.id(),actor.id(),actor.hospitalId(),actor.id(),actor.id()}));
-        result.put("consultations",admin?consultations(actor,""):student?consultations(actor,"WHERE c.student_id=?",actor.id()):consultations(actor,"WHERE c.doctor_id=? OR (c.status='待接诊' AND c.doctor_id IS NULL)",actor.id()));
+        result.put("consultations",admin?consultations(actor,""):student?consultations(actor,"WHERE c.student_id=?",actor.id()):consultations(actor,DOCTOR_CONSULTATIONS,actor.id(),actor.id()));
         String placeholders=allowed.isEmpty()?"'__none__'":String.join(",",Collections.nCopies(allowed.size(),"?"));
         result.put("records",rows("SELECT h.id,h.student_id AS studentId,h.type,h.title,h.record_date AS date,h.source_id AS sourceId,h.operator_name AS operator,h.summary,h.values_json AS `values`,UNIX_TIMESTAMP(er.created_at) AS reportedAt FROM health_records h LEFT JOIN exam_results er ON h.type='体检结果' AND er.appointment_id=h.source_id WHERE h.student_id IN ("+placeholders+") ORDER BY h.record_date DESC,reportedAt DESC,h.id DESC",allowed.toArray()));
         var answers=admin?submissions(""):submissions(student?"WHERE student_id=?":"WHERE reviewer_id=?",actor.id());

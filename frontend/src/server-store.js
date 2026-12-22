@@ -96,6 +96,15 @@ export async function createConsultation(values){const result=await mutation('/c
 export async function acceptConsultation(c){await mutation(`/consultations/${c.id}/accept`);notify('接诊成功。')}
 export async function sendMessage(c,content){await mutation(`/consultations/${c.id}/messages`,{content})}
 export async function endConsultation(c,summary){await mutation(`/consultations/${c.id}/close`,{summary});notify('问诊已结束，病历已归档。')}
+// 【前端】【问诊复核】学生确认结束时携带所见版本，医生独立提交复诊意见。
+export async function closeAsStudent(c){
+ await mutation('/consultations/'+c.id+'/student-close',{version:c.version})
+ notify('问诊已结束，等待医生复核。')
+}
+export async function reviewClosedVisit(c,values){
+ await mutation('/consultations/'+c.id+'/closure-review',values)
+ notify('复核已完成，学生可以查看你的意见。')
+}
 export async function withdrawConsultation(c){await mutation(`/consultations/${c.id}/withdraw`);notify('问诊已撤销。')}
 // 【前端】【健康问卷】学生提交回答，医生对指定答卷给出审核意见。
 export async function submitSurveyApi(s,answers){await mutation(`/surveys/${s.id}/submissions`,{version:s.version,answers});notify('问卷已保存，等待审核。')}

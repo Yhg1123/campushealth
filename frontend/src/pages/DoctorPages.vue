@@ -17,22 +17,35 @@ import DoctorAppointments from '../components/DoctorAppointments.vue'
 import DoctorOverview from '../components/DoctorOverview.vue'
 import AnswerList from '../mobile/AnswerList.vue'
 import DoctorAttendance from '../components/DoctorAttendance.vue'
-import {currentUser,referralForm,reviewSubmissionApi,generateAiDraft,aiStatus,state,currentPage,routeQuery,replacePageQuery,navigate,DEMO_DAY,demoDateLabel,userName,hospitalName,typeName,scheduleFor,notify,openForm,confirmAction,acceptConsultation,endConsultation,log,uniqueId,nowText} from '../store'
+import {reviewClosedVisit,currentUser,referralForm,reviewSubmissionApi,generateAiDraft,aiStatus,state,currentPage,routeQuery,replacePageQuery,navigate,DEMO_DAY,demoDateLabel,userName,hospitalName,typeName,scheduleFor,notify,openForm,confirmAction,acceptConsultation,endConsultation,log,uniqueId,nowText} from '../store'
 defineProps({mobile:Boolean})
 const titles={predictions:'风险复核',appointments:'体检预约',attendance:'签到与签退',overview:'医生工作台',consultations:'问诊处理',review:'问卷审核',results:'体检结果录入',records:'授权健康档案'}
 const descriptions={predictions:'核实体检读数、问卷和已授权的病史，向学生反馈处理意见。',appointments:'处理本人排班的预约申请，核验到场后录入体检结果。',attendance:'发布到岗时间和接诊地点，让学生更方便找到你。',consultations:'及时接诊，认真回复，让每一次健康沟通都有回应。',review:'核对学生问卷答案，保留审核意见与评估依据。',results:'核对预约与学生信息，录入已完成体检的检查结果。',records:'查看授权范围内的学生健康记录，了解相关健康服务历史。'}
+// 【前端】【问诊复核】待复核与医生已完成的记录分开计数，提交后继续定位原会话。
+const queues=['待接诊','进行中','待复核','已结束']
+function visitQueue(c){
+ if(c.studentEndedAt&&!c.closureReviewerId)return '待复核'
+ return c.status
+}
 const consultTab=computed(()=>{
  const target=state.consultations.find(c=>c.id===routeQuery.value.consultation)
- if(target&&(target.status==='待接诊'||target.doctorId===currentUser.value.id)&&['待接诊','进行中','已结束'].includes(target.status))return target.status
- const queue=routeQuery.value.queue
- return ['待接诊','进行中','已结束'].includes(queue)?queue:'进行中'
+ const queue=target?visitQueue(target):routeQuery.value.queue
+ return queues.includes(queue)?queue:'进行中'
 })
+const reviewQueue=computed(()=>state.consultations.filter(c=>visitQueue(c)==='待复核').sort((a,b)=>a.studentEndedAt.localeCompare(b.studentEndedAt)))
+function reviewVisit(c){
+ openForm({title:'复核学生问诊',description:'请先核对“'+consultationTitle(c)+'”的完整对话和已有的 AI 交接摘要。结果将同步给学生和管理员，提交后不能修改。',
+  fields:[
+   {key:'decision',label:'复核结果',type:'select',options:['建议复诊','暂不需要复诊'],wide:true,required:true},
+   {key:'note',label:'给学生的意见',type:'textarea',wide:true,maxlength:500,placeholder:'建议复诊时，请说明后续安排，如时间、地点或需携带的资料。',hint:'建议复诊时必填，最多 500 字。',required:v=>v.decision==='建议复诊'}
+  ],values:{decision:'',note:''},submitText:'确认复核',onSubmit:values=>reviewClosedVisit(c,values)})
+}
 function openQueue(queue){navigate('consultations',{queue})}
 const reviewStatus=ref('待审核'),reviewDetail=ref(null),reviewComment=ref(''),reviewError=ref(''),page=ref(1),resultSearch=ref('')
 const assignedSchedules=computed(()=>state.schedules.filter(s=>(s.doctorId===currentUser.value.id||examMember(s,currentUser.value.id))&&!scheduleEnded(s,state.serverDate||DEMO_DAY,state.serverTime)&&s.status==='开放'))
 const waiting=computed(()=>state.consultations.filter(x=>x.status==='待接诊'))
 const active=computed(()=>state.consultations.filter(x=>x.status==='进行中'&&x.doctorId===currentUser.value.id))
-const myConsultations=computed(()=>state.consultations.filter(x=>consultTab.value==='待接诊'?x.status==='待接诊':x.doctorId===currentUser.value.id&&x.status===consultTab.value))
+const myConsultations=computed(()=>consultTab.value==='待复核'?reviewQueue.value:state.consultations.filter(c=>visitQueue(c)===consultTab.value))
 const {conversation,selectConversation,reply,chatError,send,pending}=useConversation(myConsultations,true)
 const submissions=computed(()=>state.submissions.filter(x=>(x.surveySnapshot?.reviewerId||state.surveys.find(s=>s.id===x.surveyId)?.reviewerId)===currentUser.value.id))
 const filteredSubmissions=computed(()=>submissions.value.filter(x=>!reviewStatus.value||x.status===reviewStatus.value))
@@ -136,6 +149,7 @@ function aiDraft(c){
  <nav v-if="mobile && ['review','predictions'].includes(currentPage) && !reviewDetail" class="exam-nav" aria-label="审核服务">
   <button v-for="key in ['review','predictions']" :key="key" :aria-pressed="currentPage===key" @click="navigate(key)">{{titles[key]}}</button>
  </nav>
+ <div v-if="currentPage==='overview'&&reviewQueue.length" class="closure-task notice"><UiIcon name="chat" :size="18"/><p>{{reviewQueue.length}} 条学生主动结束的问诊等待复核</p><button class="btn btn-small btn-soft" @click="openQueue('待复核')">去复核</button></div>
  <DoctorOverview v-if="currentPage==='overview'" :schedules="assignedSchedules" :waiting="waiting" :active="active"
   :pending="pendingSubmissions.length" :exams="readyCount" :consultation-title="consultationTitle"
   @task="openTask" @accept="accept" @open="selectConversation"/>
@@ -143,12 +157,12 @@ function aiDraft(c){
  <DoctorAttendance v-else-if="currentPage==='attendance'"/>
  <template v-else-if="currentPage==='consultations'">
   <section class="panel">
-   <div class="tabs"><button v-for="t in ['待接诊','进行中','已结束']" :key="t" :class="{active:consultTab===t}" @click="openQueue(t)">{{t}}<span class="count-pill">{{t==='待接诊'?waiting.length:state.consultations.filter(x=>x.status===t&&x.doctorId===currentUser.id).length}}</span></button></div>
-   <ConsultationWorkspace :conversations="myConsultations" :conversation="conversation" mode="doctor" :list-title="consultTab==='待接诊'?'待接诊队列':'我负责的问诊'" v-model:reply="reply" :error="chatError" :send="send" :pending="pending" @select="selectConversation">
-    <template #actions><button v-if="conversation?.status==='待接诊'" class="btn btn-primary btn-small" @click="accept(conversation)">接诊此问诊</button><button v-if="conversation?.status==='已结束'&&conversation.doctorId===currentUser.id&&!conversation.isSimulated" class="btn btn-small btn-soft" @click="referralForm(conversation.id)">转诊建议</button><template v-else-if="conversation?.status==='进行中'"><button v-if="aiStatus.configured" class="btn btn-small btn-soft" @click="aiDraft(conversation)">智能摘要草稿</button><button class="btn btn-small" @click="finish(conversation)">结束问诊</button></template></template>
+   <div class="tabs visit-tabs"><button v-for="t in queues" :key="t" :class="{active:consultTab===t}" @click="openQueue(t)">{{t}}<span class="count-pill">{{state.consultations.filter(c=>visitQueue(c)===t).length}}</span></button></div>
+   <ConsultationWorkspace :conversations="myConsultations" :conversation="conversation" mode="doctor" :list-title="consultTab==='待接诊'?'待接诊队列':consultTab==='待复核'?'学生结束 · 待复核':'我负责的问诊'" v-model:reply="reply" :error="chatError" :send="send" :pending="pending" @select="selectConversation">
+    <template #actions><button v-if="conversation?.status==='待接诊'" class="btn btn-primary btn-small" @click="accept(conversation)">接诊此问诊</button><button v-if="consultTab==='待复核'&&conversation" class="btn btn-primary btn-small" @click="reviewVisit(conversation)">复核问诊</button><button v-else-if="conversation?.status==='已结束'&&!conversation.studentEndedAt&&conversation.doctorId===currentUser.id&&!conversation.isSimulated" class="btn btn-small btn-soft" @click="referralForm(conversation.id)">转诊建议</button><template v-else-if="conversation?.status==='进行中'"><button v-if="aiStatus.configured" class="btn btn-small btn-soft" @click="aiDraft(conversation)">智能摘要草稿</button><button class="btn btn-small" @click="finish(conversation)">结束问诊</button></template></template>
    </ConsultationWorkspace>
   </section>
-  <div class="notice"><UiIcon name="shield" :size="16"/><p>只有负责医生可以回复与结束问诊。结束前请补充病历摘要与处理意见，归档后保留完整沟通记录。</p></div>
+  <div class="notice"><UiIcon name="shield" :size="16"/><p>学生主动结束后，请在“待复核”核对对话并反馈复诊意见。医生结束问诊时请填写病历摘要并归档。</p></div>
  </template>
  <RiskReviews v-else-if="currentPage==='predictions'"/>
  <template v-else-if="currentPage==='review'"><section v-if="reviewDetail" class="panel"><div class="survey-intro"><h2>{{reviewDetail.surveySnapshot?.title||surveyTitle(reviewDetail.surveyId)}}</h2><p>{{userName(reviewDetail.studentId)}}　·　{{reviewDetail.id}}　·　问卷版本 V{{reviewDetail.version}}<br>提交时间：{{reviewDetail.createdAt}}</p></div><div class="survey-form"><div v-if="reviewDetail.isSimulated" class="simulation-banner"><p><strong>预置记录</strong>未经医生核验，不代表学生健康情况。</p></div><p v-if="!reviewDetail.questionSnapshot" class="notice">历史题目快照未保存，仅保留原审核结果。</p><div v-for="(q,i) in reviewDetail.questionSnapshot||[]" :key="q.id" class="question"><div class="question-title">{{i+1}}. {{q.title}}<small>{{q.type}}</small></div><p class="bubble">{{answerText(reviewDetail.answers[q.id])}}</p></div><label v-if="reviewDetail.status==='待审核'||!reviewDetail.isSimulated" class="field">审核意见<textarea v-model="reviewComment" :disabled="reviewDetail.status!=='待审核'" rows="3" placeholder="填写核对说明；退回时请清楚说明需要补充的内容。" maxlength="500"></textarea></label><p v-if="reviewError" class="form-error" role="alert">{{reviewError}}</p><div v-if="reviewDetail.status==='待审核'" class="editor-actions"><button class="btn btn-primary" @click="review(true)"><UiIcon name="check" :size="16"/>通过审核</button><button class="btn btn-danger" @click="review(false)">退回修改</button></div><div class="notice"><UiIcon name="info" :size="16"/><p>评估只使用保存的答案快照与评分依据，审核页面不直接录入总分。</p></div></div></section><section v-else class="panel"><div class="filters"><label class="filter-field">审核状态<select aria-label="审核状态" v-model="reviewStatus"><option value="">全部状态</option><option v-for="s in ['待审核','已通过','已退回','模拟已归档']" :key="s" :value="s">{{s==='模拟已归档'?'预置记录（已归档）':s}}</option></select></label><span class="filter-spacer"></span><span class="table-count">仅展示分配给当前医生的问卷提交</span></div>
@@ -190,6 +204,13 @@ function aiDraft(c){
 .doctor-task{text-align:left;color:inherit;cursor:pointer}
 .doctor-task:is(:hover,:focus-visible){border-color:#83afff;background:#f9fbff}
 .exam-guide-nav{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:14px}
+.closure-task{align-items:center;margin:0 0 14px;flex-wrap:wrap}
+.closure-task p{flex:1;min-width:120px}
+@media(max-width:600px){
+ .visit-tabs.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:0}
+ .visit-tabs.tabs>button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;font-size:13px;min-width:0}
+ .visit-tabs .count-pill{margin:0}
+}
 .exam-tabs{display:flex;flex-wrap:wrap}
 @media(max-width:760px){
   .exam-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:0 4px}
