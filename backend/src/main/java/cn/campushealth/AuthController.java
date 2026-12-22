@@ -21,6 +21,10 @@ public class AuthController {
     @PostMapping(value="/auth/login",consumes="application/json") public Object login(@RequestBody Map<String,Object> body,HttpServletRequest request,HttpServletResponse response){return auth.login(body,request,response);}
     @PostMapping(value="/auth/register",consumes="application/json") public Object register(@RequestBody Map<String,Object> body,HttpServletRequest request,HttpServletResponse response){return auth.register(body,request,response);}
     @GetMapping("/auth/me") public Object me(@RequestAttribute Actor actor,@RequestAttribute String csrfToken){return map("user",actor.view(),"csrfToken",csrfToken);}
-    @PostMapping("/auth/logout") public Object logout(@RequestAttribute Actor actor,HttpServletRequest request,HttpServletResponse response){if(actor.role().equals("doctor"))db.update("UPDATE doctor_presence SET is_available=FALSE WHERE doctor_id=?",actor.id());auth.logout(request,response);return Map.of("message","已退出登录。");}
+    @PostMapping("/auth/logout") public Object logout(@RequestAttribute Actor actor,HttpServletRequest request,HttpServletResponse response){
+        // 退出清除在线心跳，保留本班手动暂离的选择。签到记录由签退或时段到期结束。
+        if(actor.role().equals("doctor"))db.update("DELETE FROM doctor_presence WHERE doctor_id=? AND is_available=TRUE",actor.id());
+        auth.logout(request,response);return Map.of("message","已退出登录。");
+    }
     @PostMapping(value="/auth/password",consumes="application/json") public Object password(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body,HttpServletRequest request,HttpServletResponse response){auth.changePassword(actor,body,request,response);return Map.of("message","密码已修改，请重新登录。");}
 }

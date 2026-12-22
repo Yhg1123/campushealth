@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { currentUser, hospitalName, navigate, role, roleNames, state } from '../store'
+import {currentShift as shift,offDutyLabel,receivingOnline} from '../doctor-attendance'
 import DoctorAvailability from '../components/DoctorAvailability.vue'
 import UiIcon from '../components/UiIcon.vue'
 
@@ -9,11 +10,9 @@ const isDoctor = computed(() => role.value === 'doctor')
 const organization = computed(() => isDoctor.value
   ? hospitalName(currentUser.value.hospitalId)
   : state.profile.className)
-const shift = computed(() => state.doctorAttendance?.current)
 const dutyLabel = computed(() => {
   if (shift.value) return '在岗至 ' + shift.value.expectedEndAt.slice(11,16)
-  const last = state.doctorAttendance?.history?.[0]
-  return last?.checkedOutAt?.startsWith(state.serverDate) ? '今日已签退' : '未签到'
+  return offDutyLabel.value
 })
 const shortcuts = computed(() => isDoctor.value ? [
   { page:'attendance', title:'签到与签退', icon:'clock', note:dutyLabel.value },
@@ -42,7 +41,7 @@ const shortcuts = computed(() => isDoctor.value ? [
         <UiIcon name="chat"/>
         <div>
           <strong>在线接诊</strong>
-          <p>{{currentUser.mustChangePassword?'修改初始密码后可开启':state.doctorPresence?.available===false?'暂时离开，线下签到不变':'可在线回复学生问诊'}}</p>
+          <p>{{currentUser.mustChangePassword?'修改初始密码后可开启':!shift?'签到后自动开启':receivingOnline?'本班结束时自动关闭':'暂时离开，保留在岗安排'}}</p>
         </div>
         <DoctorAvailability v-if="!currentUser.mustChangePassword" as-switch/>
       </div>

@@ -8,11 +8,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static cn.campushealth.Database.*;
 
-/** A declared visit window, independent of browser/online consultation presence. */
+/** 功能模块 · 医生在岗时段与在线接诊同步。 */
 @Service
 public class DoctorAttendance {
-    final Database db;final AuthService auth;
-    public DoctorAttendance(Database db,AuthService auth){this.db=db;this.auth=auth;}
+    final Database db;final AuthService auth;final DoctorPresence presence;
+    public DoctorAttendance(Database db,AuthService auth,DoctorPresence presence){this.db=db;this.auth=auth;this.presence=presence;}
     LocalDateTime localNow(){return LocalDateTime.now(ZONE);}
     Timestamp end(Map<String,Object> body){
         String value=text(body,"endTime",5);
@@ -45,6 +45,7 @@ public class DoctorAttendance {
         // Finalize forgotten past sessions before creating another, retaining their actual end window.
         db.update("UPDATE doctor_attendance SET checked_out_at=expected_end_at,end_reason='expired',version=version+1 WHERE doctor_id=? AND checked_out_at IS NULL AND expected_end_at<=?",actor.id(),Timestamp.valueOf(localNow()));
         String id=id("DA");db.insert("doctor_attendance",map("id",id,"doctor_id",actor.id(),"hospital_id",doctor.get("hospital_id"),"checked_in_at",now(),"expected_end_at",finish,"location",location,"service_note",note));
+        presence.mark(actor,true);
         auth.audit(actor,"医生签到",id,"开始在校接诊，预计 "+format(finish)+" 结束");return map("id",id);
     }
     @Transactional public void update(Actor actor,String id,Map<String,Object> body){
@@ -59,6 +60,7 @@ public class DoctorAttendance {
         ApiException.conflict(row.get("checked_out_at")==null,"该记录已经签退。");
         var finish=(Timestamp)row.get("expected_end_at");var actual=now();
         db.update("UPDATE doctor_attendance SET checked_out_at=?,end_reason=?,version=version+1 WHERE id=?",actual.before(finish)?actual:finish,actual.before(finish)?"manual":"expired",id);
+        presence.mark(actor,false);
         auth.audit(actor,"医生签退",id);
     }
     Map<String,Object> view(Map<String,Object> row){

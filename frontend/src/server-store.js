@@ -58,7 +58,17 @@ export const scheduleFor=id=>state.schedules.find(x=>x.id===id)
 export const uniqueId=prefix=>prefix+crypto.randomUUID().replaceAll('-','').slice(0,20)
 export const nowText=()=>`${dayText()} ${new Date().toLocaleTimeString('zh-CN',{hour12:false}).slice(0,5)}`
 export function log(){}
-export async function mutation(path,body,method='POST'){pendingRequests.value++;try{const result=await api(path,{method,body});await refreshWorkspace();return result}finally{pendingRequests.value--}}
+export async function mutation(path,body,method='POST'){
+ const generation=epoch
+ pendingRequests.value++
+ try{
+  const result=await api(path,{method,body})
+  // 写入前已发出的轮询可能仍包含旧班次，等它完成后再读取本次提交的结果。
+  if(refreshing)await refreshing.catch(()=>{})
+  if(generation===epoch)await refreshWorkspace()
+  return result
+ }finally{pendingRequests.value--}
+}
 export async function bookSchedule(id){const result=await mutation('/appointments',{scheduleId:id});notify('预约已提交，等待负责医生或管理员确认。');return state.appointments.find(a=>a.id===result.id)}
 export async function cancelAppointment(ap,reason){await mutation(`/appointments/${ap.id}/cancel`,{reason,version:ap.version});notify('预约已取消，名额已释放。')}
 export async function rescheduleAppointment(ap,slot){
@@ -103,9 +113,9 @@ export async function saveProfileGenderApi(gender){
 }
 export async function saveProfileApi(values){await mutation('/profile',values,'PUT');notify('个人资料已保存。')}
 export async function saveHealthFollowup(trend,note){await mutation('/health-followups',{trend,note});notify('健康变化记录已保存。')}
-export async function checkInDoctor(values){await mutation('/doctor-attendance/check-in',values);notify('签到成功，接诊时间和地点已对学生展示。')}
+export async function checkInDoctor(values){await mutation('/doctor-attendance/check-in',values);notify('签到成功，已开启在线接诊。')}
 export async function updateDoctorAttendance(shift,values){await mutation('/doctor-attendance/'+shift.id,{...values,version:shift.version},'PUT');notify('接诊安排已更新。')}
-export async function checkOutDoctor(shift){await mutation('/doctor-attendance/'+shift.id+'/check-out',{version:shift.version});notify('已签退，学生端已更新接诊状态。')}
+export async function checkOutDoctor(shift){await mutation('/doctor-attendance/'+shift.id+'/check-out',{version:shift.version});notify('已签退，在线接诊已关闭。')}
 export async function saveEntity(kind,row,values){const result=await mutation(`/admin/${kind}${row?'/'+row.id:''}`,{...values,...(row?{version:values.version??row.version}:{})},row?'PUT':'POST');notify('资料已保存。');return result}
 export async function toggleEntity(kind,row){await mutation(`/admin/${kind}/${row.id}/status`,{enabled:!row.enabled,version:row.version});notify('状态已更新。')}
 export async function saveSurveyApi(values){const result=await mutation('/surveys',values);notify('问卷草稿已保存。');return result}
@@ -120,16 +130,43 @@ window.addEventListener('focus',()=>{if(role.value&&!modal.open&&!pendingRequest
 setInterval(()=>{if(role.value&&document.visibilityState==='visible'&&!modal.open&&!pendingRequests.value)refreshWorkspace().catch(()=>{})},8000)
 
 let presenceRequest
+const dutyId=()=>state.doctorAttendance?.current?.id
 export async function heartbeatDoctor(available){
- if(role.value!=='doctor'||currentUser.value?.mustChangePassword)return
- if(presenceRequest){if(available===undefined)return presenceRequest;await presenceRequest.catch(()=>{});if(role.value!=='doctor')return}
- const userId=currentUser.value.id
- const request=(async()=>{const result=await api('/ai/doctor-presence',{method:'PUT',body:available===undefined?{}:{available}});if(role.value==='doctor'&&currentUser.value?.id===userId)state.doctorPresence=result;return result})()
+ const attendanceId=dutyId(),generation=epoch
+ if(role.value!=='doctor'||currentUser.value?.mustChangePassword||!attendanceId)return
+ const stillCurrent=()=>generation===epoch&&attendanceId===dutyId()
+ if(presenceRequest){
+  if(available===undefined)return presenceRequest
+  await presenceRequest.catch(()=>{})
+  if(!stillCurrent())return
+ }
+ const request=(async()=>{
+  try{
+   const body=available===undefined?{}:{available,attendanceId}
+   const result=await api('/ai/doctor-presence',{method:'PUT',body})
+   if(refreshing)await refreshing.catch(()=>{})
+   if(!stillCurrent())return
+   if(result.attendanceId!==attendanceId)await refreshWorkspace()
+   else state.doctorPresence=result
+   return result
+  }catch(error){
+   if(error.status===409&&stillCurrent())await refreshWorkspace().catch(()=>{})
+   throw error
+  }
+ })()
  presenceRequest=request
  try{return await request}finally{if(presenceRequest===request)presenceRequest=undefined}
 }
 export async function configureAssistant(c,enabled){return mutation('/ai/consultations/'+c.id+'/assistant',{enabled},'PUT')}
 export async function retryAssistant(c){return mutation('/ai/consultations/'+c.id+'/assistant/retry',{})}
-watch(role,value=>{if(value==='doctor')heartbeatDoctor().catch(()=>{})})
+watch(dutyId,id=>{if(id&&document.visibilityState==='visible')heartbeatDoctor().catch(()=>{})})
+// 依据服务端时钟在结束时重读班次，不等待下一轮定时刷新。
+watch(()=>state.doctorAttendance?.current?.expectedEndAt,(end,_,onCleanup)=>{
+ if(!end)return
+ const remaining=Date.parse(end.replace(' ','T')+':00+08:00')-Date.parse(state.serverDate+'T'+state.serverTime+'+08:00')
+ if(!Number.isFinite(remaining))return
+ const timer=setTimeout(()=>refreshWorkspace().catch(()=>{}),Math.max(0,remaining)+100)
+ onCleanup(()=>clearTimeout(timer))
+})
 setInterval(()=>{if(document.visibilityState==='visible')heartbeatDoctor().catch(()=>{})},25000)
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')heartbeatDoctor().catch(()=>{})})

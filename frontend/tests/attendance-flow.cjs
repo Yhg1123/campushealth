@@ -55,6 +55,7 @@ module.exports=async({pages,base,snapshot,output,mark})=>{
  const appointmentsBefore=directory.appointments.length
  await student.getByRole('button',{name:'查看全部医生',exact:true}).click();assert.equal(await student.getByLabel('当前医生排班筛选',{exact:true}).count(),0)
  await doctor.setViewportSize({width:1440,height:900})
+ await doctor.getByRole('button',{name:'切换为暂时离开',exact:true}).waitFor()
  await doctor.getByRole('button',{name:'更新安排',exact:true}).click()
  await form.getByLabel('接诊地点',{exact:false}).fill('综合服务楼二层202诊室')
  assert.equal(await note.inputValue(),initial)
@@ -81,6 +82,9 @@ module.exports=async({pages,base,snapshot,output,mark})=>{
  await student.getByRole('button',{name:'刷新安排',exact:true}).click();await card.locator('.duty-badge').getByText('已签退',{exact:true}).waitFor()
  await student.getByRole('checkbox',{name:'只看在岗医生',exact:true}).check();await student.getByRole('heading',{name:'暂无符合条件的医生',exact:true}).waitFor();await student.getByRole('button',{name:'重置筛选',exact:true}).click()
  const after=await snapshot(student);assert.equal(after.appointments.length,appointmentsBefore);assert.equal(after.doctorAttendance,null)
+ await doctor.getByRole('button',{name:'去签到',exact:true}).waitFor()
  await doctor.reload();await doctor.locator('.attendance-history-list>article').first().waitFor();assert.match(await doctor.locator('.attendance-history-list').innerText(),/已签退/)
+ await doctor.getByRole('button',{name:'去签到',exact:true}).waitFor()
+ assert.equal((await snapshot(doctor)).doctorPresence.online,false)
  mark('医生签到、更新接诊安排、签退与历史持久化，学生在岗筛选及按医生与具体时段跳转预约，手机布局')
 }
