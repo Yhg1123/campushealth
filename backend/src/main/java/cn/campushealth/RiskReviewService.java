@@ -1,4 +1,4 @@
-// 【风险复核】汇总体检和问卷依据，保存复核快照，流转医生意见与学生随访。
+// 【后端】【风险复核】汇总体检和问卷依据，保存复核快照，流转医生意见与学生随访。
 package cn.campushealth;
 
 import java.security.MessageDigest;
@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static cn.campushealth.Database.*;
 import static cn.campushealth.ApiException.*;
 
-// 功能模块 · 病情预测管理、异常复核与预警跟踪
+// 【后端】功能模块 · 病情预测管理、异常复核与预警跟踪
 @Service
 public class RiskReviewService {
     private final Database db;
@@ -91,7 +91,7 @@ public class RiskReviewService {
 
     // 随问卷审核或体检归档同事务写入。手动评估使用同一套来源与规则，资料未变化时返回原记录。
     @Transactional
-    // 【风险复核】生成时固定资料与规则快照，识别同一组依据是否已复核。
+    // 【后端】【风险复核】生成时固定资料与规则快照，识别同一组依据是否已复核。
     public Map<String,Object> generate(Actor actor,String student,String trigger,String sourceId) {
         boolean manual=sourceId.isBlank();
         if(manual) {
@@ -143,7 +143,7 @@ public class RiskReviewService {
     }
 
     @Transactional(readOnly=true)
-    // 【风险复核】查看详情前校验当前角色能否读取这条记录。
+    // 【后端】【风险复核】查看详情前校验当前角色能否读取这条记录。
     public Object detail(Actor actor,String id) {
         var r=db.one("SELECT * FROM risk_reviews WHERE id=?",id);
         authorize(actor,r);
@@ -182,7 +182,7 @@ public class RiskReviewService {
     }
 
     @Transactional
-    // 【健康随访】处理复核意见、学生反馈与医生完成操作。
+    // 【后端】【健康随访】处理复核意见、学生反馈与医生完成操作。
     public void process(Actor actor,String id,Map<String,Object> body) {
         var r=db.one("SELECT * FROM risk_reviews WHERE id=? FOR UPDATE",id);
         authorize(actor,r);

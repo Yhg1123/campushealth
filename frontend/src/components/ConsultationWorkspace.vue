@@ -1,5 +1,5 @@
 <script setup>
-// 【在线问诊】聊天主界面，协调历史检索、长消息阅读、草稿和发送。
+// 【前端】【在线问诊】聊天主界面，协调历史检索、长消息阅读、草稿和发送。
 import ExamFindings from './ExamFindings.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import AiReplyText from './AiReplyText.vue'
@@ -37,7 +37,7 @@ const linkedReport = computed(() => {
   return state.records.find(record => record.studentId === visit.studentId &&
     record.type === '体检结果' && record.sourceId === visit.examAppointmentId)
 })
-// 【在线问诊】记录展开前的阅读位置，切换会话或关闭长消息后恢复。
+// 【前端】【在线问诊】记录展开前的阅读位置，切换会话或关闭长消息后恢复。
 function readingPosition() {
   const area = messageArea.value
   if (!area) return null
@@ -99,7 +99,7 @@ function expandedKeys(event) {
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault();first?.focus() }
 }
 onBeforeUnmount(() => { if (expanded.value) document.body.style.overflow = previousOverflow })
-// 检查入口 · 问诊交互与健康档案优化
+// 【前端】检查入口 · 问诊交互与健康档案优化
 watch(() => routeQuery.value.queue, () => { search.value = '' })
 watch(() => props.conversation?.id, id => {
   if (!id && expanded.value) {
@@ -111,7 +111,7 @@ watch(() => props.conversation?.id, id => {
 const isDoctor = computed(() => props.mode === 'doctor')
 const otherName = c => isDoctor.value ? userName(c.studentId) : (c.doctorId ? userName(c.doctorId) : '等待医生接诊')
 const identity = computed(() => props.conversation ? otherName(props.conversation) : '')
-// 功能模块 · 医生接诊与在线消息交互开发
+// 【前端】功能模块 · 医生接诊与在线消息交互开发
 const canReply = computed(() => props.conversation?.status === '进行中' || (!isDoctor.value && props.conversation?.status === '待接诊'))
 const self = message => message.sender === (isDoctor.value ? '医生' : '学生')
 const senderName = message => message.sender === 'AI助手' ? '智能候诊助手' : self(message) ? '我' : identity.value
@@ -144,7 +144,7 @@ function scrollToLatest() {
   unseen.value = 0
   onScroll()
 }
-// 【智能候诊】处理生成中的进度内容，正式回复到达后改用消息正文。
+// 【前端】【智能候诊】处理生成中的进度内容，正式回复到达后改用消息正文。
 async function progressContent(){const follow=nearBottom.value;await nextTick();if(follow&&messageArea.value)messageArea.value.scrollTop=messageArea.value.scrollHeight;onScroll()}
 watch(() => [props.conversation?.id, props.conversation?.messages?.length, props.conversation?.messages?.at(-1)?.id, props.conversation?.summary], async (value,old=[]) => {
   if(value.every((item,i)=>item===old[i]))return

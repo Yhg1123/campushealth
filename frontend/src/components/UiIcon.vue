@@ -1,5 +1,5 @@
 <script setup>
-// 【公共图标】按名称绘制各页面使用的图标。
+// 【前端】【公共图标】按名称绘制各页面使用的图标。
 defineProps({ name: String, size: { type: Number, default: 20 } })
 const icons={
  single:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',

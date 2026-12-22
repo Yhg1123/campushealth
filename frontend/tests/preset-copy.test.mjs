@@ -1,4 +1,4 @@
-// 【预置资料】验证历史记录文字调整后仍能区分资料来源和版本。
+// 【前端测试】【预置资料】验证历史记录文字调整后仍能区分资料来源和版本。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {formatWorkspaceCopy} from '../src/preset-copy.mjs'

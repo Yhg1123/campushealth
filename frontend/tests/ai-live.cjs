@@ -1,4 +1,4 @@
-// 【智能候诊】真实模型联调的浏览器步骤，配合 test-ai-live.mjs 单独执行。
+// 【前端测试】【智能候诊】真实模型联调的浏览器步骤，配合 test-ai-live.mjs 单独执行。
 const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path')
 ;(async()=>{const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})})

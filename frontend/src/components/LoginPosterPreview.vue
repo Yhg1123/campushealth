@@ -1,5 +1,5 @@
 <script setup>
-// 【登录轮播】预览登录页海报的背景与文字配置。
+// 【前端】【登录轮播】预览登录页海报的背景与文字配置。
 import { computed } from 'vue'
 import { loginScene } from '../login-media'
 

@@ -1,4 +1,4 @@
-// 【系统启动】加载公共与移动端样式，将 Vue 根组件 App 挂到页面。
+// 【前端】【系统启动】加载公共与移动端样式，将 Vue 根组件 App 挂到页面。
 import { createApp } from 'vue'
 import App from './App.vue'
 import './styles.css'

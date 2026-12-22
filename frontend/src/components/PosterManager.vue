@@ -1,5 +1,5 @@
 <script setup>
-// 【活动海报】管理工作台活动和登录页轮播，处理图片与展示时间。
+// 【前端】【活动海报】管理工作台活动和登录页轮播，处理图片与展示时间。
 import {computed,ref,watch,nextTick} from 'vue'
 import {state,saveEntity,toggleEntity,confirmAction,DEMO_DAY} from '../store'
 import {api} from '../api.mjs'

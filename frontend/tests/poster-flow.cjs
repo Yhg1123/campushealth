@@ -1,4 +1,4 @@
-// 【活动海报】核对管理端编辑、学生端展示和海报详情。
+// 【前端测试】【活动海报】核对管理端编辑、学生端展示和海报详情。
 const assert=require('node:assert/strict'),path=require('node:path')
 module.exports=async function({admin,student,base,output,mark}){
  const snapshot=async p=>(await p.request.get(base+'api/workspace')).json()

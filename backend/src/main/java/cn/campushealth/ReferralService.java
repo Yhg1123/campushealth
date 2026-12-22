@@ -1,4 +1,4 @@
-// 【院外转诊】将医生的转诊建议与已归档问诊、接收机构及学生记录关联。
+// 【后端】【院外转诊】将医生的转诊建议与已归档问诊、接收机构及学生记录关联。
 package cn.campushealth;
 
 import java.util.*;
@@ -7,7 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static cn.campushealth.Database.*;
 import static cn.campushealth.ApiException.*;
 
-// 功能模块 · DeepSeek辅助问诊与转诊功能完善
+// 【后端】功能模块 · DeepSeek辅助问诊与转诊功能完善
 @Service
 public class ReferralService {
     final Database db;final AuthService auth;

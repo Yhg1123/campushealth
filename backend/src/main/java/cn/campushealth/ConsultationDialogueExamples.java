@@ -1,4 +1,4 @@
-// 【预置资料】准备多轮问诊示例，用于回看候诊对话和医生交接。
+// 【后端】【预置资料】准备多轮问诊示例，用于回看候诊对话和医生交接。
 package cn.campushealth;
 
 import java.sql.Timestamp;

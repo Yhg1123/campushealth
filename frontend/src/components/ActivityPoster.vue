@@ -1,5 +1,5 @@
 <script setup>
-// 【活动海报】在工作台呈现活动主图、标题与查看详情入口。
+// 【前端】【活动海报】在工作台呈现活动主图、标题与查看详情入口。
 import BannerBackdrop from './BannerBackdrop.vue'
 import UiIcon from './UiIcon.vue'
 defineProps({banner:Object,preview:Boolean})

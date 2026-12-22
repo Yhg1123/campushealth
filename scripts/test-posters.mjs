@@ -1,4 +1,4 @@
-// 【活动海报】验证图片、海报配置与展示状态的接口行为。
+// 【后端测试】【活动海报】验证图片、海报配置与展示状态的接口行为。
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'

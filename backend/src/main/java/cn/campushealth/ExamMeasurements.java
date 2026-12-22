@@ -1,4 +1,4 @@
-// 【体检登记】根据检查项目提取测量值与所见，区分暂存校验和正式归档校验。
+// 【后端】【体检登记】根据检查项目提取测量值与所见，区分暂存校验和正式归档校验。
 package cn.campushealth;
 
 import java.math.BigDecimal;
@@ -8,7 +8,7 @@ import java.util.*;
 import static cn.campushealth.Database.*;
 import static cn.campushealth.ApiException.require;
 
-// 功能模块 · 校园体检分项登记。各项按实测记录，不自动判读检查结论。
+// 【后端】功能模块 · 校园体检分项登记。各项按实测记录，不自动判读检查结论。
 final class ExamMeasurements {
     record Item(String key, String group, String label, String unit, String kind,
                 int limit, Integer min, Integer max) {}

@@ -1,4 +1,4 @@
-/* 【在线问诊】会话列表、聊天区与消息阅读的布局。 */
+/* 【前端】【在线问诊】会话列表、聊天区与消息阅读的布局。 */
 /* Keep conversation reading and composing within one viewport. */
 .app-shell[data-page="consultations"] .content{padding:20px 24px;max-width:none}
 .app-shell[data-page="consultations"] .page-heading{margin-bottom:14px;min-height:38px}

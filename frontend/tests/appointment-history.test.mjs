@@ -1,4 +1,4 @@
-// 【体检预约】验证改期可选范围、历史进度与新旧预约关联。
+// 【前端测试】【体检预约】验证改期可选范围、历史进度与新旧预约关联。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {appointmentWindow,appointmentSteps,rescheduleChoices} from '../src/appointment-utils.mjs'

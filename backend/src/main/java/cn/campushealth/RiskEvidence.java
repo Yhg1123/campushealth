@@ -1,4 +1,4 @@
-// 【风险复核】从体检所见、可比测量和问卷分数中整理复核依据。
+// 【后端】【风险复核】从体检所见、可比测量和问卷分数中整理复核依据。
 package cn.campushealth;
 
 import java.math.BigDecimal;
@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import java.util.*;
 import static cn.campushealth.Database.*;
 
-// 功能模块 · 病情预测。规则只提出核对事项，不能把原始读数、自述或问卷分数当成诊断。
+// 【后端】功能模块 · 病情预测。规则只提出核对事项，不能把原始读数、自述或问卷分数当成诊断。
 final class RiskEvidence {
     static final String VERSION = "campus-review-v1";
     static final int SYS = 140, DIA = 90;

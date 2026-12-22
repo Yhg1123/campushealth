@@ -1,8 +1,8 @@
-// 【医生签到】根据班次、日期和医生状态整理在岗信息与可用时间。
+// 【前端】【医生签到】根据班次、日期和医生状态整理在岗信息与可用时间。
 import {computed} from 'vue'
 import {state,currentUser,openForm,checkInDoctor,updateDoctorAttendance} from './store'
 
-// 功能模块 · 工作台、侧栏和手机端共用同一班次与签到表单。
+// 【前端】功能模块 · 工作台、侧栏和手机端共用同一班次与签到表单。
 export const currentShift=computed(()=>state.doctorAttendance?.current)
 export const offDutyLabel=computed(()=>{
  const last=state.doctorAttendance?.history?.[0]

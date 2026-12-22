@@ -1,4 +1,4 @@
-// 【医生签到】在不同角色页面间核对在岗、暂离及签退结果。
+// 【前端测试】【医生签到】在不同角色页面间核对在岗、暂离及签退结果。
 const assert=require('node:assert/strict'),path=require('node:path')
 
 module.exports=async({pages,base,snapshot,output,mark})=>{

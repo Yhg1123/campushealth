@@ -1,5 +1,5 @@
-// 【健康评估】为历史趋势选择可比较的评估，避免跨规则或跨来源混算。
-// 功能模块 · 健康评级与风险预测。只比较同一学生、同一计分口径、同一数据来源的历史记录。
+// 【前端】【健康评估】为历史趋势选择可比较的评估，避免跨规则或跨来源混算。
+// 【前端】功能模块 · 健康评级与风险预测。只比较同一学生、同一计分口径、同一数据来源的历史记录。
 function seriesKey(a) {
   const scoring=(a.questionSnapshot||[]).filter(q=>q.scoring).map(q=>[q.id,q.options,q.scoring])
   return JSON.stringify([a.surveySnapshot?.seriesCode||a.surveySnapshot?.title||a.rule,a.ruleSnapshot?.scoringMethod||'legacy',scoring])

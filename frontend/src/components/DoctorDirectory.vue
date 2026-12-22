@@ -1,5 +1,5 @@
 <script setup>
-// 【医生查询】按科室和医生查找服务，并进入预约或问诊流程。
+// 【前端】【医生查询】按科室和医生查找服务，并进入预约或问诊流程。
 import {computed,ref} from 'vue'
 import UiIcon from './UiIcon.vue'
 import {useDoctorFilters} from '../use-doctor-filters'

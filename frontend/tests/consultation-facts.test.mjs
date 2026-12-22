@@ -1,4 +1,4 @@
-// 【在线问诊】核对病历要点、未填项和医生原有草稿。
+// 【前端测试】【在线问诊】核对病历要点、未填项和医生原有草稿。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {archiveSummary, describeFacts} from '../src/consultation-facts.mjs'

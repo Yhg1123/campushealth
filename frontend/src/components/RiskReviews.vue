@@ -1,5 +1,5 @@
 <script setup>
-// 【风险复核】按角色查看复核队列，处理医生复核、学生反馈和随访。
+// 【前端】【风险复核】按角色查看复核队列，处理医生复核、学生反馈和随访。
 import {displayLabel} from '../preset-copy.mjs'
 import {computed,ref,watch} from 'vue'
 import {api} from '../api.mjs'
@@ -10,7 +10,7 @@ import '../risk-review.css'
 import UiIcon from './UiIcon.vue'
 import RiskEvidence from './RiskEvidence.vue'
 
-// 功能模块 · 管理员病情预测管理、医生复核与学生随访反馈
+// 【前端】功能模块 · 管理员病情预测管理、医生复核与学生随访反馈
 const admin=role.value==='admin',doctor=role.value==='doctor',student=role.value==='student'
 const keyword=ref(''),page=ref(1),filter=ref(routeQuery.value.filter||'全部')
 const target=ref(''),busy=ref(false),error=ref(''),detail=ref(null),loading=ref(false)
@@ -58,7 +58,7 @@ watch([()=>selected.value?.id,()=>selected.value?.version],async ([id,version],p
   finally{if(!cancelled)loading.value=false}
 },{immediate:true})
 
-// 【风险复核】依据选中学生的档案生成复核记录，打开详情查看依据。
+// 【前端】【风险复核】依据选中学生的档案生成复核记录，打开详情查看依据。
 async function generate(){
   if(busy.value)return
   busy.value=true
@@ -72,7 +72,7 @@ async function generate(){
   } catch(e){error.value=e.message}
   finally{busy.value=false}
 }
-// 【健康随访】根据当前角色和任务阶段提交处理意见或反馈。
+// 【前端】【健康随访】根据当前角色和任务阶段提交处理意见或反馈。
 async function process(){
   if(busy.value||!detail.value)return
   busy.value=true

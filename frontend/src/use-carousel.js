@@ -1,4 +1,4 @@
-// 【轮播展示】处理轮播切换与定时播放，离开页面时停止计时。
+// 【前端】【轮播展示】处理轮播切换与定时播放，离开页面时停止计时。
 import { computed, onMounted, onUnmounted, ref, toValue, watch } from 'vue'
 
 export function useCarousel(count, { enabled = true, interval = 5000 } = {}) {

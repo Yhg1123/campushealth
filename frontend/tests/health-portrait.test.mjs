@@ -1,4 +1,4 @@
-// 【健康画像】验证分数、自述与历史资料对动作和人物比例的影响。
+// 【前端测试】【健康画像】验证分数、自述与历史资料对动作和人物比例的影响。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {portraitState, portraitBuild} from '../src/health-portrait.mjs'

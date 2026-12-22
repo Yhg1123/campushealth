@@ -1,4 +1,4 @@
-// 【智能候诊】单测核对分段回复的可见文本、转义和不完整字符。
+// 【后端测试】【智能候诊】单测核对分段回复的可见文本、转义和不完整字符。
 package cn.campushealth;
 
 import org.junit.jupiter.api.Test;

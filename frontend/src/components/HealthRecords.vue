@@ -1,5 +1,5 @@
 <script setup>
-// 【健康档案】按条件筛选健康记录，支持从记录追溯原问诊与预约。
+// 【前端】【健康档案】按条件筛选健康记录，支持从记录追溯原问诊与预约。
 import ExamFindings from './ExamFindings.vue'
 import { ref,computed,watch } from 'vue'
 import ReportConsultation from './ReportConsultation.vue'
@@ -21,7 +21,7 @@ const studentId=computed(()=>{
  return requested ? (canRead(requested)?requested:'') : authorized.value[0]?.id||''
 })
 const selectedType=computed(()=>!source.value&&types.includes(routeQuery.value.type)?routeQuery.value.type:types[0])
-// 功能模块 · 体检结果录入与健康档案管理开发
+// 【前端】功能模块 · 体检结果录入与健康档案管理开发
 const records=computed(()=>!studentId.value?[]:state.records.filter(x=>x.studentId===studentId.value&&
  (!source.value||x.sourceId===source.value)&&(selectedType.value===types[0]||x.type===selectedType.value)).sort((a,b)=>b.date.localeCompare(a.date)))
 // 仅在进入关联记录时展开，刷新工作台时保留用户主动收起的状态。

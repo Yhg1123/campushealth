@@ -1,4 +1,4 @@
-// 【工作台】合并同时等待公共数据的读取，后续刷新仍会重新查库。
+// 【后端】【工作台】合并同时等待公共数据的读取，后续刷新仍会重新查库。
 package cn.campushealth;
 
 import java.util.function.Supplier;

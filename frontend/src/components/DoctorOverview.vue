@@ -1,5 +1,5 @@
 <script setup>
-// 【医生工作台】汇总预约、问诊、问卷及体检待办，定位对应任务。
+// 【前端】【医生工作台】汇总预约、问诊、问卷及体检待办，定位对应任务。
 import {computed, ref} from 'vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'

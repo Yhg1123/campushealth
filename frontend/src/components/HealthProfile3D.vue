@@ -1,5 +1,5 @@
 <script setup>
-// 【健康画像】加载人物模型并驱动渲染、旋转和动作切换，离开页面时释放资源。
+// 【前端】【健康画像】加载人物模型并驱动渲染、旋转和动作切换，离开页面时释放资源。
 import {computed,onBeforeUnmount,onMounted,ref,watch} from 'vue'
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -102,7 +102,7 @@ function resizeRenderer() {
   camera.updateProjectionMatrix()
   requestFrame()
 }
-// 【健康画像】每帧更新人物姿态和画面，受用户减少动态效果的偏好控制。
+// 【前端】【健康画像】每帧更新人物姿态和画面，受用户减少动态效果的偏好控制。
 function renderFrame(now) {
   frameId = null
   const delta = lastTime ? Math.min((now - lastTime)/1000, .06) : 0
@@ -136,7 +136,7 @@ function onMotionChange(event) {
   resumeAt = 0
   requestFrame()
 }
-// 【健康画像】初始化场景并加载人物模型，骨骼动作由 health-avatar-rig 实现。
+// 【前端】【健康画像】初始化场景并加载人物模型，骨骼动作由 health-avatar-rig 实现。
 function initialize() {
   try {
     motion = window.matchMedia('(prefers-reduced-motion: reduce)')

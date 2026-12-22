@@ -1,7 +1,7 @@
-// 【体检预约】核对日期选择、余号筛选、不可约时段及提交前确认。
+// 【前端测试】【体检预约】核对日期选择、余号筛选、不可约时段及提交前确认。
 const assert=require('node:assert/strict'),path=require('node:path')
 
-// 检查入口 · 预约模块优化与回归测试
+// 【前端测试】检查入口 · 预约模块优化与回归测试
 module.exports=async({page,snapshot,bookingInitial,morning,output,mark})=>{
  await page.getByLabel('体检日期',{exact:true}).fill(morning.date)
  await page.getByRole('region',{name:'科室与体检时段总览',exact:true}).waitFor()

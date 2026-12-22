@@ -1,4 +1,4 @@
-// 【数据备份】单元测试使用的备份格式和数据校验夹具，生产业务由后端保存。
+// 【前端测试】【数据备份】单元测试使用的备份格式和数据校验夹具，生产业务由后端保存。
 export const STORAGE_KEY = 'campus-health-demo-v1'
 export const BACKUP_FORMAT = 'campus-health-demo-backup'
 export const MAX_BACKUP_SIZE = 10 * 1024 * 1024

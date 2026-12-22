@@ -1,8 +1,8 @@
-// 【接口请求】统一发送后端请求并处理会话信息、请求校验和错误提示。
+// 【前端】【接口请求】统一发送后端请求并处理会话信息、请求校验和错误提示。
 let csrfToken=''
 export const setCsrfToken=value=>{csrfToken=value||''}
 export class ApiError extends Error{constructor(status,message){super(message);this.status=status}}
-// 联调入口 · 系统整体接口整合与异常处理
+// 【前端】联调入口 · 系统整体接口整合与异常处理
 export async function api(path,{method='GET',body,timeout=20000}={}){
  const multipart=typeof FormData!=='undefined'&&body instanceof FormData
  let response

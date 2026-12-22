@@ -1,5 +1,5 @@
 <script setup>
-// 【风险复核】展开复核依据，区分体检所见、测量变化和问卷维度。
+// 【前端】【风险复核】展开复核依据，区分体检所见、测量变化和问卷维度。
 import {navigate} from '../store'
 defineProps({evidence:Object,student:Boolean})
 const change=n=>n==null?'仅一次记录':n===0?'与上次相同':(n>0?'较上次 +':'较上次 ')+n

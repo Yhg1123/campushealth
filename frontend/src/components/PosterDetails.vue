@@ -1,5 +1,5 @@
 <script setup>
-// 【活动海报】展开单条校园活动，展示活动说明与相关信息。
+// 【前端】【活动海报】展开单条校园活动，展示活动说明与相关信息。
 import RecordDrawer from './RecordDrawer.vue'
 defineProps({poster:Object})
 defineEmits(['close','action'])

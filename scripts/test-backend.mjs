@@ -1,4 +1,4 @@
-// 【接口测试】在临时 MySQL 库中启动后端，按角色执行跨模块断言并清理环境。
+// 【后端测试】【接口测试】在临时 MySQL 库中启动后端，按角色执行跨模块断言并清理环境。
 import {testRiskReviews} from './test-risk-reviews.mjs'
 import {testAssistantProgress} from './test-assistant-progress.mjs'
 import {testPosters} from './test-posters.mjs'
@@ -36,8 +36,8 @@ try{
  assert.match(testName,/^campus_health_test_[0-9a-f]+$/)
  await databaseQuery(`CREATE DATABASE ${testName} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON ${testName}.* TO 'campus_health'@'127.0.0.1'`);created=true
  for(let p=18080;p<18100;p++)if(await available(p)){port=p;break}assert.ok(port);await start()
- // 【账号权限】准备学生、医生及管理员测试身份，核对登录后的可见数据。
- // 测试入口 · 账号管理与角色权限测试
+ // 【后端测试】【账号权限】准备学生、医生及管理员测试身份，核对登录后的可见数据。
+ // 【后端测试】测试入口 · 账号管理与角色权限测试
  const anonymous=new Client();await anonymous.request('/workspace',{expect:401})
  await anonymous.post('/auth/login',{username:'DEMO-S001',password:'wrong'},401)
  const admin=await new Client().login('DEMO-A001'),s1=await new Client().login('DEMO-S001'),s2=await new Client().login('DEMO-S002'),d1=await new Client().login('DEMO-D001'),d2=await new Client().login('DEMO-D002')
@@ -46,7 +46,7 @@ try{
  const initial=await admin.get(),students=initial.users.filter(u=>u.role==='学生')
  assert.deepEqual(students.map(s=>s.name).sort(),['翁子衡','徐锦康','冯靖宸','刘勇志','王子煜','陈键'].sort());assert.equal(initial.serverDate,new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date()));assert.match(initial.serverTime,/^\d{2}:\d{2}:\d{2}$/)
  mark('真实MySQL迁移初始化、六位组员资料与密码登录')
- // 【工作台】同时读两个学生，公共排班一致，个人资料与历史记录严格按本人返回。
+ // 【后端测试】【工作台】同时读两个学生，公共排班一致，个人资料与历史记录严格按本人返回。
  const [compressed,plain,otherStudent]=await Promise.all([
   s1.request('/workspace',{headers:{'Accept-Encoding':'gzip'}}),
   s1.request('/workspace',{headers:{'Accept-Encoding':'identity'}}),
@@ -98,6 +98,7 @@ try{
  assert.deepEqual((await s2.get()).profile,peerBefore)
  assert.deepEqual((await s1.get()).profile,ownProfile.profile)
  mark('学生独立保存性别，保留健康背景并校验身份与字段范围')
+ // 【后端测试】【健康跟进】检查学生记录的提交条件和工作台回显。
  await admin.post('/health-followups',{trend:'差不多',note:'越权测试'},403);await s1.post('/health-followups',{trend:'未知状态',note:'无效趋势'},400);await s1.post('/health-followups',{trend:'好转',note:''},400)
  await s1.post('/health-followups',{trend:'好转',note:'隔离测试：今天的情况有所减轻。'});ownProfile=await s1.get();assert.equal(ownProfile.healthFollowups.length,1);assert.equal(ownProfile.healthFollowups[0].trend,'好转');assert.equal((await s2.get()).healthFollowups.length,0)
  mark('个人既往情况与当前关注写入MySQL、自我记录保存及学生间数据隔离')
@@ -144,6 +145,7 @@ try{
   assert.equal(assigned.user.hospitalId,role==='doctor'?'H001':'')
  }
  mark('拒绝公开注册医生及管理员，只有管理员能分配账号，首次登录须改密')
+ // 【后端测试】【健康档案】核对学生和管理员读取档案时的权限范围。
  await s1.request('/admin/students/S002/profile',{expect:403});assert.equal((await admin.get('/admin/students/S002/profile')).id,'S002')
  await s1.post('/appointments',{scheduleId:'SC003'},409).then(value=>assert.match(value.message,/院外/));await admin.post('/admin/schedules',{hospitalId:'H002',typeId:'E001',doctorId:'D002',date:initial.serverDate,start:'00:00',end:'23:59',capacity:2,status:'开放'},400)
  mark('自动识别数据库身份、科室预约范围及档案访问控制')
@@ -173,8 +175,8 @@ try{
  }
  await anonymous.request('/auth/login',{method:'POST',body:{username:'DEMO-A001',password:'wrong'},headers:{Origin:'null'},expect:401})
  mark('学生数据隔离、角色越权、CSRF及取消来源拦截后的登录与退出')
- // 【体检预约】验证最后一个名额的并发争抢和取消后的名额释放。
- // 测试入口 · 体检预约业务异常场景测试
+ // 【后端测试】【体检预约】验证最后一个名额的并发争抢和取消后的名额释放。
+ // 【后端测试】测试入口 · 体检预约业务异常场景测试
  const date=new Date(initial.serverDate+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+3);const future=date.toISOString().slice(0,10)
  const schedule=await admin.post('/admin/schedules',{hospitalId:'H001',typeId:'E001',doctorId:'D001',date:future,start:'19:30',end:'20:30',capacity:1,status:'开放'})
  const booked=await Promise.all([s1,s2].map(async client=>{try{return{client,result:await client.post('/appointments',{scheduleId:schedule.id,studentId:'S006'})}}catch(e){assert.match(e.message,/409/);return null}}))
@@ -194,7 +196,7 @@ try{
  })
  const early=await testSlot('H001','D001','08:00','09:00')
  const otherCampus=initial.schedules.find(s=>s.id.startsWith('CAT11_')&&s.hospitalId!=='H001')
- // 【体检排班】在尚无排班的日期同时插入两名医生，核实两个时段都已提交。
+ // 【后端测试】【体检排班】在尚无排班的日期同时插入两名医生，核实两个时段都已提交。
  const independent=[]
  for(let i=1;i<=5;i++){
   const day=new Date(overlapDate)
@@ -234,7 +236,7 @@ try{
  await cancelTestAppointment((await s1.post('/appointments',{scheduleId:conflictSlot.id})).id)
  await cancelTestAppointment(adjacentId)
  mark('跨科室并发预约拦截时间重叠，首尾相接可约，原预约取消后可重新选择')
- // 【体检排班】不同机构的两名医生应能同时新建相同时段，对照下方同医生冲突用例。
+ // 【后端测试】【体检排班】不同机构的两名医生应能同时新建相同时段，对照下方同医生冲突用例。
  const parallelSlots=await Promise.all([testSlot('H001','D001','14:00','14:30'),testSlot(otherCampus.hospitalId,otherCampus.doctorId,'14:00','14:30')])
  const prefix=overlapDate.toISOString().slice(0,10).replaceAll('-','')+'1400'
  const parallelBookings=await Promise.all([s1,s2].map((c,i)=>c.post('/appointments',{scheduleId:parallelSlots[i].id,appointmentNumber:'忽略客户端编号'})))
@@ -256,7 +258,7 @@ try{
  const closedSlot=await admin.post('/admin/schedules',{...overlapPayload,status:'关闭'})
  const closedRow=(await admin.get()).schedules.find(s=>s.id===closedSlot.id)
  await admin.put('/admin/schedules/'+closedSlot.id,{...closedRow,status:'开放'},409)
- // 【体检排班】同一医生的两个时段重叠时，只允许其中一笔成功。
+ // 【后端测试】【体检排班】同一医生的两个时段重叠时，只允许其中一笔成功。
  const sameDoctor=await Promise.allSettled(['16:00','16:10'].map(start=>testSlot('H001','D001',start,'17:00')))
  assert.equal(sameDoctor.filter(r=>r.status==='fulfilled').length,1)
  assert.match(sameDoctor.find(r=>r.status==='rejected').reason.message,/时间冲突/)
@@ -435,8 +437,8 @@ try{
  mark('未确认与已报到未核验按过期处理，未到检单列，名额只释放一次，核验后仍可补录')
  mark('预约指引快照保留、同院医生分工权限、指定医生录入及原服务名称归档')
 
- // 【在线问诊】检查问诊消息和归档后学生可查阅的健康记录。
- // 测试入口 · 在线问诊与健康档案功能测试
+ // 【后端测试】【在线问诊】检查问诊消息和归档后学生可查阅的健康记录。
+ // 【后端测试】测试入口 · 在线问诊与健康档案功能测试
  const c=await s1.post('/consultations',{subject:'测试问诊流程',content:'仅用于验证问诊和归档。'})
  const accepts=await Promise.all([d1,d2].map(async client=>{try{await client.post(`/consultations/${c.id}/accept`);return client}catch(e){assert.match(e.message,/409/);return null}}));assert.equal(accepts.filter(Boolean).length,1)
  const owner=accepts.find(Boolean),other=owner===d1?d2:d1
@@ -445,14 +447,15 @@ try{
  await owner.post(`/consultations/${c.id}/close`,{summary:'自动化测试病历摘要。'});await owner.post(`/consultations/${c.id}/close`,{summary:'重复归档'},409)
  workspace=await s1.get();assert.equal(workspace.consultations.find(x=>x.id===c.id).messages.length,3);assert.equal(workspace.records.filter(r=>r.sourceId===c.id).length,1)
  mark('并发唯一接诊、消息归属、结束只读与事务归档')
+ // 【后端测试】【院外转诊】核对接诊医生、目标机构及归档记录的关联。
  await s1.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H002',reason:'越权',instructions:'越权'},403);await other.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H002',reason:'越权',instructions:'越权'},403)
  await owner.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H001',reason:'机构类型校验',instructions:'不能把校内科室作为院外转诊'},404)
  const referral=await owner.post('/referrals',{sourceType:'consultation',sourceId:c.id,hospitalId:'H002',reason:'隔离测试：归档后进一步服务建议。',instructions:'隔离测试：向目标机构确认后续安排。',isSimulated:true});const referralView=(await s1.get()).referrals.find(r=>r.id===referral.id);assert.equal(referralView.isSimulated,false);assert.equal(referralView.sourceId,c.id);assert.equal(referralView.hospitalSnapshot.id,'H002');assert.ok(!(await s2.get()).referrals.some(r=>r.id===referral.id));assert.equal((await s1.get()).records.find(r=>r.sourceId===referral.id).type,'转诊建议')
  await d1.post('/referrals',{sourceType:'exam',sourceId:'YY20261201001',hospitalId:'H002',reason:'未完成结果',instructions:'未完成结果'},400)
  mark('院外转诊必须来自本人已归档诊疗、患者隔离和档案关联，客户端不能伪造来源标识')
 
- // 【健康问卷】覆盖交卷、审核和历史答卷的版本一致性。
- // 测试入口 · 健康问卷完整性与审核流程测试
+ // 【后端测试】【健康问卷】覆盖交卷、审核和历史答卷的版本一致性。
+ // 【后端测试】测试入口 · 健康问卷完整性与审核流程测试
  await s1.post('/surveys/WJ001/submissions',{version:2,answers:{}},400)
  const answers={q1:'6至8小时',q2:'每周1至2次',q3:['规律作息'],q4:'测试回答'}
  await s1.post('/surveys/WJ001/submissions',{version:999,answers},400)

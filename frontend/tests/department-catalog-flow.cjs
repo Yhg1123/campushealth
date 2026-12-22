@@ -1,4 +1,4 @@
-// 【体检排班】核对学生所见的科室、服务项目及可约安排。
+// 【前端测试】【体检排班】核对学生所见的科室、服务项目及可约安排。
 const assert=require('node:assert/strict'),path=require('node:path')
 
 module.exports=async({page,snapshot,output,mark})=>{

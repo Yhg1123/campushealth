@@ -1,5 +1,5 @@
 <script setup>
-// 【智能候诊】在候诊回复生成时展示等待进度与已收到的文字。
+// 【前端】【智能候诊】在候诊回复生成时展示等待进度与已收到的文字。
 import { ref, watch } from 'vue'
 import { api } from '../api.mjs'
 import { refreshWorkspace } from '../store'

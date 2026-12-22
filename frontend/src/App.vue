@@ -1,5 +1,5 @@
 <script setup>
-// 【系统启动】登录后按角色挂载学生、医生或管理员页面，并承载全局表单与弹窗。
+// 【前端】【系统启动】登录后按角色挂载学生、医生或管理员页面，并承载全局表单与弹窗。
 import { defineAsyncComponent, ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import UiIcon from './components/UiIcon.vue'
 import PhraseTextarea from './components/PhraseTextarea.vue'
@@ -15,12 +15,12 @@ import AccountHome from './mobile/AccountHome.vue'
 import MobileNavigation from './mobile/MobileNavigation.vue'
 import DataManager from './components/DataManagerServer.vue'
 import {role,currentPage,menus,roleNames,navigate,logout,confirmAction,toast,modal,visibleModalFields,closeModal,submitModal,openForm,dataRevision,storageStatus,retryPersistence,exportDemoBackup,currentUser,authReady,bootstrap,state} from './store'
-// 【工作台】登录后只加载当前角色的页面，其他角色的管理表单无需随登录页下载。
+// 【前端】【工作台】登录后只加载当前角色的页面，其他角色的管理表单无需随登录页下载。
 const StudentPages = defineAsyncComponent(() => import('./pages/StudentPages.vue'))
 const DoctorPages = defineAsyncComponent(() => import('./pages/DoctorPages.vue'))
 const AdminPages = defineAsyncComponent(() => import('./pages/AdminPages.vue'))
 const passwordOpen=ref(false)
-// 功能模块 · 系统登录页面与公共布局开发
+// 【前端】功能模块 · 系统登录页面与公共布局开发
 const dataTools=ref(false),mobileMenu=ref(false),sidebarCollapsed=ref(false)
 const mobileQuery=window.matchMedia('(max-width: 760px)'),isMobile=ref(mobileQuery.matches)
 const studentH5=computed(()=>isMobile.value&&role.value==='student')
@@ -45,7 +45,7 @@ function help(){
 function nav(page){navigate(page);mobileMenu.value=false}
 let previousFocus
 watch(()=>modal.open,async open=>{if(open){previousFocus=document.activeElement;await nextTick();document.querySelector('.modal .help-topic,.modal .consultation-facts button,.modal input,.modal textarea,.modal select,.modal .btn-primary')?.focus()}else previousFocus?.focus?.()})
-// 功能模块 · 前端表单与数据展示组件优化
+// 【前端】功能模块 · 前端表单与数据展示组件优化
 const examEntry = ref(null)
 function dismissModal() {
   if (examEntry.value) examEntry.value.leave()

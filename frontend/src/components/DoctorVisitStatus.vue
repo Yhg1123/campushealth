@@ -1,5 +1,5 @@
 <script setup>
-// 【医生签到】展示医生当前能否接诊，供学生选择医生时参考。
+// 【前端】【医生签到】展示医生当前能否接诊，供学生选择医生时参考。
 import {computed} from 'vue'
 import {state,navigate} from '../store'
 import UiIcon from './UiIcon.vue'

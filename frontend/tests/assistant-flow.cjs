@@ -1,4 +1,4 @@
-// 【智能候诊】验证学生授权、医生接管和回复失败后的页面状态。
+// 【前端测试】【智能候诊】验证学生授权、医生接管和回复失败后的页面状态。
 const assert=require('node:assert/strict'),path=require('node:path')
 
 async function checkChatHeader(page, action) {
@@ -10,7 +10,7 @@ async function checkChatHeader(page, action) {
  assert.ok(await button.evaluate(el=>el.getBoundingClientRect().width>0))
 }
 
-// 验收入口 · 在线问诊与健康档案验收
+// 【前端测试】验收入口 · 在线问诊与健康档案验收
 module.exports=async({pages,setPage,nav,dialog,fill,snapshot,output,mark})=>{
  let page=pages.doctor;setPage(page)
  await nav('问诊处理');await page.getByRole('button',{name:/^已结束/}).click();await page.locator('[data-consultation-id="CDLG_S001_0"]').click();await page.locator('.chat-head .simulation-pill').waitFor();assert.equal(await page.locator('.assistant-switch').count(),0);assert.equal(await page.locator('.message.ai').count(),2);assert.doesNotMatch(await page.locator('.consultation-workspace').innerText(),/课程模拟|课程示例|演示|案例资料|模拟回复/)

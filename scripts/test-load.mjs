@@ -1,4 +1,4 @@
-// 【性能测试】创建独立学生会话，集中读取工作台并核对归属和响应时间。
+// 【后端测试】【性能测试】创建独立学生会话，集中读取工作台并核对归属和响应时间。
 import {isolatedEnvironment} from './test-environment.mjs'
 import {databaseQuery} from './database.mjs'
 import {root} from './build.mjs'
@@ -33,6 +33,7 @@ try{
  assert.equal(Number(await databaseQuery(`SELECT COUNT(*) FROM ${schema}.auth_sessions WHERE user_id LIKE 'LOAD%'`)),count)
  console.log('开始500并发浏览，代理监听状态：'+environment.proxy.listening)
  const started=performance.now()
+ // 【后端测试】【工作台】同时读取学生工作台，检查返回的资料归属并记录响应时间。
  await Promise.all(sessions.map(async(cookie,index)=>{const start=performance.now();const response=await request(url+'/workspace',{cookie,agent:agents[index]});const body=response.body;assert.equal(response.status,200);assert.equal(body.currentUser.id,ids[index]);assert.equal(body.profile.id,ids[index]);assert.equal(body.users.filter(u=>u.role==='学生').length,1);browseTimes.push(performance.now()-start)}))
  const report={executedAt:new Date().toISOString(),database:'MySQL 8',isolatedSchema:true,accounts:count,simultaneousSessions:count,loginConcurrency:12,browseConcurrentRequests:count,requestsSucceeded:count,login:{p975Ms:Math.round(percentile(loginTimes,.975)),maxMs:Math.round(Math.max(...loginTimes))},browse:{p975Ms:Math.round(percentile(browseTimes,.975)),maxMs:Math.round(Math.max(...browseTimes)),totalMs:Math.round(performance.now()-started)},errors:0}
  await mkdir(join(root,'backend','target'),{recursive:true});await writeFile(join(root,'backend','target','load-report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2))

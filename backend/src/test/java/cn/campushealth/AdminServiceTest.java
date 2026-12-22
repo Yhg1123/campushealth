@@ -1,4 +1,4 @@
-// 【体检排班】核对排班事务、按编号锁定参与医生及时间冲突回滚。
+// 【后端测试】【体检排班】核对排班事务、按编号锁定参与医生及时间冲突回滚。
 package cn.campushealth;
 
 import com.fasterxml.jackson.databind.ObjectMapper;

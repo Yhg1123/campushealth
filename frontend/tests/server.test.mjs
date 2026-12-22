@@ -1,4 +1,4 @@
-// 【本机开发】验证静态资源、预览服务身份和 API 代理转发。
+// 【前端测试】【本机开发】验证静态资源、预览服务身份和 API 代理转发。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'

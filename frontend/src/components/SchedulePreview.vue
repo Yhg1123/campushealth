@@ -1,5 +1,5 @@
 <script setup>
-// 【体检排班】预览时段、负责医生及名额安排。
+// 【前端】【体检排班】预览时段、负责医生及名额安排。
 import { computed, nextTick, onBeforeUnmount, ref, useId } from 'vue'
 import { state, hospitalName, userName, navigate } from '../store'
 import { dateLabel, weekday, remaining, openCampusSchedules } from '../booking-utils.mjs'

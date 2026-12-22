@@ -1,4 +1,4 @@
-// 【接口异常】由服务层携带状态码和业务提示抛出，交给 ApiErrors 统一响应。
+// 【后端】【接口异常】由服务层携带状态码和业务提示抛出，交给 ApiErrors 统一响应。
 package cn.campushealth;
 
 public class ApiException extends RuntimeException {

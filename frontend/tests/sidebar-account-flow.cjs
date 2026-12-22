@@ -1,4 +1,4 @@
-// 【账号权限】核对侧栏账号入口、个人信息及相关弹窗。
+// 【前端测试】【账号权限】核对侧栏账号入口、个人信息及相关弹窗。
 const assert=require('node:assert/strict')
 const path=require('node:path')
 

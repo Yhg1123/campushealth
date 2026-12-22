@@ -1,10 +1,10 @@
 <script setup>
-// 【健康问卷】依据提交时的题目快照回看答案和审核信息。
+// 【前端】【健康问卷】依据提交时的题目快照回看答案和审核信息。
 import {computed} from 'vue'
 import UiIcon from './UiIcon.vue'
 import StatusTag from './StatusTag.vue'
 import {state,userName,role,navigate} from '../store'
-// 检查入口 · 问卷操作体验与审核流程优化
+// 【前端】检查入口 · 问卷操作体验与审核流程优化
 const props=defineProps({submission:{type:Object,required:true}})
 const assessment=computed(()=>state.assessments.find(a=>a.submissionId===props.submission.id))
 const title=computed(()=>String(props.submission.surveySnapshot?.title||state.surveys.find(s=>s.id===props.submission.surveyId)?.title||'历史问卷').replace(/\s*[（(]模拟[)）]/g,''))

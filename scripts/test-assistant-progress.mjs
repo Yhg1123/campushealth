@@ -1,4 +1,4 @@
-// 【智能候诊】接口测试核对流式生成期间的渐进显示和结束状态。
+// 【后端测试】【智能候诊】接口测试核对流式生成期间的渐进显示和结束状态。
 import assert from 'node:assert/strict'
 export async function testAssistantProgress({student,other,doctor,port,mark}){
  const delay=ms=>new Promise(done=>setTimeout(done,ms))

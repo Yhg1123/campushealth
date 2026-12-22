@@ -1,5 +1,5 @@
 <script setup>
-// 【体检预约】学生按科室、医生及日期选择时段，核对余号后提交预约。
+// 【前端】【体检预约】学生按科室、医生及日期选择时段，核对余号后提交预约。
 import { computed, ref, watch } from 'vue'
 import CheckupGuide from './CheckupGuide.vue'
 import UiIcon from './UiIcon.vue'
@@ -14,7 +14,7 @@ const period = ref(''), hospital = ref(''), examType = ref(''), selectedDate = r
 const requestedMissing=ref('')
 const preferredView = ref(''), availableOnly = ref(false)
 const view = computed(() => preferredView.value || (props.mobile ? 'cards' : 'overview'))
-// 功能模块 · 体检项目与医生排班查询功能实现
+// 【前端】功能模块 · 体检项目与医生排班查询功能实现
 const requestedDoctor=ref(''), mode=ref(''), teamName=ref('')
 const teamOptions=computed(()=>[...new Set(props.schedules.filter(s=>s.team&&(!hospital.value||hospital.value===s.hospitalId)).map(s=>s.team.name))])
 const byMode=computed(()=>props.schedules.filter(s=>mode.value==='team'?s.team&&(!teamName.value||s.team.name===teamName.value):mode.value==='doctor'?!s.team:true))
@@ -39,7 +39,7 @@ const dateMap = computed(() => {
   return map
 })
 const firstDate = computed(() => filtered.value.find(s=>availability(s)==='available')?.date || '')
-// 功能模块 · 医生到岗与预约可视化功能完善
+// 【前端】功能模块 · 医生到岗与预约可视化功能完善
 const days = computed(() => Array.from({length:7},(_,i)=>{
   const date=addDays(rangeStart.value,i),slots=dateMap.value.get(date)||[],available=slots.filter(s=>availability(s)==='available').length
   const label=available?`${available}个时段`:slots.some(s=>availability(s)==='booked')?'已预约':slots.some(s=>availability(s)==='completed')?'已完成':slots.some(s=>availability(s)==='full')?'已满额':slots.some(s=>availability(s)==='conflict')?'时间冲突':slots.length?'已结束':'暂无时段'
@@ -72,7 +72,7 @@ function appointmentLabel(a){
 
 // 只有明确操作才更新地址，避免工作台轮询覆盖选择或制造多余历史记录。
 let savedQuery
-// 【体检预约】切换日期与筛选项时保留可恢复的选择，便于从详情返回。
+// 【前端】【体检预约】切换日期与筛选项时保留可恢复的选择，便于从详情返回。
 function remember(){
   replacePageQuery('appointments',{
     mode:mode.value,team:teamName.value,doctor:requestedDoctor.value,hospital:hospital.value,type:examType.value,
@@ -116,8 +116,8 @@ function reset(){
   rangeStart.value=props.today
   selectDate(firstDate.value||filtered.value[0]?.date||props.today,false)
 }
-// 功能模块 · 学生在线体检预约功能开发
-// 【体检预约】选择时段与最终提交分开，核对前不占用名额。
+// 【前端】功能模块 · 学生在线体检预约功能开发
+// 【前端】【体检预约】选择时段与最终提交分开，核对前不占用名额。
 function choose(slot){
   if(availability(slot)!=='available')return
   selectedId.value=slot.id

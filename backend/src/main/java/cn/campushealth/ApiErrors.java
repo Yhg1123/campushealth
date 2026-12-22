@@ -1,4 +1,4 @@
-// 【接口异常】把业务校验、数据库冲突和连接异常转换成前端可识别的状态码与提示。
+// 【后端】【接口异常】把业务校验、数据库冲突和连接异常转换成前端可识别的状态码与提示。
 package cn.campushealth;
 
 import java.util.Map;
@@ -13,7 +13,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-// 联调入口 · 系统整体接口整合与异常处理
+// 【后端】联调入口 · 系统整体接口整合与异常处理
 @RestControllerAdvice
 public class ApiErrors {
     private static final Logger log = LoggerFactory.getLogger(ApiErrors.class);

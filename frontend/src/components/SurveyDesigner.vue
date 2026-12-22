@@ -1,5 +1,5 @@
 <script setup>
-// 【健康问卷】管理员编排题目和计分选项，预览后保存草稿。
+// 【前端】【健康问卷】管理员编排题目和计分选项，预览后保存草稿。
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { state, saveSurveyApi, uniqueId, confirmAction } from '../store'
 import { appendOptions, checkSurvey, dimensions, fourDimensions, isScored, makeQuestion, missingDimensions, moveQuestion, surveyPayload } from '../survey-design.mjs'
@@ -59,7 +59,7 @@ async function select(id, field) {
       list.scrollTop = entry.offsetTop - list.clientHeight/2
   }
 }
-// 【健康问卷】新增、删除和移动题目，同时维护当前选中项。
+// 【前端】【健康问卷】新增、删除和移动题目，同时维护当前选中项。
 function insert(type, source) {
   if (questions.value.length >= 50) { error.value='每份问卷最多 50 道题。'; return }
   const q = makeQuestion(uniqueId('q'),type,source)
@@ -94,7 +94,7 @@ function changeType(q,type) {
   if(type!=='文本' && !q.options.length) q.options=['','']
   if(scored(q)) q.required=true
 }
-// 【健康评估】维护题目是否参与计分以及各选项分值。
+// 【前端】【健康评估】维护题目是否参与计分以及各选项分值。
 function setScored(q,enabled) {
   if (enabled) {
     q.required=true
@@ -115,7 +115,7 @@ function applyBatch() {
   batchError.value=appendOptions(batch.value,batchText.value)
   if(!batchError.value) batch.value=null
 }
-// 【健康问卷】检查题目配置后开放预览和草稿保存。
+// 【前端】【健康问卷】检查题目配置后开放预览和草稿保存。
 async function validate(previewOnly) {
   const issue=checkSurvey(draft.value,doctors.value,previewOnly)
   error.value=issue?.message || ''

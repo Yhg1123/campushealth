@@ -1,4 +1,4 @@
-// 【服务运维】核对线上入口地址和恢复操作的输入要求。
+// 【后端测试】【服务运维】核对线上入口地址和恢复操作的输入要求。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtemp,mkdir,copyFile,readFile,rm} from 'node:fs/promises'

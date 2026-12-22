@@ -1,4 +1,4 @@
-// 【智能候诊】显式运行真实模型联调，与使用本地服务替身的常规回归分开。
+// 【前端测试】【智能候诊】显式运行真实模型联调，与使用本地服务替身的常规回归分开。
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'

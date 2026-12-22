@@ -1,4 +1,4 @@
-// 【工作台】保存当前角色的界面状态，协调导航、接口写入和服务端数据刷新。
+// 【前端】【工作台】保存当前角色的界面状态，协调导航、接口写入和服务端数据刷新。
 import {reactive,ref,computed,watch} from 'vue'
 import {api,setCsrfToken} from './api.mjs'
 import {formatWorkspaceCopy} from './preset-copy.mjs'
@@ -12,7 +12,7 @@ export const state=reactive(empty()),currentUser=ref(null),role=ref(''),authRead
 export const storageStatus=reactive({error:'',lastSaved:'',blocked:false}),pendingRequests=ref(0)
 export const roleNames={student:'高校学生',doctor:'医生',admin:'管理员'}
 export const roleDisplay=reactive({student:'',doctor:'',admin:''})
-// 功能模块 · 学生端、医生端与管理员端工作台开发
+// 【前端】功能模块 · 学生端、医生端与管理员端工作台开发
 export const menus={
  student:[['overview','健康首页','grid'],['doctors','找医生','hospital'],['appointments','体检预约','calendar'],['consultations','健康问诊','chat'],['records','健康档案','folder'],['surveys','健康问卷','clipboard'],['assessments','评级与风险提示','chart'],['predictions','病情预测','shield'],['profile','个人资料','user']],
  doctor:[['overview','医生工作台','grid'],['attendance','签到与签退','clock'],['consultations','问诊处理','chat'],['review','问卷审核','clipboard'],['predictions','风险复核','shield'],['appointments','体检预约','calendar'],['results','体检结果录入','pulse'],['records','授权健康档案','folder']],
@@ -21,7 +21,7 @@ export const menus={
 export const toast=ref('');let timer,epoch=0,refreshing
 export function notify(text){toast.value=text;clearTimeout(timer);timer=setTimeout(()=>toast.value='',4200)}
 // “我的”供学生与医生的手机导航使用，独立直达链接也能在刷新和横屏时恢复。
-// 【页面导航】按当前角色检查目标页面，保持浏览器地址与菜单一致。
+// 【前端】【页面导航】按当前角色检查目标页面，保持浏览器地址与菜单一致。
 function canOpenPage(page){
  return (page==='account'&&['student','doctor'].includes(role.value))||menus[role.value]?.some(item=>item[0]===page)
 }
@@ -37,12 +37,12 @@ export function replacePageQuery(page,query){
 }
 export function syncRoute(){if(!role.value){currentPage.value='login';return}const[path,query='']=location.hash.replace(/^#\/?/,'').split('?');const[r,p]=path.split('/');const parsed=Object.fromEntries(new URLSearchParams(query));if(JSON.stringify(parsed)!==JSON.stringify(routeQuery.value))routeQuery.value=parsed;if(r!==role.value||!canOpenPage(p)){navigate();return}currentPage.value=p}
 window.addEventListener('hashchange',syncRoute)
-// 【工作台】合并服务端响应并刷新可见资料，登录和写入后共用这里的读取逻辑。
+// 【前端】【工作台】合并服务端响应并刷新可见资料，登录和写入后共用这里的读取逻辑。
 function merge(data){
  formatWorkspaceCopy(data)
  for(const[key,value]of Object.entries(data)){if(key==='currentUser'){currentUser.value=value;role.value=value.role;roleDisplay[value.role]=value.name;continue}if(Array.isArray(value)&&value.every(x=>x&&typeof x==='object'&&x.id!==undefined)){const prior=new Map((state[key]||[]).map(x=>[x.id,x]));state[key]=value.map(item=>{const existing=prior.get(item.id);return existing?Object.assign(existing,item):item})}else if(key==='profile')Object.assign(state.profile,value);else state[key]=value}storageStatus.error='';storageStatus.lastSaved=new Date().toLocaleTimeString('zh-CN',{hour12:false});syncRoute()}
 export async function refreshWorkspace(){if(refreshing)return refreshing;const generation=epoch;refreshing=(async()=>{try{const data=await api('/workspace');if(generation===epoch&&role.value)merge(data);return data}catch(error){if(error.status!==401)storageStatus.error=error.message;throw error}finally{refreshing=null}})();return refreshing}
-// 【账号权限】登录、注册、退出及页面刷新后的身份恢复。
+// 【前端】【账号权限】登录、注册、退出及页面刷新后的身份恢复。
 export async function loginAccount(username,password){epoch++;const result=await api('/auth/login',{method:'POST',body:{username,password}});setCsrfToken(result.csrfToken);merge(await api('/workspace'));Object.assign(aiStatus,await api('/ai/status'));dataRevision.value++;navigate();return result.user}
 export async function registerAccount(values){epoch++;const result=await api('/auth/register',{method:'POST',body:values});setCsrfToken(result.csrfToken);merge(await api('/workspace'));Object.assign(aiStatus,await api('/ai/status'));dataRevision.value++;navigate();return result.user}
 function clearSession(){epoch++;setCsrfToken('');currentUser.value=null;role.value='';Object.assign(state,empty());currentPage.value='login';routeQuery.value={};location.hash='/login';modal.open=false;dataRevision.value++}
@@ -65,7 +65,7 @@ export const scheduleFor=id=>state.schedules.find(x=>x.id===id)
 export const uniqueId=prefix=>prefix+crypto.randomUUID().replaceAll('-','').slice(0,20)
 export const nowText=()=>`${dayText()} ${new Date().toLocaleTimeString('zh-CN',{hour12:false}).slice(0,5)}`
 export function log(){}
-// 【接口请求】统一处理业务写入后的成功提示和工作台重读。
+// 【前端】【接口请求】统一处理业务写入后的成功提示和工作台重读。
 export async function mutation(path,body,method='POST'){
  const generation=epoch
  pendingRequests.value++
@@ -77,7 +77,7 @@ export async function mutation(path,body,method='POST'){
   return result
  }finally{pendingRequests.value--}
 }
-// 【体检预约】创建预约、取消和改期，学生选时段的入口见 AppointmentBooking。
+// 【前端】【体检预约】创建预约、取消和改期，学生选时段的入口见 AppointmentBooking。
 export async function bookSchedule(id){const result=await mutation('/appointments',{scheduleId:id});notify('预约已提交，等待负责医生或管理员确认。');return state.appointments.find(a=>a.id===result.id)}
 export async function cancelAppointment(ap,reason){await mutation(`/appointments/${ap.id}/cancel`,{reason,version:ap.version});notify('预约已取消，名额已释放。')}
 export async function rescheduleAppointment(ap,slot){
@@ -91,18 +91,18 @@ export async function appointmentAction(ap,action,reason){
  if(messages[action])notify(messages[action])
 }
 export async function confirmAppointmentApi(ap){await mutation(`/appointments/${ap.id}/confirm`,{version:ap.version});notify('预约已确认。')}
-// 【在线问诊】发起、接诊、发送、结束与撤回会话。
+// 【前端】【在线问诊】发起、接诊、发送、结束与撤回会话。
 export async function createConsultation(values){const result=await mutation('/consultations',values);notify('问诊已提交。');return state.consultations.find(c=>c.id===result.id)}
 export async function acceptConsultation(c){await mutation(`/consultations/${c.id}/accept`);notify('接诊成功。')}
 export async function sendMessage(c,content){await mutation(`/consultations/${c.id}/messages`,{content})}
 export async function endConsultation(c,summary){await mutation(`/consultations/${c.id}/close`,{summary});notify('问诊已结束，病历已归档。')}
 export async function withdrawConsultation(c){await mutation(`/consultations/${c.id}/withdraw`);notify('问诊已撤销。')}
-// 【健康问卷】学生提交回答，医生对指定答卷给出审核意见。
+// 【前端】【健康问卷】学生提交回答，医生对指定答卷给出审核意见。
 export async function submitSurveyApi(s,answers){await mutation(`/surveys/${s.id}/submissions`,{version:s.version,answers});notify('问卷已保存，等待审核。')}
 export async function reviewSubmissionApi(s,approve,comment){await mutation(`/submissions/${s.id}/review`,{approve,comment});notify(approve?'审核通过，评估与档案已生成。':'问卷已退回。')}
-// 【体检登记】提交正式结果，分项草稿由 ExamEntry 单独保存。
+// 【前端】【体检登记】提交正式结果，分项草稿由 ExamEntry 单独保存。
 export async function saveExamResult(ap,values){await mutation(`/appointments/${ap.id}/result`,{...values,version:ap.version});notify('体检结果与健康档案已保存。')}
-// 【院外转诊】选择机构并将转诊意见附到原问诊。
+// 【前端】【院外转诊】选择机构并将转诊意见附到原问诊。
 export async function createReferral(values){await mutation('/referrals',values);notify('转诊建议已保存到学生档案。')}
 export function referralForm(sourceId){
  const options=state.hospitals.filter(h=>h.enabled&&h.kind==='external').map(h=>({value:h.id,label:h.name}))
@@ -114,7 +114,7 @@ export function referralForm(sourceId){
    {key:'instructions',label:'后续就诊安排与准备',type:'textarea',required:true,wide:true,maxlength:1500}
   ],submitText:'保存转诊建议',onSubmit:v=>createReferral({...v,sourceType:'consultation',sourceId})})
 }
-// 【个人资料】单独保存性别，随后提供完整资料和个人跟进的保存入口。
+// 【前端】【个人资料】单独保存性别，随后提供完整资料和个人跟进的保存入口。
 export async function saveProfileGenderApi(gender){
  const generation=epoch
  pendingRequests.value++
@@ -127,18 +127,18 @@ export async function saveProfileGenderApi(gender){
 }
 export async function saveProfileApi(values){await mutation('/profile',values,'PUT');notify('个人资料已保存。')}
 export async function saveHealthFollowup(trend,note){await mutation('/health-followups',{trend,note});notify('健康变化记录已保存。')}
-// 【医生签到】更新当前班次，联动医生在岗状态和接诊安排。
+// 【前端】【医生签到】更新当前班次，联动医生在岗状态和接诊安排。
 export async function checkInDoctor(values){await mutation('/doctor-attendance/check-in',values);notify('签到成功，已开启在线接诊。')}
 export async function updateDoctorAttendance(shift,values){await mutation('/doctor-attendance/'+shift.id,{...values,version:shift.version},'PUT');notify('接诊安排已更新。')}
 export async function checkOutDoctor(shift){await mutation('/doctor-attendance/'+shift.id+'/check-out',{version:shift.version});notify('已签退，在线接诊已关闭。')}
-// 【体检排班】排班和其他后台资源共用 saveEntity，由 kind 决定写入地址。
+// 【前端】【体检排班】排班和其他后台资源共用 saveEntity，由 kind 决定写入地址。
 export async function saveEntity(kind,row,values){const result=await mutation(`/admin/${kind}${row?'/'+row.id:''}`,{...values,...(row?{version:values.version??row.version}:{})},row?'PUT':'POST');notify('资料已保存。');return result}
 export async function toggleEntity(kind,row){await mutation(`/admin/${kind}/${row.id}/status`,{enabled:!row.enabled,version:row.version});notify('状态已更新。')}
-// 【健康问卷】管理员保存草稿、发布新版本或停止收集。
+// 【前端】【健康问卷】管理员保存草稿、发布新版本或停止收集。
 export async function saveSurveyApi(values){const result=await mutation('/surveys',values);notify('问卷草稿已保存。');return result}
 export async function publishSurveyApi(s){await mutation(`/surveys/${s.id}/publish`);notify('问卷已发布，历史版本已保留。')}
 export async function closeSurveyApi(s){await mutation(`/surveys/${s.id}/close`);notify('问卷已关闭。')}
-// 【智能候诊】生成医生交接草稿或请求解读指定评估。
+// 【前端】【智能候诊】生成医生交接草稿或请求解读指定评估。
 export async function generateAiDraft(c){return api(`/ai/consultations/${c.id}/draft`,{method:'POST',timeout:60000})}
 export async function explainAssessment(a){return api(`/ai/assessments/${a.id}/explanation`,{method:'POST',timeout:60000})}
 export async function changePassword(values){await api('/auth/password',{method:'POST',body:values});clearSession();notify('密码已修改，请重新登录。')}
@@ -147,7 +147,7 @@ export async function exportDemoBackup(){try{const response=await api('/admin/ex
 window.addEventListener('focus',()=>{if(role.value&&!modal.open&&!pendingRequests.value)refreshWorkspace().catch(()=>{})})
 setInterval(()=>{if(role.value&&document.visibilityState==='visible'&&!modal.open&&!pendingRequests.value)refreshWorkspace().catch(()=>{})},8000)
 
-// 【医生签到】通过心跳更新在线接诊状态，在班次结束时刷新工作台。
+// 【前端】【医生签到】通过心跳更新在线接诊状态，在班次结束时刷新工作台。
 let presenceRequest
 const dutyId=()=>state.doctorAttendance?.current?.id
 export async function heartbeatDoctor(available){

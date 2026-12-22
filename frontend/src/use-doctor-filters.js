@@ -1,4 +1,4 @@
-// 【医生工作台】将列表筛选条件与页面地址同步，搜索文字只保留在本页。
+// 【前端】【医生工作台】将列表筛选条件与页面地址同步，搜索文字只保留在本页。
 import { computed, ref } from 'vue'
 import { routeQuery, replacePageQuery } from './store'
 

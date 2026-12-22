@@ -1,4 +1,4 @@
-// 【风险复核】检查不同角色的复核依据、反馈与随访完成状态。
+// 【前端测试】【风险复核】检查不同角色的复核依据、反馈与随访完成状态。
 const assert=require('node:assert/strict')
 const path=require('node:path')
 
@@ -37,6 +37,7 @@ module.exports=async function riskReviewFlow({pages,output,snapshot,booking,mark
   assert.match(await height.innerText(),/170.5/)
   assert.match(await height.innerText(),/仅一次记录/)
   await doctor.screenshot({path:path.join(output,'risk-doctor.png')})
+  // 【前端测试】【健康随访】发布随访安排后，核对学生反馈与医生完成复核的流程。
   await panel(doctor).locator('input[type=date]').fill((await snapshot(doctor)).serverDate)
   await panel(doctor).locator('textarea').fill('隔离核对，请反馈复查进度')
   await panel(doctor).getByRole('button',{name:'发布随访安排'}).click()

@@ -1,4 +1,4 @@
-// 【工作台】按学生、医生、管理员角色装配首页数据，前端由 server-store.js 接收。
+// 【后端】【工作台】按学生、医生、管理员角色装配首页数据，前端由 server-store.js 接收。
 package cn.campushealth;
 
 import java.sql.Timestamp;
@@ -46,7 +46,7 @@ public class WorkspaceService {
     }
     public static String roleLabel(String role){return switch(role){case "student"->"学生";case "doctor"->"医生";default->"管理员";};}
     public List<Map<String,Object>> users(String where,Object...args){var result=rows("SELECT id,name,username AS number,role,department,phone,hospital_id AS hospitalId,external_hospital_id AS externalHospitalId,enabled,version,must_change_password AS mustChangePassword,registration_status AS registrationStatus,registration_note AS registrationNote,registration_requested_at AS registrationRequestedAt FROM sys_users "+where,args);for(var user:result)user.put("role",roleLabel(str(user,"role")));return result;}
-    // 【个人资料】按读取场景决定是否带出个人病史、当前关注及分享意愿。
+    // 【后端】【个人资料】按读取场景决定是否带出个人病史、当前关注及分享意愿。
     public Map<String,Object> profile(String id, boolean includePersonalHealthContext){
         String context = includePersonalHealthContext ? ",p.medical_history,p.current_concern,p.share_risk_history" : "";
         var user = db.one("SELECT u.name,u.username,u.department,u.phone,p.user_id,p.gender,p.birth,p.allergy,p.emergency"
@@ -63,8 +63,8 @@ public class WorkspaceService {
         }
         return result;
     }
-    // 功能模块 · 多角色权限控制功能开发
-    // 【健康档案】汇总当前用户可查看的学生范围，供列表与详情校验复用。
+    // 【后端】功能模块 · 多角色权限控制功能开发
+    // 【后端】【健康档案】汇总当前用户可查看的学生范围，供列表与详情校验复用。
     public List<String> authorizedStudents(Actor actor){
         if(actor.role().equals("student"))return List.of(actor.id());
         if(actor.role().equals("admin"))return db.list("SELECT id FROM sys_users WHERE role='student' OR id IN (SELECT student_id FROM health_records) OR id IN (SELECT student_id FROM appointments) OR id IN (SELECT student_id FROM consultations)").stream().map(r->str(r,"id")).toList();
@@ -72,7 +72,7 @@ public class WorkspaceService {
     }
     public void requireStudentAccess(Actor actor,String student){if(!authorizedStudents(actor).contains(student))throw new ApiException(403,"无权查看该学生的健康档案。");}
     public Map<String,Object> survey(String id){return surveys("WHERE id=?",id).getFirst();}
-    // 【健康问卷】按问卷编号组装题目与选项，提交历史另读答卷快照。
+    // 【后端】【健康问卷】按问卷编号组装题目与选项，提交历史另读答卷快照。
     public List<Map<String,Object>> surveys(String where,Object...args){
         var surveys=rows("SELECT id,series_code AS seriesCode,title,description,version,status,start_date AS start,end_date AS end,reviewer_id AS reviewerId,assessment_enabled AS assessmentEnabled,assessment_method AS assessmentMethod FROM questionnaires "+where+" ORDER BY version DESC,id",args);
         var questions=rows("SELECT id,questionnaire_id,question_code,title,kind,required,scoring_json AS scoring FROM questionnaire_questions ORDER BY sort_order,id");
@@ -89,7 +89,7 @@ public class WorkspaceService {
         for(var survey:surveys) survey.put("questions",bySurvey.getOrDefault(survey.get("id"),List.of()));
         return surveys;
     }
-    // 功能模块 · 问卷版本管理与历史记录功能完善
+    // 【后端】功能模块 · 问卷版本管理与历史记录功能完善
     public List<Map<String,Object>> submissions(String where,Object...args){
         var submissions=rows("SELECT id,questionnaire_id AS surveyId,student_id AS studentId,version,reviewer_id AS reviewerId,status,question_snapshot AS questionSnapshot,survey_snapshot AS surveySnapshot,comment,submitted_at AS createdAt,reviewed_at AS reviewedAt,is_simulated AS isSimulated FROM questionnaire_submissions "+where+" ORDER BY submitted_at DESC,id DESC",args);
         if(submissions.isEmpty()) return submissions;
@@ -102,8 +102,8 @@ public class WorkspaceService {
         for(var submission:submissions) submission.put("answers",answers.getOrDefault(submission.get("id"),Map.of()));
         return submissions;
     }
-    // 功能模块 · 在线问诊会话功能实现
-    // 【在线问诊】汇总会话及消息，附上当前角色可见的候诊信息。
+    // 【后端】功能模块 · 在线问诊会话功能实现
+    // 【后端】【在线问诊】汇总会话及消息，附上当前角色可见的候诊信息。
     public List<Map<String,Object>> consultations(Actor actor,String where,Object...args){
         var consultations=rows("SELECT c.id,c.student_id AS studentId,c.doctor_id AS doctorId,c.exam_appointment_id AS examAppointmentId,c.subject,c.description,c.status,c.created_at AS createdAt,c.version,c.is_simulated AS isSimulated,c.ai_enabled AS aiEnabled,n.summary FROM consultations c LEFT JOIN clinical_notes n ON n.consultation_id=c.id "+where+" ORDER BY c.created_at DESC,c.id DESC",args);
         if(consultations.isEmpty()) return consultations;
@@ -120,11 +120,11 @@ public class WorkspaceService {
             if(!actor.role().equals("student") && brief!=null)c.put("aiBrief",map("text",brief.get("doctor_brief"),"at",brief.get("updated_at"),"sourceMessageId",brief.get("source_message_id"),"example",str(brief,"status").equals("example")));
         }return consultations;
     }
-    // 【体检排班】将机构、检查类型、时段和组员合并成预约目录，附上医生可用状态。
+    // 【后端】【体检排班】将机构、检查类型、时段和组员合并成预约目录，附上医生可用状态。
     private Map<String,Object> clinicDirectory(java.time.LocalDateTime serverNow){
         var result = new LinkedHashMap<String,Object>();
         result.put("hospitals",rows("SELECT id,name,address,phone,hours,enabled,version,service_kind AS kind,description FROM hospitals ORDER BY id"));
-        // 功能模块 · 体检项目与医生排班查询功能实现
+        // 【后端】功能模块 · 体检项目与医生排班查询功能实现
         var examTypes=rows("SELECT id,name,description,duration,preparation,service_flow AS serviceFlow,enabled,version FROM exam_types ORDER BY id");
         result.put("examTypes",examTypes);
         var schedules=rows("SELECT id,team_name AS teamName,hospital_id AS hospitalId,type_id AS typeId,exam_date AS date,start_time AS start,end_time AS end,capacity,reserved,status,doctor_id AS doctorId,checkin_location AS checkinLocation,notes,version FROM exam_schedules ORDER BY exam_date,start_time,id");
@@ -139,7 +139,7 @@ public class WorkspaceService {
         return result;
     }
 
-    // 【工作台】只有所有学生都能看到的目录与已发布问卷可以共用，个人信息始终单独读取。
+    // 【后端】【工作台】只有所有学生都能看到的目录与已发布问卷可以共用，个人信息始终单独读取。
     record StudentCatalog(java.time.LocalDateTime time,Map<String,Object> directory,List<Map<String,Object>> published,
                           List<PosterService.Banner> banners) {}
     @Transactional(readOnly=true)
@@ -148,7 +148,7 @@ public class WorkspaceService {
         return new StudentCatalog(time,clinicDirectory(time),surveys("WHERE status='已发布'"),posters.banners(false));
     }
 
-    // 【工作台】读取服务端时间和角色范围，再按业务依次装配响应。
+    // 【后端】【工作台】读取服务端时间和角色范围，再按业务依次装配响应。
     @Transactional(readOnly=true)
     public Map<String,Object> workspace(Actor actor,StudentCatalog catalog){
         var result=new LinkedHashMap<String,Object>();boolean admin=actor.role().equals("admin"),student=actor.role().equals("student");
@@ -156,6 +156,7 @@ public class WorkspaceService {
         result.putAll(student?catalog.directory():clinicDirectory(serverNow));
         var allowed=authorizedStudents(actor);
         result.put("profile",profile(actor.id(),student));
+        // 【后端】【健康画像】提供学生最近的健康跟进记录，供前端 RiskAssessment.vue 计算画像状态。
         result.put("healthFollowups",student?rows("SELECT id,trend,note,DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS createdAt FROM health_followups WHERE student_id=? ORDER BY created_at DESC,id DESC LIMIT 12",actor.id()):List.of());
         var visibleUsers=admin?users("ORDER BY role,id"):student?users("WHERE id=? OR (role='doctor' AND enabled=TRUE)",actor.id()):users("WHERE id=? OR (role='doctor' AND enabled=TRUE) OR id IN (SELECT student_id FROM consultations WHERE doctor_id=? OR (status='待接诊' AND doctor_id IS NULL)) OR id IN (SELECT student_id FROM questionnaire_submissions WHERE reviewer_id=?) OR id IN (SELECT a.student_id FROM appointments a JOIN exam_schedules s ON s.id=a.schedule_id WHERE s.hospital_id=? AND (s.doctor_id=? OR s.doctor_id IS NULL))",actor.id(),actor.id(),actor.id(),actor.hospitalId(),actor.id());
         if(admin)result.put("examItems",ExamMeasurements.ITEMS);
@@ -178,7 +179,7 @@ public class WorkspaceService {
                 ?"EXISTS(SELECT 1 FROM exam_result_drafts draft WHERE draft.appointment_id=appointments.id AND draft.doctor_id=? AND draft.submitted_at IS NULL) AS hasExamDraft,"
                 +"EXISTS(SELECT 1 FROM exam_result_drafts d WHERE d.appointment_id=appointments.id AND d.doctor_id=? AND JSON_CONTAINS_PATH(d.data_json,'one','$.returnReason')) AS needsCorrection,"
                 :"";
-        // 【体检预约】同时返回预约进度与草稿标记，供学生详情和医生待办使用。
+        // 【后端】【体检预约】同时返回预约进度与草稿标记，供学生详情和医生待办使用。
         result.put("appointments",rows("SELECT "+draftFlag+"(SELECT JSON_ARRAYAGG(d.doctor_id) FROM exam_result_drafts d WHERE d.appointment_id=appointments.id AND d.submitted_at IS NOT NULL) AS submittedDoctors,id,appointment_number AS appointmentNumber,student_id AS studentId,schedule_id AS scheduleId,status,reason,confirmed_at AS confirmedAt,closed_at AS closedAt,previous_appointment_id AS previousAppointmentId,(SELECT er.created_at FROM exam_results er WHERE er.appointment_id=appointments.id) AS archivedAt,checked_in_at AS checkedInAt,arrived_at AS arrivedAt,arrived_by AS arrivedBy,"+notice+" AS noticeAt,created_at AS createdAt,exam_date AS examDate,guide_snapshot AS guide,is_simulated AS isSimulated,(SELECT er.doctor_id FROM exam_results er WHERE er.appointment_id=appointments.id) AS resultDoctorId,version FROM appointments"+appointmentScope+" ORDER BY created_at DESC,id DESC",admin?new Object[]{}:student?new Object[]{actor.id()}:new Object[]{actor.id(),actor.id(),actor.hospitalId(),actor.id(),actor.id()}));
         result.put("consultations",admin?consultations(actor,""):student?consultations(actor,"WHERE c.student_id=?",actor.id()):consultations(actor,"WHERE c.doctor_id=? OR (c.status='待接诊' AND c.doctor_id IS NULL)",actor.id()));
         String placeholders=allowed.isEmpty()?"'__none__'":String.join(",",Collections.nCopies(allowed.size(),"?"));
@@ -191,7 +192,7 @@ public class WorkspaceService {
             result.put("surveys",needsHistory?surveys("WHERE status='已发布' OR id IN (SELECT questionnaire_id FROM questionnaire_submissions WHERE student_id=?)",actor.id()):catalog.published());
         }else result.put("surveys",admin?surveys(""):surveys("WHERE reviewer_id=? OR id IN (SELECT questionnaire_id FROM questionnaire_submissions WHERE reviewer_id=?)",actor.id(),actor.id()));
         result.put("submissions",answers);
-        // 【健康评估】评估记录带有提交时的规则与维度数据，供历史对照。
+        // 【后端】【健康评估】评估记录带有提交时的规则与维度数据，供历史对照。
         result.put("assessments",rows("SELECT a.id,a.student_id AS studentId,a.submission_id AS submissionId,a.assessed_on AS date,a.score,a.level,a.rule_name AS rule,a.explanation,a.status,a.rule_snapshot AS ruleSnapshot,a.input_snapshot AS inputSnapshot,a.question_snapshot AS questionSnapshot,r.advice AS risk,a.dimensions_json AS dimensions,s.is_simulated AS isSimulated,DATE_FORMAT(s.reviewed_at,'%Y-%m-%d %H:%i:%s') AS reviewedAt,s.reviewer_id AS reviewerId,s.survey_snapshot AS surveySnapshot FROM health_assessments a JOIN questionnaire_submissions s ON s.id=a.submission_id LEFT JOIN risk_predictions r ON r.assessment_id=a.id WHERE a.student_id IN ("+placeholders+") ORDER BY a.assessed_on DESC,s.reviewed_at DESC,a.id DESC",allowed.toArray()));
         // 仅下发各自队列。病史、测量依据与随访正文需在详情接口单独校验权限。
         String riskScope=admin?"":student?" WHERE r.student_id=?":" WHERE r.doctor_id=?";
@@ -204,13 +205,13 @@ public class WorkspaceService {
             FROM risk_reviews r JOIN sys_users s ON s.id=r.student_id JOIN sys_users d ON d.id=r.doctor_id
             JOIN assessment_rules ar ON ar.id=r.rule_id
             """+riskScope+" ORDER BY r.updated_at DESC,r.id DESC",admin?new Object[]{false}:new Object[]{student,actor.id()}));
-        // 【院外转诊】将转诊记录与来源问诊关联，供学生和医生回看。
+        // 【后端】【院外转诊】将转诊记录与来源问诊关联，供学生和医生回看。
         result.put("referrals",rows("SELECT id,student_id AS studentId,doctor_id AS doctorId,source_type AS sourceType,source_id AS sourceId,hospital_id AS hospitalId,reason,instructions,hospital_snapshot AS hospitalSnapshot,created_at AS createdAt,is_simulated AS isSimulated FROM referrals"+(admin?"":student?" WHERE student_id=?":" WHERE doctor_id=?")+" ORDER BY created_at DESC,id DESC",admin?new Object[]{}:new Object[]{actor.id()}));
         result.put("rules",admin||!student?rows("SELECT id,series_code AS seriesCode,name,type,version,enabled,description,scoring_method AS scoringMethod,applies_to AS appliesTo,source_note AS sourceNote,review_steps AS reviewSteps,revision_note AS revisionNote FROM assessment_rules ORDER BY version DESC,id"):List.of());
         result.put("banners",student?PosterService.forStudent(catalog.banners(),answers):
             posters.banners(admin).stream().map(PosterService.Banner::view).toList());
         if(admin)result.put("loginBanners",posters.loginList(true));
-        // 功能模块 · 系统管理与操作日志功能完善
+        // 【后端】功能模块 · 系统管理与操作日志功能完善
         if(admin){
             var logs=rows("SELECT id,operator_name AS operator,action,target,detail,result,occurred_at AS at FROM operation_logs ORDER BY id DESC LIMIT 1000");
             AuditDetails.describe(logs,result);

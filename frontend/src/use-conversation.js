@@ -1,4 +1,4 @@
-// 【在线问诊】管理会话选择、未发送草稿、消息发送及切换后的内容恢复。
+// 【前端】【在线问诊】管理会话选择、未发送草稿、消息发送及切换后的内容恢复。
 import { computed, reactive, watch } from 'vue'
 import { currentPage, navigate, notify, replacePageQuery, routeQuery, sendMessage } from './store'
 

@@ -1,5 +1,5 @@
 <script setup>
-// 【医生签到】医生从侧栏开始接诊、暂时离开或恢复在线，保留当前班次安排。
+// 【前端】【医生签到】医生从侧栏开始接诊、暂时离开或恢复在线，保留当前班次安排。
 import {ref} from 'vue'
 import {heartbeatDoctor,notify} from '../store'
 import {currentShift,offDutyLabel,receivingOnline as available,editAttendance} from '../doctor-attendance'

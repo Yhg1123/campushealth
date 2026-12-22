@@ -1,4 +1,4 @@
-// 【活动海报】校验海报内容、投放时段和展示状态，生成登录页及工作台列表。
+// 【后端】【活动海报】校验海报内容、投放时段和展示状态，生成登录页及工作台列表。
 package cn.campushealth;
 
 import java.time.LocalDate;
@@ -80,7 +80,7 @@ public class PosterService {
         }else{hospital="";type="";schedule="";if(kind.equals("survey"))require(!survey.isEmpty()&&db.count("SELECT COUNT(*) FROM questionnaires WHERE id=? AND status='已发布'",survey)==1,"请关联一份已发布的问卷。");else survey="";}
         return map("title",text(body,"title",160),"subtitle",optionalText(body,"subtitle",300),"theme",theme,"sort_order",integer(body,"sort",1,20),"enabled",!body.containsKey("enabled")||bool(body.get("enabled")),"kind",kind,"presentation",presentation,"image_id",nullable(image),"content",optionalText(body,"content",5000),"button_text",optionalText(body,"buttonText",30),"starts_on",start,"ends_on",end,"hospital_id",nullable(hospital),"type_id",nullable(type),"schedule_id",nullable(schedule),"questionnaire_id",nullable(survey),"hide_completed",!body.containsKey("hideCompleted")||bool(body.get("hideCompleted")));
     }
-    // 【活动海报】只合并海报本身的展示条件，答卷编号和操作按钮按当前学生单独计算。
+    // 【后端】【活动海报】只合并海报本身的展示条件，答卷编号和操作按钮按当前学生单独计算。
     record Banner(Map<String,Object> view,Object surveyVersion) {}
 
     List<Banner> banners(boolean admin){

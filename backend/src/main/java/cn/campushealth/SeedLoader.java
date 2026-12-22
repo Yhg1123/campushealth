@@ -1,4 +1,4 @@
-// 【预置资料】组织课程测试数据初始化，关联学生、医生、科室与示例业务记录。
+// 【后端】【预置资料】组织课程测试数据初始化，关联学生、医生、科室与示例业务记录。
 package cn.campushealth;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import static cn.campushealth.Database.*;
 
-// 功能模块 · MySQL数据库初始化与配置
+// 【后端】功能模块 · MySQL数据库初始化与配置
 @Component
 @org.springframework.core.annotation.Order(0)
 public class SeedLoader implements ApplicationRunner {

@@ -1,4 +1,4 @@
-// 【体检排班】共用的时段筛选、余号判断和排序规则，供日历与手机找医生使用。
+// 【前端】【体检排班】共用的时段筛选、余号判断和排序规则，供日历与手机找医生使用。
 function dateValue(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error('日期格式不正确')
   const date = new Date(value + 'T12:00:00Z')
@@ -38,7 +38,7 @@ export function slotState(schedule, appointments, today, time = '') {
   return overlappingAppointment(schedule, appointments) ? 'conflict' : 'available'
 }
 
-// 功能模块 · 校内体检排班。移动端找医生和体检日历共用开放范围与排序规则。
+// 【前端】功能模块 · 校内体检排班。移动端找医生和体检日历共用开放范围与排序规则。
 export function scheduleEnded(slot,today,time='') {
   return slot.date<today || (slot.date===today && !!time && slot.end.slice(0,5)<=time.slice(0,5))
 }

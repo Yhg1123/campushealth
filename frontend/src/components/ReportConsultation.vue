@@ -1,5 +1,5 @@
 <script setup>
-// 【在线问诊】从体检报告发起咨询，附带本次报告的关联信息。
+// 【前端】【在线问诊】从体检报告发起咨询，附带本次报告的关联信息。
 import { computed } from 'vue'
 import UiIcon from './UiIcon.vue'
 import { navigate, state } from '../store'

@@ -1,7 +1,7 @@
-// 【体检预约】核对个人预约历史、改期前后记录以及手机端跳转。
+// 【前端测试】【体检预约】核对个人预约历史、改期前后记录以及手机端跳转。
 const assert=require('node:assert/strict'),path=require('node:path')
 
-// 验收入口 · 体检预约模块验收与演示准备
+// 【前端测试】验收入口 · 体检预约模块验收与演示准备
 module.exports=async({page,booking,snapshot,output,fill,dialog,mark})=>{
  await page.reload();await page.locator('.app-shell').waitFor();await page.getByRole('button',{name:/^我的预约/}).click()
  await page.locator(`[data-appointment-id="${booking.id}"]`).click()

@@ -1,7 +1,7 @@
-// 【移动端】定义学生和医生底部导航，根据医生和排班生成预约跳转参数。
+// 【前端】【移动端】定义学生和医生底部导航，根据医生和排班生成预约跳转参数。
 import {slotState} from '../booking-utils.mjs'
 
-// 功能模块 · 移动端服务导航。只描述页面和参数，由各端负责路由。
+// 【前端】功能模块 · 移动端服务导航。只描述页面和参数，由各端负责路由。
 export const tabs = {
   student: [
     ['overview','首页','home'], ['appointments','体检','calendar',['doctors']],

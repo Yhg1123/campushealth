@@ -1,4 +1,4 @@
-// 【工作台】核对工作台统计数字与点击后到达的业务列表。
+// 【前端测试】【工作台】核对工作台统计数字与点击后到达的业务列表。
 const assert=require('node:assert/strict'),path=require('node:path')
 
 module.exports=async({page,nav,snapshot,output,mark})=>{

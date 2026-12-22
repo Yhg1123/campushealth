@@ -1,5 +1,5 @@
 <script setup>
-// 【页面导航】根据角色菜单渲染侧栏入口并标记当前页面。
+// 【前端】【页面导航】根据角色菜单渲染侧栏入口并标记当前页面。
 import {computed, ref, watch} from 'vue'
 import UiIcon from './UiIcon.vue'
 

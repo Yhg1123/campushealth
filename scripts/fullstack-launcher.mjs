@@ -1,4 +1,4 @@
-// 【本机开发】协调本机前后端构建和进程启停，供开发环境使用。
+// 【前后端】【本机开发】协调本机前后端构建和进程启停，供开发环境使用。
 import {readFile,writeFile,mkdir,open,unlink} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'

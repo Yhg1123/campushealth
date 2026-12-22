@@ -1,5 +1,5 @@
 <script setup>
-// 【后台管理】连接资源编辑表单与服务端写入，分发排班、问卷、档案和海报页面。
+// 【前端】【后台管理】连接资源编辑表单与服务端写入，分发排班、问卷、档案和海报页面。
 import RiskReviews from '../components/RiskReviews.vue'
 import {scheduleEnded} from '../booking-utils.mjs'
 import {ref,computed,watch,nextTick} from 'vue'
@@ -29,7 +29,7 @@ const titles={predictions:'病情预测管理',overview:'管理概览',users:'�
 const descriptions={predictions:'管理复核任务、核对规则版本，跟进待处理的随访。',overview:'集中查看校园健康服务，关注每一项待办与进展。',users:'学生可自行注册。医生和管理员账号请通过“新增账号”创建并分配。',doctors:'分配校内接诊科室，关联外聘医生的来源医院，查看排班和预约。',hospitals:'管理校内接诊科室，维护外聘医生和转诊所需的院外协作机构。',types:'配置检查内容、准备要求与到场流程，供学生预约时查看。',schedules:'关联科室、体检类型、负责医生和报到地点，发布清晰的体检安排。',appointments:'处理预约确认与取消，保持排班名额与预约状态一致。',consultations:'查看健康问诊与负责关系，保留沟通和病历历史。',records:'按学生查看健康记录，追溯体检、问诊与评估来源。',surveys:'编排问卷、维护发布版本，跟踪学生填写与审核进度。',rules:'维护生活习惯评估规则与版本，让每次计算依据清晰可查。',assessments:'查看评级、风险提示、来源提交及使用的规则版本。',banners:'管理学生首页的活动入口和登录页的公开轮播海报。',audit:'按操作人、操作类型或详情查找记录，核对操作时间与处理结果。'}
 watch(currentPage,()=>{clinicKind.value='campus';page.value=1;search.value='';filterRole.value='';statusFilter.value=''})
 watch([search,filterRole,statusFilter],()=>page.value=1)
-// 【后台管理】各资源的列表字段和表单配置，实际写入由 editEntity 发起。
+// 【前端】【后台管理】各资源的列表字段和表单配置，实际写入由 editEntity 发起。
 const config=computed(()=>({
  doctors:{key:'users',singular:'医生',columns:[['name','医生'],['hospitalId','接诊科室'],['externalHospitalId','聘用来源'],['department','科室 / 所属单位'],['assigned','开放排班'],['pending','待处理预约'],['enabled','状态']]},
  users:{key:'users',singular:'账号',prefix:'U',columns:[['name','姓名'],['number','学号 / 工号'],['role','角色'],['department','班级 / 所属单位'],['phone','联系方式'],['enabled','账号状态']]},
@@ -43,6 +43,7 @@ const config=computed(()=>({
  audit:{key:'logs',singular:'操作日志',columns:[['at','操作时间'],['operator','操作人'],['action','操作类型'],['detail','操作详情'],['result','处理结果']]}
 }[currentPage.value]))
 const rows=computed(()=>{const c=config.value;if(!c)return[]
+ // 【前端】【操作日志】按当前表格的可见列搜索操作人、操作详情和处理结果。
  if(currentPage.value==='audit'){
   const keyword=search.value.trim().toLowerCase()
   return state.logs.filter(log=>c.columns.some(([key])=>String(log[key]??'').toLowerCase().includes(keyword)))
@@ -64,7 +65,7 @@ function value(row,k){
   return id?'外聘 · '+hospitalName(id):'校内'
  }
  if(k==='assigned')return state.schedules.filter(s=>(s.doctorId===row.id||s.team?.members.some(m=>m.doctorId===row.id))&&s.status==='开放'&&!scheduleEnded(s,state.serverDate||DEMO_DAY,state.serverTime)).length+' 个';if(k==='pending')return state.appointments.filter(a=>['待确认','已确认'].includes(a.status)&&scheduleFor(a.scheduleId)?.doctorId===row.id).length+' 项';if(k==='checkinLocation')return row.checkinLocation||state.hospitals.find(h=>h.id===row.hospitalId)?.address||'待完善';if(k==='doctorId')return row[k]?userName(row[k]):'院内协作（未指定）';if(k==='studentId')return userName(row[k]);if(k==='subject')return row.isSimulated?'预置问诊 · '+row[k]:row[k];if(k==='hospitalId')return hospitalName(row[k]);if(k==='typeId')return typeName(row[k]);if(k==='time')return `${row.start}–${row.end}`;if(k==='scheduleId'){const s=scheduleFor(row[k]);return s?`${s.date} ${s.start}`:'—'}if(k==='version')return 'V'+row[k];return row[k]??'—'}
-// 【体检排班】管理员通用编辑入口，根据资源类型组装字段、关联医生与排班分工。
+// 【前端】【体检排班】管理员通用编辑入口，根据资源类型组装字段、关联医生与排班分工。
 function editEntity(row){const c=config.value;let fields=[],values={...row};const enabled={key:'enabledValue',label:'状态',type:'select',options:['启用','停用'],required:true};values.enabledValue=row?.enabled===false?'停用':'启用';
  if(['users','doctors'].includes(currentPage.value)){fields=[{key:'name',label:'姓名',required:true},{key:'number',label:'学号 / 工号',required:true},{key:'role',label:'角色',type:'select',options:['学生','医生','管理员'],required:true},{key:'department',label:'班级 / 所属单位',required:true},{key:'phone',label:'联系方式',required:true},enabled];values.role||=currentPage.value==='doctors'?'医生':'学生';if(row||currentPage.value==='doctors')fields=fields.filter(f=>f.key!=='role')}
  if(currentPage.value==='hospitals')fields=[{key:'kind',label:'机构用途',type:'select',options:[{value:'campus',label:'校内科室'},{value:'external',label:'院外协作机构'}],required:true},{key:'description',label:'服务说明',type:'textarea',wide:true,maxlength:1000},{key:'name',label:'科室 / 机构名称',required:true,wide:true},{key:'address',label:'服务地址',required:true,wide:true},{key:'phone',label:'联系电话',required:true},{key:'hours',label:'服务时间',required:true},enabled]
@@ -96,8 +97,8 @@ function toggle(row){confirmAction(row.enabled?'停用确认':'启用确认','�
 function confirmAppointment(a){confirmAction('确认体检预约',`${userName(a.studentId)} · ${a.appointmentNumber}。确认前请核对排班安排。`,()=>confirmAppointmentApi(a),'确认预约')}
 function cancel(a){openForm({title:a.status==='待确认'?'拒绝预约':'取消预约',description:'操作后释放本次预约占用的名额，历史记录保留。',fields:[{key:'reason',label:'处理原因',type:'textarea',required:true,wide:true}],submitText:'确认处理',onSubmit:v=>a.status==='待确认'?appointmentAction(a,'reject',v.reason):cancelAppointment(a,v.reason)})}
 function exportCsv(){const c=config.value;if(!c)return;const quote=v=>'"'+(/^[\s]*[=+@-]/.test(String(v??''))?"'"+String(v??''):String(v??'')).replaceAll('"','""')+'"';const csv='\uFEFF'+[c.columns.map(x=>quote(x[1])).join(','),...rows.value.map(r=>c.columns.map(([k])=>quote(k==='enabled'?(r.enabled?'启用':'停用'):value(r,k))).join(','))].join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=titles[currentPage.value]+'_'+DEMO_DAY+'.csv';a.click();URL.revokeObjectURL(url);notify('筛选结果已导出为 CSV。')}
-// 功能模块 · 健康问卷创建与编辑功能实现
-// 【健康问卷】进入设计器，保存问卷版本后可发布、关闭或查看回收结果。
+// 【前端】功能模块 · 健康问卷创建与编辑功能实现
+// 【前端】【健康问卷】进入设计器，保存问卷版本后可发布、关闭或查看回收结果。
 function surveyEdit(source,clone=false){
  const start=state.serverDate||DEMO_DAY
  const copy=source?JSON.parse(JSON.stringify(source)):{
@@ -126,7 +127,7 @@ async function surveySaved(id){
 }
 function publishSurvey(s){confirmAction('发布问卷',`发布《${s.title}》V${s.version}后题目冻结，同系列旧版本停止接收新回答。`,()=>publishSurveyApi(s),'确认发布')}
 function closeSurvey(s){confirmAction('关闭问卷','停止接收新的回答，保留已有答案与审核历史。',()=>closeSurveyApi(s),'确认关闭')}
-// 【账号权限】管理员从人员列表发起密码重置。
+// 【前端】【账号权限】管理员从人员列表发起密码重置。
 function passwordReset(user){openForm({title:'重置账号密码',description:`为 ${user.name} 设置新的初始密码，下次登录时需要修改。`,fields:[{key:'password',label:'新初始密码',type:'password',required:true,wide:true,maxlength:72}],onSubmit:v=>resetUserPassword(user,v.password)})}
 function viewAnswers(s){answersSurvey.value=s.id;nextTick(()=>document.querySelector('.survey-responses')?.scrollIntoView({block:'start'}))}
 function closeAnswers(){answersSurvey.value='';window.scrollTo(0,0)}

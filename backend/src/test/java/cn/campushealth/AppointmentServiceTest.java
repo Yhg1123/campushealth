@@ -1,4 +1,4 @@
-// 【体检预约】核对预约、改期、确认、取消和过期时的名额与通知。真实并发由 test-backend.mjs 验证。
+// 【后端测试】【体检预约】核对预约、改期、确认、取消和过期时的名额与通知。真实并发由 test-backend.mjs 验证。
 package cn.campushealth;
 
 import java.util.*;

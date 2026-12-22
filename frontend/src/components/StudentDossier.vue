@@ -1,5 +1,5 @@
 <script setup>
-// 【健康档案】管理端查阅学生资料和关联的健康记录。
+// 【前端】【健康档案】管理端查阅学生资料和关联的健康记录。
 import ExamFindings from './ExamFindings.vue'
 import {computed,ref,watch} from 'vue'
 import {api} from '../api.mjs'

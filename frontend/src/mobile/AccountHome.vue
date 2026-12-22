@@ -1,5 +1,5 @@
 <script setup>
-// 【移动端】学生和医生在手机端查看个人信息与账号操作入口。
+// 【前端】【移动端】学生和医生在手机端查看个人信息与账号操作入口。
 import { computed } from 'vue'
 import { currentUser, hospitalName, navigate, role, roleNames, state } from '../store'
 import {currentShift as shift,offDutyLabel,receivingOnline} from '../doctor-attendance'

@@ -1,4 +1,4 @@
-// 【健康问卷】验证题目编排、选项及计分配置的有效性。
+// 【前端测试】【健康问卷】验证题目编排、选项及计分配置的有效性。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { appendOptions, checkSurvey, dimensions, makeQuestion, missingDimensions, moveQuestion, surveyPayload } from '../src/survey-design.mjs'

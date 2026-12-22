@@ -1,5 +1,5 @@
 <script setup>
-// 【账号权限】登录与学生注册入口，承载登录轮播和表单提示。
+// 【前端】【账号权限】登录与学生注册入口，承载登录轮播和表单提示。
 import { api } from '../api.mjs'
 import { loginScene } from '../login-media'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
@@ -8,7 +8,7 @@ import { loginAccount } from '../store'
 import { useCarousel } from '../use-carousel'
 import RegisterForm from './RegisterForm.vue'
 
-// 功能模块 · 系统登录页面与公共布局开发
+// 【前端】功能模块 · 系统登录页面与公共布局开发
 const username = ref(''), password = ref('')
 const busy = ref(false), error = ref(''), showPassword = ref(false), help = ref(false), registering = ref(false)
 // 登录页海报独立于学生工作台。停用全部海报或加载失败时仍可直接登录。

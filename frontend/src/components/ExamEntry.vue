@@ -1,5 +1,5 @@
 <script setup>
-// 【体检登记】核验到场后载入草稿，按组内分工录入检查结果并归档。
+// 【前端】【体检登记】核验到场后载入草稿，按组内分工录入检查结果并归档。
 import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
 import {api} from '../api.mjs'
 import ExamFindings from './ExamFindings.vue'
@@ -36,7 +36,7 @@ const progress = computed(() => {
   return revision.value ? '已暂存，可稍后续填' : '逐项自动暂存'
 })
 
-// 【体检登记】读取当前医生的草稿，保存时带上版本避免覆盖更新。
+// 【前端】【体检登记】读取当前医生的草稿，保存时带上版本避免覆盖更新。
 async function load() {
   error.value = ''
   try {
@@ -98,7 +98,7 @@ function nextItem(index) {
   if (next) focusItem(next)
   else document.getElementById('exam-summary')?.focus()
 }
-// 【体检登记】核对测量值及待补项，最终归档前再次检查。
+// 【前端】【体检登记】核对测量值及待补项，最终归档前再次检查。
 function checkMeasurements() {
   for (const item of items.value) {
     const text = String(values.value[item.key] ?? '').trim()
@@ -147,7 +147,7 @@ async function archive() {
   } catch (e) { error.value = e.message }
   finally { busy.value = false }
 }
-// 【体检分工】组长可将分项退回给对应成员，修正后再汇总。
+// 【前端】【体检分工】组长可将分项退回给对应成员，修正后再汇总。
 async function returnItems(){
   if(busy.value||!correction.value.doctorId||!correction.value.reason)return
   busy.value=true

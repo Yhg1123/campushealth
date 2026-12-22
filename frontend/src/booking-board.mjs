@@ -1,4 +1,4 @@
-// 【体检预约】按当前日期、科室和可约条件整理预约日历与时段列表。
+// 【前端】【体检预约】按当前日期、科室和可约条件整理预约日历与时段列表。
 // Each cell contains real schedules. Do not merge quotas from different doctors
 // or reporting locations, or invent times between the configured intervals.
 export function buildBookingBoard(slots) {

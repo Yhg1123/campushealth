@@ -1,4 +1,4 @@
-// 【医生签到】使用固定时间核对在岗状态、接诊时间与医生名片展示。
+// 【后端测试】【医生签到】使用固定时间核对在岗状态、接诊时间与医生名片展示。
 package cn.campushealth;
 
 import java.sql.Timestamp;

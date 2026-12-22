@@ -1,4 +1,4 @@
-// 【智能候诊】验证历史回复分段、换行和不同编号格式的显示。
+// 【前端测试】【智能候诊】验证历史回复分段、换行和不同编号格式的显示。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { layoutAiReply } from '../src/ai-reply-layout.mjs'

@@ -1,4 +1,4 @@
-// 【项目构建】定位 Maven，分别构建后端 JAR 和前端静态资源。
+// 【前后端】【项目构建】定位 Maven，分别构建后端 JAR 和前端静态资源。
 import {spawn} from 'node:child_process'
 import {readFile,writeFile,mkdir,readdir,stat} from 'node:fs/promises'
 import {existsSync} from 'node:fs'
@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {homedir} from 'node:os'
 import {createHash} from 'node:crypto'
 
-// 功能模块 · 前后端项目框架与开发环境配置
+// 【前后端】功能模块 · 前后端项目框架与开发环境配置
 export const root=fileURLToPath(new URL('../',import.meta.url))
 export const jar=join(root,'backend','target','campus-health-server.jar')
 const version='3.9.16'

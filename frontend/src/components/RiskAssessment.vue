@@ -1,5 +1,5 @@
 <script setup>
-// 【健康评估】展示评估记录、变化趋势与个人健康画像。
+// 【前端】【健康评估】展示评估记录、变化趋势与个人健康画像。
 import {computed,defineAsyncComponent,ref,watch} from 'vue'
 import UiIcon from './UiIcon.vue'
 import TableAction from './TableAction.vue'
@@ -13,7 +13,7 @@ defineProps({gender:{type:String,required:true}})
 const emit=defineEmits(['consult'])
 const historyKind=ref('all'),activeDimensionId=ref('')
 const entries=computed(()=>state.assessments.filter(a=>a.studentId===currentUser.value.id).sort((a,b)=>Number(!!a.isSimulated)-Number(!!b.isSimulated)||b.date.localeCompare(a.date)||(b.reviewedAt||'').localeCompare(a.reviewedAt||'')||b.id.localeCompare(a.id)))
-// 功能模块 · 健康等级评定与风险提示开发
+// 【前端】功能模块 · 健康等级评定与风险提示开发
 const selected=computed(()=>routeQuery.value.assessment?entries.value.find(a=>a.id===routeQuery.value.assessment):entries.value[0])
 const linkedReview=computed(()=>selected.value && state.riskReviews.find(r=>r.assessmentId===selected.value.id))
 const history=computed(()=>entries.value.filter(a=>historyKind.value==='all'||(historyKind.value==='simulated'?a.isSimulated:!a.isSimulated)))
@@ -23,6 +23,7 @@ const returned=computed(()=>mySubmissions.value.find(s=>!s.isSimulated&&s.status
 const available=computed(()=>state.surveys.find(s=>s.status==='已发布'&&s.assessmentMethod==='campus-lifestyle-v1'&&s.start<=state.serverDate&&s.end>=state.serverDate&&!mySubmissions.value.some(v=>v.surveyId===s.id&&!v.isSimulated&&['待审核','已通过'].includes(v.status))))
 const dimensions=computed(()=>selected.value?.dimensions||[])
 const isCurrent=computed(()=>selected.value===entries.value[0]&&!selected.value?.isSimulated)
+// 【前端】【健康画像】结合当前评估、个人关注和跟进记录计算画像状态。
 const portrait=computed(()=>portraitState(selected.value,{
  current:isCurrent.value,today:state.serverDate,concern:state.profile.currentConcern,followups:state.healthFollowups
 }))

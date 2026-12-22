@@ -1,5 +1,5 @@
 <script setup>
-// 【账号权限】侧栏展示当前用户，提供个人账号相关操作。
+// 【前端】【账号权限】侧栏展示当前用户，提供个人账号相关操作。
 import UiIcon from './UiIcon.vue'
 import DoctorAvailability from './DoctorAvailability.vue'
 import { currentUser, role, roleNames } from '../store'

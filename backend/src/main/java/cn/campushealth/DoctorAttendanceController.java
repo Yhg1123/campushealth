@@ -1,10 +1,10 @@
-// 【医生签到】提供签到、更新在岗状态和签退接口，班次规则见 DoctorAttendance。
+// 【后端】【医生签到】提供签到、更新在岗状态和签退接口，班次规则见 DoctorAttendance。
 package cn.campushealth;
 
 import java.util.Map;
 import org.springframework.web.bind.annotation.*;
 
-// 功能模块 · 医生到岗与预约可视化功能完善
+// 【后端】功能模块 · 医生到岗与预约可视化功能完善
 @RestController
 @RequestMapping("/api/doctor-attendance")
 public class DoctorAttendanceController {

@@ -1,4 +1,4 @@
-// 【登录轮播】核对登录背景切换、轮播预览和表单输入状态。
+// 【前端测试】【登录轮播】核对登录背景切换、轮播预览和表单输入状态。
 const assert = require('node:assert/strict')
 const path = require('node:path')
 

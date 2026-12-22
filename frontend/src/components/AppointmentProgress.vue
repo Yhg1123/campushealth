@@ -1,5 +1,5 @@
 <script setup>
-// 【体检预约】用时间线展示预约、改期、到场及完成状态。
+// 【前端】【体检预约】用时间线展示预约、改期、到场及完成状态。
 import {computed} from 'vue'
 import {appointmentSteps} from '../appointment-utils.mjs'
 import {navigate,state} from '../store'

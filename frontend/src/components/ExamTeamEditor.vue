@@ -1,5 +1,5 @@
 <script setup>
-// 【体检分工】为体检排班指定组长、参与医生和每人负责的检查项目。
+// 【前端】【体检分工】为体检排班指定组长、参与医生和每人负责的检查项目。
 import {computed,watch} from 'vue'
 import {state,userName,hospitalName} from '../store'
 

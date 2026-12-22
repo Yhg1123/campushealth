@@ -1,4 +1,4 @@
-// 【智能候诊】管理候诊授权、异步回复和失败重试，医生接管后不再追加候诊回复。
+// 【后端】【智能候诊】管理候诊授权、异步回复和失败重试，医生接管后不再追加候诊回复。
 package cn.campushealth;
 
 import java.util.*;
@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static cn.campushealth.Database.*;
 import static cn.campushealth.ApiException.*;
 
-// 功能模块 · DeepSeek辅助问诊与转诊功能完善
+// 【后端】功能模块 · DeepSeek辅助问诊与转诊功能完善
 @Service
 public class ConsultationAssistant {
     final Database db; final AiService ai; final DoctorPresence presence; final ConsultationService consultations;

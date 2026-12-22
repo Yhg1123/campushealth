@@ -1,11 +1,11 @@
-// 【体检分工】解析组长与组员的项目分配，校验医生归属并保存分工快照。
+// 【后端】【体检分工】解析组长与组员的项目分配，校验医生归属并保存分工快照。
 package cn.campushealth;
 
 import java.util.*;
 import static cn.campushealth.Database.*;
 import static cn.campushealth.ApiException.*;
 
-// 功能模块 · 体检组按排班确定分工。组长沿用原负责医生，组员可跨校内科室协作。
+// 【后端】功能模块 · 体检组按排班确定分工。组长沿用原负责医生，组员可跨校内科室协作。
 record ExamTeam(String name, Map<String,List<String>> assignments) {
     static ExamTeam parse(Database db,Object value,String lead) {
         if(value==null)return new ExamTeam("",Map.of());

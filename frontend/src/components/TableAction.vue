@@ -1,5 +1,5 @@
 <script setup>
-// 【列表操作】统一渲染表格行内操作入口及不可用状态。
+// 【前端】【列表操作】统一渲染表格行内操作入口及不可用状态。
 import UiIcon from './UiIcon.vue'
 
 defineProps({icon:String, tone:{type:String, default:'primary'}})

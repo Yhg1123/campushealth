@@ -1,4 +1,4 @@
-// 【本机开发】在临时项目中测试中文路径、端口避让及重复启停。
+// 【前后端测试】【本机开发】在临时项目中测试中文路径、端口避让及重复启停。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, copyFile, writeFile, readFile, rm } from 'node:fs/promises'

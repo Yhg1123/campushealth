@@ -1,4 +1,4 @@
-// 【本机开发】启动本机前端预览并管理端口与进程。
+// 【前端】【本机开发】启动本机前端预览并管理端口与进程。
 import { open, readFile, writeFile, mkdir, unlink, readdir, stat } from 'node:fs/promises'
 import { existsSync, openSync, closeSync } from 'node:fs'
 import { join } from 'node:path'

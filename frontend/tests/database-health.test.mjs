@@ -1,4 +1,4 @@
-// 【数据库维护】验证本机数据库启动、关闭和恢复的互斥条件。
+// 【后端测试】【数据库维护】验证本机数据库启动、关闭和恢复的互斥条件。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter,once} from 'node:events'

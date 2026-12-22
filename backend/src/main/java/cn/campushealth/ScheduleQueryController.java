@@ -1,4 +1,4 @@
-// 【体检排班】按日期与时段查询可约安排，供学生选时段时刷新。
+// 【后端】【体检排班】按日期与时段查询可约安排，供学生选时段时刷新。
 package cn.campushealth;
 
 import java.time.*;
@@ -7,7 +7,7 @@ import java.util.*;
 import org.springframework.web.bind.annotation.*;
 import static cn.campushealth.ApiException.require;
 
-// 功能模块 · 学生按日期、科室、检查项目、医生和时段查询校内排班。
+// 【后端】功能模块 · 学生按日期、科室、检查项目、医生和时段查询校内排班。
 @RestController
 @RequestMapping("/api/appointments")
 public class ScheduleQueryController {

@@ -1,4 +1,4 @@
-// 【智能候诊】核对页面从等待到展示首段回复的变化。
+// 【前端测试】【智能候诊】核对页面从等待到展示首段回复的变化。
 const assert=require('node:assert/strict'),path=require('node:path')
 module.exports=async function({page,output,mark}){
  await page.goto(page.url().split('#')[0]+'#/student/consultations');await page.locator('.app-shell[data-page="consultations"]').waitFor()

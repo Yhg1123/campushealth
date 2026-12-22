@@ -1,4 +1,4 @@
-// 【预置资料】准备校内健康服务示例，供初始化流程使用。
+// 【后端】【预置资料】准备校内健康服务示例，供初始化流程使用。
 package cn.campushealth;
 
 import java.time.*;

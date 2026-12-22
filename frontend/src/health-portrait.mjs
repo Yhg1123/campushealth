@@ -1,4 +1,4 @@
-// 【健康画像】结合四维结果、本人自述、近期跟进和已归档体检数据选择动作与体型。
+// 【前端】【健康画像】结合四维结果、本人自述、近期跟进和已归档体检数据选择动作与体型。
 // 画像只解释选中的评估。姿态是界面提示，不改变评估分数或医生复核结果。
 const habits = [
   ['sleep', 'sleep', '需要休息', '调整作息'],
@@ -47,7 +47,7 @@ function currentReport(today, followups, concern) {
 
 const validScore = n => Number.isFinite(n) && n >= 0 && n <= 100
 
-// 【健康画像】选择当前记录适用的姿态，避免把本人近期描述带入历史或预置记录。
+// 【前端】【健康画像】选择当前记录适用的姿态，避免把本人近期描述带入历史或预置记录。
 export function portraitState(assessment, {current=false, today, followups=[], concern} = {}) {
   const {score, dimensions=[], isSimulated, ruleSnapshot} = assessment
   const live = current && !isSimulated
@@ -78,7 +78,7 @@ export function portraitState(assessment, {current=false, today, followups=[], c
 }
 
 // 比例仅供三维显示，限制缩放以免夸张体型。与风险计算一样排除早期未标记的课程体检。
-// 【健康画像】根据可用的体检测量确定人物比例，资料不足时使用默认体型。
+// 【前端】【健康画像】根据可用的体检测量确定人物比例，资料不足时使用默认体型。
 export function portraitBuild(assessment, current, records, appointments, today) {
   if (assessment.isSimulated) return null
   const cutoff = current ? today : assessment.date

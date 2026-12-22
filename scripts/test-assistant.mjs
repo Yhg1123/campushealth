@@ -1,4 +1,4 @@
-// 【智能候诊】接口测试覆盖候诊授权、医生交接、异常恢复和重试。
+// 【后端测试】【智能候诊】接口测试覆盖候诊授权、医生交接、异常恢复和重试。
 import assert from 'node:assert/strict'
 
 export async function testAssistant({student,other,doctor,fixture,databaseQuery,schema,mark,restart}){

@@ -1,5 +1,5 @@
 <script setup>
-// 【健康评估】管理评级规则、风险提示及其生效状态。
+// 【前端】【健康评估】管理评级规则、风险提示及其生效状态。
 import { computed, ref } from 'vue'
 import { state, saveEntity, toggleEntity, confirmAction } from '../store'
 import { dimensions, fourDimensions } from '../survey-design.mjs'

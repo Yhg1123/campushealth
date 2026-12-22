@@ -1,5 +1,5 @@
 <script setup>
-// 【医生工作台】分配接诊、体检登记、问卷审核和风险复核的页面与操作。
+// 【前端】【医生工作台】分配接诊、体检登记、问卷审核和风险复核的页面与操作。
 import RiskReviews from '../components/RiskReviews.vue'
 import {scheduleEnded} from '../booking-utils.mjs'
 import {examPhase,examTask,examMember} from '../appointment-utils.mjs'
@@ -37,7 +37,7 @@ const {conversation,selectConversation,reply,chatError,send,pending}=useConversa
 const submissions=computed(()=>state.submissions.filter(x=>(x.surveySnapshot?.reviewerId||state.surveys.find(s=>s.id===x.surveyId)?.reviewerId)===currentUser.value.id))
 const filteredSubmissions=computed(()=>submissions.value.filter(x=>!reviewStatus.value||x.status===reviewStatus.value))
 const pendingSubmissions=computed(()=>submissions.value.filter(x=>!x.isSimulated&&x.status==='待审核'))
-// 【体检分工】依据到场状态和分工区分待登记、待补录和待归档任务。
+// 【前端】【体检分工】依据到场状态和分工区分待登记、待补录和待归档任务。
 const examTabs=computed(()=>[
  ['all','全部'],['arrival','待到场'],['ready',assignedExams.value.some(a=>taskFor(a)?.label==='待汇总'&&phaseOf(a)==='ready')?'待录入或汇总':'待录入'],
  ...((routeQuery.value.phase==='submitted'||assignedExams.value.some(a=>phaseOf(a)==='submitted'))?[['submitted','已提交分项']]:[]),
@@ -75,7 +75,7 @@ watch(currentPage,()=>{resultSearch.value=''})
 const consultationTitle=c=>c?.isSimulated?'预置问诊 · '+c.subject:c?.subject||''
 watch(reviewStatus,()=>{page.value=1;reviewDetail.value=null})
 watch(currentPage,()=>{reviewDetail.value=null;reviewError.value=''})
-// 【在线问诊】医生接管候诊，核实病史和问诊要点后填写归档意见。
+// 【前端】【在线问诊】医生接管候诊，核实病史和问诊要点后填写归档意见。
 function accept(c){confirmAction('接诊确认',`接诊后，你将成为“${consultationTitle(c)}”的负责医生。`,async()=>{await acceptConsultation(c);selectConversation(c.id)},'确认接诊')}
 // 问诊归档常用语只补充处理意见，病历内容由负责医生核对后提交。
 const summaryField={
@@ -103,11 +103,11 @@ function finish(c,draft){
   onSubmit:async v=>{await endConsultation(c,archiveSummary(v.facts,v.summary));selectConversation(c.id)}
  })
 }
-// 【健康问卷】打开待审核答卷，提交审核结果或退回修改。
+// 【前端】【健康问卷】打开待审核答卷，提交审核结果或退回修改。
 function openReview(s){reviewDetail.value=s;reviewComment.value=s.comment||'';reviewError.value=''}
-// 功能模块 · 健康问卷审核与退回修改功能开发
+// 【前端】功能模块 · 健康问卷审核与退回修改功能开发
 function review(approve){const s=reviewDetail.value;reviewError.value='';if(!s||s.status!=='待审核'){reviewError.value='该提交已经审核。';return}if(!approve&&!reviewComment.value.trim()){reviewError.value='退回时请填写审核意见。';return}confirmAction(approve?'确认通过审核':'确认退回问卷',approve?'服务端将按原问卷快照和当前有效评分规则生成评估。':'退回后保留历史回答，学生可重新填写。',async()=>{await reviewSubmissionApi(s,approve,reviewComment.value);reviewDetail.value=null},approve?'通过审核':'确认退回')}
-// 【体检登记】从待办定位预约，再将分项录入交给 ExamEntry。
+// 【前端】【体检登记】从待办定位预约，再将分项录入交给 ExamEntry。
 function recordResult(a){
  openForm({
   title:taskFor(a)?.action||'录入体检结果',
@@ -119,7 +119,7 @@ function recordResult(a){
 function surveyTitle(id){return state.surveys.find(q=>q.id===id)?.title||'健康问卷'}
 function answerText(value){return (Array.isArray(value)?value.join('、'):value)||'未填写（选填）'}
 
-// 【智能候诊】按当前会话生成仅供医生核对的交接草稿。
+// 【前端】【智能候诊】按当前会话生成仅供医生核对的交接草稿。
 function aiDraft(c){
  confirmAction('生成智能问诊摘要','将本次问诊文字发送至深度求索。系统会移除已登记姓名、账号、手机号等身份信息；生成后请核对和编辑，确认归档才会保存为病历。',async()=>{
   const result=await generateAiDraft(c)

@@ -1,5 +1,5 @@
 <script setup>
-// 【状态展示】将业务状态映射为统一的文字标签和颜色。
+// 【前端】【状态展示】将业务状态映射为统一的文字标签和颜色。
 import {computed} from 'vue'
 const props=defineProps({ value: String })
 const label=computed(()=>props.value==='模拟已归档'?'已归档':props.value)

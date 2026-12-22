@@ -1,4 +1,4 @@
-// 【项目构建】配置 Vite 编译 Vue 组件与前端构建选项。
+// 【前端】【项目构建】配置 Vite 编译 Vue 组件与前端构建选项。
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 export default defineConfig({
@@ -10,7 +10,7 @@ export default defineConfig({
   },
   build: {
     target: 'es2020',
-    // 【健康画像】渲染引擎与模型加载器按需下载，业务组件改动时复用浏览器中的引擎文件。
+    // 【前端】【健康画像】渲染引擎与模型加载器按需下载，业务组件改动时复用浏览器中的引擎文件。
     rolldownOptions: {
       output: {
         codeSplitting: {

@@ -1,4 +1,4 @@
-// 【体检预约】为体检时段分配预约编号，避免并发预约使用相同序号。
+// 【后端】【体检预约】为体检时段分配预约编号，避免并发预约使用相同序号。
 package cn.campushealth;
 
 import java.util.Map;
@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-// 功能模块 · 体检预约编号分配
+// 【后端】功能模块 · 体检预约编号分配
 @Component
 public class AppointmentNumbers {
     private final Database db;

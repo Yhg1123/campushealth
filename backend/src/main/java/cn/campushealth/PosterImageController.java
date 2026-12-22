@@ -1,4 +1,4 @@
-// 【活动海报】处理图片上传与读取，区分登录轮播和校内活动的图片入口。
+// 【后端】【活动海报】处理图片上传与读取，区分登录轮播和校内活动的图片入口。
 package cn.campushealth;
 
 import java.awt.RenderingHints;

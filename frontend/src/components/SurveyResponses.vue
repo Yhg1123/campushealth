@@ -1,5 +1,5 @@
 <script setup>
-// 【健康问卷】汇总问卷回收情况并查看提交记录。
+// 【前端】【健康问卷】汇总问卷回收情况并查看提交记录。
 import {computed,ref,watch} from 'vue'
 import {state,userName,routeQuery} from '../store'
 import StatusTag from './StatusTag.vue'

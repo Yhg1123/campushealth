@@ -1,5 +1,5 @@
 <script setup>
-// 【在线问诊】录入归档时由医生确认的问诊要点，供病历正文使用。
+// 【前端】【在线问诊】录入归档时由医生确认的问诊要点，供病历正文使用。
 import { nextTick, useId } from 'vue'
 
 const props = defineProps({field: {type: Object, required: true}, disabled: Boolean})

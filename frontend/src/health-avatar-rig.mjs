@@ -1,4 +1,4 @@
-// 【健康画像】驱动三维人物骨骼、手臂目标和表情，动作来源见 health-portrait.mjs。
+// 【前端】【健康画像】驱动三维人物骨骼、手臂目标和表情，动作来源见 health-portrait.mjs。
 import {Euler, MathUtils, Matrix4, Quaternion, Vector3} from 'three'
 
 // 姿态以学生模型的站姿为基准。躯干分段弯曲，手腕目标随头、腹、膝的位置移动。

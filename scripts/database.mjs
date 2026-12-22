@@ -1,4 +1,4 @@
-// 【数据库维护】管理本机 MySQL 进程、连接和数据库操作，供隔离测试准备环境。
+// 【后端】【数据库维护】管理本机 MySQL 进程、连接和数据库操作，供隔离测试准备环境。
 import {spawn,execFileSync} from 'node:child_process'
 import {mkdir,readFile,writeFile,stat} from 'node:fs/promises'
 import {existsSync,openSync,closeSync} from 'node:fs'
@@ -26,7 +26,7 @@ export async function readDatabaseConfig(){try{return JSON.parse(await readFile(
 async function saveConfig(c){await writeFile(configFile,JSON.stringify(c,null,2),{mode:0o600})}
 async function clientFile(c){await mkdir(dbRoot,{recursive:true});const path=join(dbRoot,'mysql-root.cnf');await writeFile(path,`[client]\nhost=127.0.0.1\nport=${c.port}\nuser=root\npassword=${c.rootPassword}\nprotocol=TCP\ndefault-character-set=utf8mb4\n`,{mode:0o600});return path}
 export async function databaseQuery(sql){const c=await readDatabaseConfig();if(!c)throw Error('数据库尚未初始化。');return command(executable('mysql'),[`--defaults-extra-file=${await clientFile(c)}`,'--batch','--skip-column-names','--connect-timeout=3'],{input:sql+';\n'})}
-// 功能模块 · MySQL数据库初始化与配置
+// 【后端】功能模块 · MySQL数据库初始化与配置
 export async function ensureDatabase(){
  await mkdir(runtime,{recursive:true})
  const mysqld=executable('mysqld'),mysql=executable('mysql')
@@ -63,7 +63,7 @@ export async function ensureDatabase(){
  throw Error('数据库未在预期时间内就绪，请查看 '+join(dbRoot,'mysql-error.log')+'。')
 }
 export async function stopDatabase(){const c=await readDatabaseConfig();if(!c)return;try{const dir=await databaseQuery('SELECT @@datadir');if(resolve(dir).toLowerCase()!==resolve(dataDir).toLowerCase())throw Error('数据库实例身份不匹配。');await command(executable('mysqladmin'),[`--defaults-extra-file=${await clientFile(c)}`,'shutdown']);console.log('项目数据库已停止。')}catch(error){if(!await available(c.port))throw error}}
-// 验收入口 · 数据库与健康评估成果整理
+// 【后端】验收入口 · 数据库与健康评估成果整理
 export async function backupDatabase(){const c=await ensureDatabase();const folder=join(root,'backups');await mkdir(folder,{recursive:true});const file=join(folder,`campus_health_${new Date().toISOString().replace(/[:.]/g,'-')}.sql`);const sql=await command(executable('mysqldump'),[`--defaults-extra-file=${await clientFile(c)}`,'--single-transaction','--routines','--triggers','--set-gtid-purged=OFF',c.name]);await writeFile(file,sql+'\n',{mode:0o600});return file}
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){

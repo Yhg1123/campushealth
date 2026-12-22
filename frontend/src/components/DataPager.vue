@@ -1,8 +1,8 @@
 <script setup>
-// 【列表分页】在各业务列表中切换页码并显示当前数据范围。
+// 【前端】【列表分页】在各业务列表中切换页码并显示当前数据范围。
 import { computed, watch } from 'vue'
 import UiIcon from './UiIcon.vue'
-// 功能模块 · 前端表单与数据展示组件优化
+// 【前端】功能模块 · 前端表单与数据展示组件优化
 const props=defineProps({total:Number,page:{type:Number,default:1},size:{type:Number,default:6}})
 const emit=defineEmits(['update:page'])
 const pages=computed(()=>Math.max(1,Math.ceil(props.total/props.size)))

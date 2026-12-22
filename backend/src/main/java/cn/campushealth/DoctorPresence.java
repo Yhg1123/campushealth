@@ -1,4 +1,4 @@
-// 【医生签到】根据医生心跳与有效班次判断在线状态，供候诊和接诊使用。
+// 【后端】【医生签到】根据医生心跳与有效班次判断在线状态，供候诊和接诊使用。
 package cn.campushealth;
 
 import java.util.Map;
@@ -8,7 +8,7 @@ import static cn.campushealth.Database.*;
 
 @Service
 public class DoctorPresence {
-    // 功能模块 · 医生签到与智能候诊。工作台、学生问诊和候诊队列共用同一在岗判断。
+    // 【后端】功能模块 · 医生签到与智能候诊。工作台、学生问诊和候诊队列共用同一在岗判断。
     private static final String DUTY = """
         FROM doctor_attendance a
         JOIN sys_users u ON u.id=a.doctor_id AND u.hospital_id=a.hospital_id

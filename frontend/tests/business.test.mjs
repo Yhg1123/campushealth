@@ -1,4 +1,4 @@
-// 【数据备份】使用测试夹具验证备份往返、数据关联与问卷快照。
+// 【前端测试】【数据备份】使用测试夹具验证备份往返、数据关联与问卷快照。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSeed, DEMO_DAY } from '../src/seed.js'

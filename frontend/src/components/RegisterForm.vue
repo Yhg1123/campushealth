@@ -1,5 +1,5 @@
 <script setup>
-// 【账号权限】采集学生注册资料并校验表单输入。
+// 【前端】【账号权限】采集学生注册资料并校验表单输入。
 import {reactive,ref} from 'vue'
 import UiIcon from './UiIcon.vue'
 import {registerAccount} from '../store'

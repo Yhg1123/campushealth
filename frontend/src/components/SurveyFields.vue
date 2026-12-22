@@ -1,5 +1,5 @@
 <script setup>
-// 【健康问卷】按题型渲染答题控件，将学生选择写回当前答卷。
+// 【前端】【健康问卷】按题型渲染答题控件，将学生选择写回当前答卷。
 defineProps({ questions: Array, answers: Object })
 </script>
 
