@@ -4,12 +4,12 @@ import {slotState} from '../booking-utils.mjs'
 export const tabs = {
   student: [
     ['overview','首页','home'], ['appointments','体检','calendar',['doctors']],
-    ['consultations','问诊','chat'], ['records','档案','folder',['surveys','assessments']],
+    ['consultations','问诊','chat'], ['records','档案','folder',['surveys','assessments','predictions']],
     ['account','我的','user',['profile']]
   ],
   doctor: [
     ['overview','工作台','home'], ['consultations','问诊','chat'],
-    ['review','审核','clipboard'], ['appointments','体检','calendar',['results','records']],
+    ['review','审核','clipboard',['predictions']], ['appointments','体检','calendar',['results','records']],
     ['account','我的','user',['attendance']]
   ]
 }

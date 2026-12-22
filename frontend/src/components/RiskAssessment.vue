@@ -13,6 +13,7 @@ const historyKind=ref('all'),selectedId=ref(''),activeDimensionId=ref('')
 const entries=computed(()=>state.assessments.filter(a=>a.studentId===currentUser.value.id).sort((a,b)=>Number(!!a.isSimulated)-Number(!!b.isSimulated)||b.date.localeCompare(a.date)||(b.reviewedAt||'').localeCompare(a.reviewedAt||'')||b.id.localeCompare(a.id)))
 // 功能模块 · 健康等级评定与风险提示开发
 const selected=computed(()=>routeQuery.value.assessment?entries.value.find(a=>a.id===routeQuery.value.assessment):entries.value.find(a=>a.id===selectedId.value)||entries.value[0])
+const linkedReview=computed(()=>selected.value && state.riskReviews.find(r=>r.assessmentId===selected.value.id))
 const history=computed(()=>entries.value.filter(a=>historyKind.value==='all'||(historyKind.value==='simulated'?a.isSimulated:!a.isSimulated)))
 const mySubmissions=computed(()=>state.submissions.filter(s=>s.studentId===currentUser.value.id))
 const pending=computed(()=>mySubmissions.value.filter(s=>!s.isSimulated&&s.status==='待审核'&&s.surveySnapshot?.assessmentEnabled))
@@ -41,6 +42,7 @@ function aiExplain(){const a=selected.value;if(!a)return;confirmAction('智能�
    <div v-if="selected.isSimulated" class="simulation-banner"><UiIcon name="info" :size="20"/><p><strong>系统预置评估记录，不代表你的真实健康情况</strong>这条记录用于展示维度、建议和历史变化。你可填写自己的问卷，经医生审核后查看个人结果。</p><button v-if="available" class="btn btn-small" @click="fillSurvey">填写我的问卷</button></div>
    <section class="panel risk-summary" aria-label="生活习惯与健康提示">
     <header><h2>生活习惯与健康提示</h2><StatusTag :value="selected.level"/></header>
+    <button v-if="linkedReview" class="link-button" @click="navigate('predictions',{review:linkedReview.id})">查看关联病情预测 · {{linkedReview.status}} →</button>
     <p v-if="change">{{change}}</p>
     <p>{{selected.risk||'暂无可用的风险提示'}}</p>
     <small>基于{{selected.isSimulated?'预置问卷':'已审核问卷'}}的生活习惯评估，仅供健康管理参考，不能据此判断疾病或发病概率。</small>

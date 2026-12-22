@@ -61,6 +61,7 @@ const shifts=computed(()=>expanded.value?props.schedules:props.schedules.slice(0
         <strong>{{task.value}}</strong><UiIcon name="chevron" :size="16"/>
       </button>
     </section>
+    <button v-if="state.riskReviews.some(r=>r.status!=='已完成')" class="review-reminder" @click="navigate('predictions')"><UiIcon name="shield" :size="17"/>风险复核 {{state.riskReviews.filter(r=>r.status==='待复核').length}} · 随访中 {{state.riskReviews.filter(r=>r.dueOn).length}}<span>查看任务 →</span></button>
     <div class="work-columns">
       <div class="work-stack">
         <section class="panel work-list consultation-queue" aria-label="问诊队列">

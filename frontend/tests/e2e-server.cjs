@@ -560,6 +560,7 @@ assert.equal(await page.locator('.dimension-card').count(),4);assert.match(await
  const findingsText=await page.locator('.exam-findings').innerText()
  for(const val of ['左眼裸眼视力','5.0','已核对联测报告','口腔科','未见异常','脉搏'])assert.ok(findingsText.includes(val))
  mark('分项体检自动暂存、刷新续填、待报告阻止归档和学生端项目回显')
+ await require('./risk-review-flow.cjs')({pages,output,snapshot,booking:serviceBooking,mark})
  assert.ok(page.url().includes('source='+serviceBooking.id))
  await nav('体检预约')
  await page.getByRole('button',{name:/^预约体检/}).click()

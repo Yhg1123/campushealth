@@ -10,8 +10,8 @@ import static cn.campushealth.ApiException.*;
 // 功能模块 · 健康问卷模块基础开发
 @Service
 public class SurveyService {
-    final Database db;final AuthService auth;final WorkspaceService views;final SeedLoader questions;final LifestyleAssessment lifestyle;
-    public SurveyService(Database db,AuthService auth,WorkspaceService views,SeedLoader questions,LifestyleAssessment lifestyle){this.db=db;this.auth=auth;this.views=views;this.questions=questions;this.lifestyle=lifestyle;}
+    final Database db;final AuthService auth;final WorkspaceService views;final SeedLoader questions;final LifestyleAssessment lifestyle;final RiskReviewService risks;
+    public SurveyService(Database db,AuthService auth,WorkspaceService views,SeedLoader questions,LifestyleAssessment lifestyle,RiskReviewService risks){this.risks=risks;this.db=db;this.auth=auth;this.views=views;this.questions=questions;this.lifestyle=lifestyle;}
     void doctor(String id){require(db.count("SELECT COUNT(*) FROM sys_users WHERE id=? AND role='doctor' AND enabled=TRUE",id)==1,"请选择有效的审核医生。");}
     public List<Map<String,Object>> validateQuestions(Object input){require(input instanceof List<?> list&&!list.isEmpty()&&list.size()<=50,"问卷需包含 1–50 道题目。");var values=db.objects(input);var ids=new HashSet<String>();for(var q:values){String id=text(q,"id",48);require(ids.add(id),"题目编号重复。");q.put("title",text(q,"title",400));require(Set.of("单选","多选","文本").contains(str(q,"type")),"题型无效。");require(q.get("required") instanceof Boolean,"请设置题目是否必答。");require(q.get("options") instanceof List<?>,"题目选项无效。");List<?> options=(List<?>)q.get("options");if(!str(q,"type").equals("文本")){require(options.size()>=2&&options.size()<=12,"选择题需包含 2–12 个选项。");var unique=new HashSet<String>();for(Object option:options){require(option instanceof String,"选项格式无效。");String value=option.toString().trim();require(!value.isEmpty()&&value.length()<=200&&unique.add(value),"选项必须非空且不重复。");}q.put("options",options.stream().map(o->o.toString().trim()).toList());}else q.put("options",List.of());}return values;}
     // 功能模块 · 健康问卷创建与编辑功能实现
@@ -45,20 +45,17 @@ public class SurveyService {
     // 功能模块 · 健康问卷审核与退回修改功能开发
     @Transactional public void review(Actor actor,String id,Map<String,Object> request){
         actor.require("doctor");var raw=db.one("SELECT * FROM questionnaire_submissions WHERE id=? FOR UPDATE",id);if(!actor.id().equals(str(raw,"reviewer_id")))throw new ApiException(403,"只有分配的审核医生可以审核。");conflict(str(raw,"status").equals("待审核"),"该提交已被审核。");require(request.get("approve") instanceof Boolean,"请指定审核结果。");boolean approve=bool(request.get("approve"));String comment=str(request,"comment").trim();require(comment.length()<=1000&&(approve||!comment.isEmpty()),"退回时必须填写审核意见（最多 1000 字）。");
-        if(approve){var submission=views.submissions("WHERE id=?",id).getFirst();if(bool(db.object(submission.get("surveySnapshot")).get("assessmentEnabled")))assess(actor,submission);else db.insert("health_records",map("id",id("JK"),"student_id",raw.get("student_id"),"type","问卷反馈","title",db.object(submission.get("surveySnapshot")).get("title"),"record_date",today().toString(),"source_id",id,"operator_name",actor.name(),"summary","问卷已核对。本问卷用于收集反馈，不生成健康评分或风险结论。"));}else db.update("DELETE FROM submission_slots WHERE submission_id=?",id);
+        String assessmentId=null;
+        if(approve){var submission=views.submissions("WHERE id=?",id).getFirst();if(bool(db.object(submission.get("surveySnapshot")).get("assessmentEnabled")))assessmentId=assess(actor,submission);else db.insert("health_records",map("id",id("JK"),"student_id",raw.get("student_id"),"type","问卷反馈","title",db.object(submission.get("surveySnapshot")).get("title"),"record_date",today().toString(),"source_id",id,"operator_name",actor.name(),"summary","问卷已核对。本问卷用于收集反馈，不生成健康评分或风险结论。"));}else db.update("DELETE FROM submission_slots WHERE submission_id=?",id);
         db.update("UPDATE questionnaire_submissions SET status=?,comment=?,reviewed_at=? WHERE id=?",approve?"已通过":"已退回",comment.isEmpty()?"资料已核对。":comment,now(),id);auth.audit(actor,approve?"通过问卷审核":"退回问卷",id);
+        if(assessmentId!=null && !bool(raw.get("is_simulated")))risks.generate(actor,str(raw,"student_id"),"问卷审核",assessmentId);
     }
     // 医生审核时冻结适用规则。问卷的题目和选项始终以学生提交时的版本为准。
-    private Map<String,Object> activeRule(String type){
-        return db.optional("SELECT id,series_code AS seriesCode,name,type,version,enabled,description,scoring_method AS scoringMethod,"
-            +"applies_to AS appliesTo,source_note AS sourceNote,review_steps AS reviewSteps,revision_note AS revisionNote "
-            +"FROM assessment_rules WHERE enabled=TRUE AND type=? ORDER BY version DESC,id LIMIT 1",type);
-    }
-    void assess(Actor actor,Map<String,Object> submission){
+    String assess(Actor actor,Map<String,Object> submission){
         var metadata=db.object(submission.get("surveySnapshot"));
         var snapshot=db.objects(submission.get("questionSnapshot"));
         var answers=db.object(submission.get("answers"));
-        var reminder=activeRule("风险提示");
+        var reminder=risks.activeRule("风险提示");
         var rule=new LinkedHashMap<String,Object>();
         String assessment=id("PG"),name,level,explanation,advice;
         Integer score=null;
@@ -73,7 +70,7 @@ public class SurveyService {
             explanation=str(evaluation,"explanation");
             advice=str(evaluation,"advice");
         }else{
-            var legacy=activeRule("评级规则");
+            var legacy=risks.activeRule("评级规则");
             if(legacy!=null)rule.putAll(legacy);
             name=legacy==null?"未启用基础评级规则":str(rule,"name")+" V"+rule.get("version");
             explanation="未启用基础计分方法，保留回答供复核。";
@@ -103,5 +100,6 @@ public class SurveyService {
         db.insert("health_assessments",map("id",assessment,"student_id",submission.get("studentId"),"submission_id",submission.get("id"),"assessed_on",today().toString(),"score",score,"level",level,"rule_name",name,"explanation",explanation,"status","已归档","dimensions_json",db.encode(dimensions),"rule_snapshot",db.encode(rule),"input_snapshot",db.encode(answers),"question_snapshot",db.encode(snapshot)));
         if(reminder!=null)db.insert("risk_predictions",map("id",id("FX"),"assessment_id",assessment,"student_id",submission.get("studentId"),"level",level,"advice",advice,"source_snapshot",db.encode(answers),"created_at",now()));
         db.insert("health_records",map("id",id("JK"),"student_id",submission.get("studentId"),"type","问卷评估","title",metadata.get("title"),"record_date",today().toString(),"source_id",submission.get("id"),"operator_name",actor.name(),"summary","问卷已审核通过，已保存题目、答案与规则快照，供健康管理复核。"));
+        return assessment;
     }
 }

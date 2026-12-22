@@ -11,18 +11,18 @@ const definitions = {
     ['people', '人员与科室', 'users', ['users', 'doctors', 'hospitals']],
     ['checkups', '体检服务', 'calendar', ['types', 'schedules', 'appointments']],
     ['care', '问诊与档案', 'folder', ['consultations', 'records']],
-    ['assessment', '问卷与评估', 'clipboard', ['surveys', 'rules', 'assessments']],
+    ['assessment', '问卷与评估', 'clipboard', ['surveys', 'rules', 'assessments', 'predictions']],
     ['settings', '平台设置', 'settings', ['banners', 'audit']]
   ],
   doctor: [
     ['workspace', '工作空间', 'grid', ['overview', 'attendance']],
     ['care', '诊疗服务', 'pulse', ['consultations', 'appointments', 'results']],
-    ['records', '问卷与档案', 'clipboard', ['review', 'records']]
+    ['records', '问卷与档案', 'clipboard', ['review', 'predictions', 'records']]
   ],
   student: [
     ['workspace', '工作空间', 'grid', ['overview']],
     ['care', '健康服务', 'heart', ['doctors', 'appointments', 'consultations']],
-    ['records', '健康记录', 'folder', ['records', 'surveys', 'assessments']],
+    ['records', '健康记录', 'folder', ['records', 'surveys', 'assessments', 'predictions']],
     ['profile', '我的信息', 'user', ['profile']]
   ]
 }

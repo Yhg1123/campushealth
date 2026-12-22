@@ -1,3 +1,4 @@
+import {testRiskReviews} from './test-risk-reviews.mjs'
 import {testAssistantProgress} from './test-assistant-progress.mjs'
 import {testPosters} from './test-posters.mjs'
 import {testAssistant} from './test-assistant.mjs'
@@ -449,6 +450,7 @@ try{
  await d1.post(`/appointments/${currentAppointment.id}/result`,values)
  workspace=await s2.get();assert.equal(workspace.appointments.find(a=>a.id===currentAppointment.id).status,'已完成');assert.equal(workspace.records.filter(r=>r.sourceId===currentAppointment.id).length,1);assert.equal(Number(workspace.records.find(r=>r.sourceId===currentAppointment.id).values.height),162.5)
  mark('本院医生权限、测量日期和数值校验、体检结果与档案原子保存')
+ await testRiskReviews({admin,s1,s2,d1,d2,initial,answers,surveyId:next.id,assessment:result,appointment:currentAppointment,mark})
  const account=await admin.post('/admin/users',{name:'接口测试用户',number:'TESTUSER001',role:'学生',department:'接口测试班',phone:'未填写',enabled:true,initialPassword:'CampusTemp@2026'})
  const temporary=await new Client().login('TESTUSER001','CampusTemp@2026');assert.equal(temporary.user.mustChangePassword,true)
  await temporary.post('/consultations',{subject:'首次登录',content:'应先改密'},403)

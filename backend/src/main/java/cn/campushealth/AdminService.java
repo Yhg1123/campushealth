@@ -24,7 +24,10 @@ public class AdminService {
         if(!previousKind.equals(kind) || (!enabled && previousKind.equals("external")))
             conflict(db.count("SELECT COUNT(*) FROM sys_users WHERE role='doctor' AND hospital_id=?",id)==0,"此机构仍关联医生，请先为相关医生调整接诊科室。");
     }
-    void protectDoctor(String id){conflict(db.count("SELECT COUNT(*) FROM exam_schedules s WHERE (s.doctor_id=? OR EXISTS (SELECT 1 FROM exam_schedule_members m WHERE m.schedule_id=s.id AND m.doctor_id=?)) AND ((s.status='开放' AND s.exam_date>=?) OR EXISTS (SELECT 1 FROM appointments a WHERE a.schedule_id=s.id AND a.status IN ('待确认','已确认')))",id,id,today().toString())==0,"该医生仍有开放排班或未完成预约，请先处理排班和预约。");}
+    void protectDoctor(String id){
+        conflict(db.count("SELECT COUNT(*) FROM risk_reviews WHERE doctor_id=? AND status<>'已完成'",id)==0,
+            "该医生有未完成的风险复核或随访，请先完成或转交。");
+        conflict(db.count("SELECT COUNT(*) FROM exam_schedules s WHERE (s.doctor_id=? OR EXISTS (SELECT 1 FROM exam_schedule_members m WHERE m.schedule_id=s.id AND m.doctor_id=?)) AND ((s.status='开放' AND s.exam_date>=?) OR EXISTS (SELECT 1 FROM appointments a WHERE a.schedule_id=s.id AND a.status IN ('待确认','已确认')))",id,id,today().toString())==0,"该医生仍有开放排班或未完成预约，请先处理排班和预约。");}
     void protectAdmin(Actor actor,Map<String,Object> prior,boolean enabled){if(prior!=null&&str(prior,"role").equals("admin")&&bool(prior.get("enabled"))&&!enabled){require(!actor.id().equals(str(prior,"id")),"不能停用当前登录的管理员。");require(db.count("SELECT COUNT(*) FROM sys_users WHERE role='admin' AND enabled=TRUE")>1,"至少保留一个启用的管理员。");}}
     @Transactional public Object save(Actor actor,String kind,String requestedId,Map<String,Object> request){
         actor.require("admin");String table=table(kind),id=requestedId==null?id(kind.toUpperCase().substring(0,Math.min(2,kind.length()))):requestedId;
@@ -133,6 +136,6 @@ public class AdminService {
     }
 
     @Transactional public void profile(Actor actor,Map<String,Object> request){
-        actor.require("student");String name=text(request,"name",80),phone=text(request,"phone",40),gender=profileGender(request),birth=str(request,"birth"),allergy=str(request,"allergy"),emergency=str(request,"emergency"),medicalHistory=str(request,"medicalHistory"),currentConcern=str(request,"currentConcern");require(birth.isEmpty()||!LocalDate.parse(birth).isAfter(today()),"出生日期不能晚于今天。");require(phone.equals("未填写")||phone.matches("[0-9*+\\-\\s]{7,20}"),"联系电话格式不正确。");require(allergy.length()<=500&&emergency.length()<=160&&medicalHistory.length()<=2000&&currentConcern.length()<=1000,"资料字段过长。");db.update("UPDATE sys_users SET name=?,phone=?,version=version+1 WHERE id=?",name,phone,actor.id());db.update("UPDATE student_profiles SET gender=?,birth=?,allergy=?,emergency=?,medical_history=?,current_concern=? WHERE user_id=?",gender,birth,allergy,emergency,medicalHistory,currentConcern,actor.id());auth.audit(actor,"修改个人资料",actor.id());
+        actor.require("student");String name=text(request,"name",80),phone=text(request,"phone",40),gender=profileGender(request),birth=str(request,"birth"),allergy=str(request,"allergy"),emergency=str(request,"emergency"),medicalHistory=str(request,"medicalHistory"),currentConcern=str(request,"currentConcern");require(birth.isEmpty()||!LocalDate.parse(birth).isAfter(today()),"出生日期不能晚于今天。");require(phone.equals("未填写")||phone.matches("[0-9*+\\-\\s]{7,20}"),"联系电话格式不正确。");require(allergy.length()<=500&&emergency.length()<=160&&medicalHistory.length()<=2000&&currentConcern.length()<=1000,"资料字段过长。");db.update("UPDATE sys_users SET name=?,phone=?,version=version+1 WHERE id=?",name,phone,actor.id());db.update("UPDATE student_profiles SET gender=?,birth=?,allergy=?,emergency=?,medical_history=?,current_concern=?,share_risk_history=? WHERE user_id=?",gender,birth,allergy,emergency,medicalHistory,currentConcern,Boolean.TRUE.equals(request.get("shareRiskHistory")),actor.id());auth.audit(actor,"修改个人资料",actor.id());
     }
 }

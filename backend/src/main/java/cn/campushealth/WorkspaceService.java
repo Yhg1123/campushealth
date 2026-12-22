@@ -46,7 +46,7 @@ public class WorkspaceService {
     public static String roleLabel(String role){return switch(role){case "student"->"学生";case "doctor"->"医生";default->"管理员";};}
     public List<Map<String,Object>> users(String where,Object...args){var result=rows("SELECT id,name,username AS number,role,department,phone,hospital_id AS hospitalId,external_hospital_id AS externalHospitalId,enabled,version,must_change_password AS mustChangePassword,registration_status AS registrationStatus,registration_note AS registrationNote,registration_requested_at AS registrationRequestedAt FROM sys_users "+where,args);for(var user:result)user.put("role",roleLabel(str(user,"role")));return result;}
     public Map<String,Object> profile(String id, boolean includePersonalHealthContext){
-        String context = includePersonalHealthContext ? ",p.medical_history,p.current_concern" : "";
+        String context = includePersonalHealthContext ? ",p.medical_history,p.current_concern,p.share_risk_history" : "";
         var user = db.one("SELECT u.name,u.username,u.department,u.phone,p.user_id,p.gender,p.birth,p.allergy,p.emergency"
             +context+" FROM sys_users u LEFT JOIN student_profiles p ON p.user_id=u.id WHERE u.id=?",id);
         boolean hasProfile = user.get("user_id")!=null;
@@ -55,6 +55,7 @@ public class WorkspaceService {
             "gender",hasProfile?user.get("gender"):"未填写","birth",hasProfile?user.get("birth"):"",
             "allergy",hasProfile?user.get("allergy"):"未填写","emergency",hasProfile?user.get("emergency"):"未填写");
         if(includePersonalHealthContext && hasProfile){
+            result.put("shareRiskHistory",bool(user.get("share_risk_history")));
             result.put("medicalHistory",user.get("medical_history"));
             result.put("currentConcern",user.get("current_concern"));
         }
@@ -168,6 +169,17 @@ public class WorkspaceService {
         result.put("surveys",admin?surveys(""):student?surveys("WHERE status='已发布' OR id IN (SELECT questionnaire_id FROM questionnaire_submissions WHERE student_id=?)",actor.id()):surveys("WHERE reviewer_id=? OR id IN (SELECT questionnaire_id FROM questionnaire_submissions WHERE reviewer_id=?)",actor.id(),actor.id()));
         result.put("submissions",admin?submissions(""):submissions(student?"WHERE student_id=?":"WHERE reviewer_id=?",actor.id()));
         result.put("assessments",rows("SELECT a.id,a.student_id AS studentId,a.submission_id AS submissionId,a.assessed_on AS date,a.score,a.level,a.rule_name AS rule,a.explanation,a.status,a.rule_snapshot AS ruleSnapshot,a.input_snapshot AS inputSnapshot,a.question_snapshot AS questionSnapshot,r.advice AS risk,a.dimensions_json AS dimensions,s.is_simulated AS isSimulated,DATE_FORMAT(s.reviewed_at,'%Y-%m-%d %H:%i:%s') AS reviewedAt,s.reviewer_id AS reviewerId,s.survey_snapshot AS surveySnapshot FROM health_assessments a JOIN questionnaire_submissions s ON s.id=a.submission_id LEFT JOIN risk_predictions r ON r.assessment_id=a.id WHERE a.student_id IN ("+placeholders+") ORDER BY a.assessed_on DESC,s.reviewed_at DESC,a.id DESC",allowed.toArray()));
+        // 仅下发各自队列。病史、测量依据与随访正文需在详情接口单独校验权限。
+        String riskScope=admin?"":student?" WHERE r.student_id=?":" WHERE r.doctor_id=?";
+        result.put("riskReviews",rows("""
+            SELECT r.id,r.student_id AS studentId,s.name AS studentName,r.doctor_id AS doctorId,d.name AS doctorName,
+                   r.trigger_name AS triggerName,r.status,r.version,r.due_on AS dueOn,r.assessment_id AS assessmentId,
+                   r.appointment_id AS appointmentId,r.created_at AS createdAt,r.updated_at AS updatedAt,
+                   IF(? AND r.status='待复核',NULL,r.alert_count) AS alertCount,
+                   ar.name AS ruleName,ar.version AS ruleVersion
+            FROM risk_reviews r JOIN sys_users s ON s.id=r.student_id JOIN sys_users d ON d.id=r.doctor_id
+            JOIN assessment_rules ar ON ar.id=r.rule_id
+            """+riskScope+" ORDER BY r.updated_at DESC,r.id DESC",admin?new Object[]{false}:new Object[]{student,actor.id()}));
         result.put("referrals",rows("SELECT id,student_id AS studentId,doctor_id AS doctorId,source_type AS sourceType,source_id AS sourceId,hospital_id AS hospitalId,reason,instructions,hospital_snapshot AS hospitalSnapshot,created_at AS createdAt,is_simulated AS isSimulated FROM referrals"+(admin?"":student?" WHERE student_id=?":" WHERE doctor_id=?")+" ORDER BY created_at DESC,id DESC",admin?new Object[]{}:new Object[]{actor.id()}));
         result.put("rules",admin||!student?rows("SELECT id,series_code AS seriesCode,name,type,version,enabled,description,scoring_method AS scoringMethod,applies_to AS appliesTo,source_note AS sourceNote,review_steps AS reviewSteps,revision_note AS revisionNote FROM assessment_rules ORDER BY version DESC,id"):List.of());
         result.put("banners",posters.list(actor));

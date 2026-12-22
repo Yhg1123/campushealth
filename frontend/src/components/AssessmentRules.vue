@@ -58,7 +58,7 @@ async function save(){
 function toggle(rule){
   const previous=state.rules.find(r=>r.enabled&&r.type===rule.type)
   const action=rule.enabled?'停用':'启用'
-  const effect=rule.type==='评级规则'?'此设置只影响基础评分，四维问卷独立计分。':'此设置决定后续审核是否生成健康提示。'
+  const effect=rule.type==='评级规则'?'此设置只影响基础评分，四维问卷独立计分。':'此设置决定体检归档和问卷审核后是否生成新复核任务。'
   const replacement=!rule.enabled&&previous?'将替换《'+previous.name+'》第 '+previous.version+' 版。':''
   confirmAction(action+'《'+rule.name+'》第 '+rule.version+' 版',replacement+effect+'既往评估保留原规则快照。',()=>toggleEntity('rules',rule),'确认'+action)
 }
@@ -106,7 +106,7 @@ function toggle(rule){
           <output>{{total==null?'请填入四项整数分值，试算不会写入档案。':total+' 分 · '+(total>=80?'习惯较稳定':total>=60?'建议调整':'优先关注')}}</output>
         </template>
         <template v-else-if="current.type==='风险提示'">
-          <h3>触发与处理</h3><p>资料不全时提示补充。四维问卷按维度结果给出生活习惯建议，基础评分提供一般沟通提示。停用后，新审核的评估不再另存健康提示。说明文字供复核使用，不直接作为医嘱发送。</p>
+          <h3>触发与处理</h3><p>资料不全时提示补充。四维问卷按维度结果给出生活习惯建议，基础评分提供一般沟通提示。体检归档和计分问卷审核通过后生成病情预测复核任务，供医生核对体检指标、答卷及经授权的病史。停用后不再生成新任务或问卷风险提示，已有随访仍可处理。说明文字供复核使用，不直接作为医嘱发送。</p>
         </template>
         <template v-else-if="current.scoringMethod==='option-index-v1'">
           <h3>基础评分 · 教学演示</h3><p>取题序最前的两道单选题。每题按（所选序号 − 1）÷（选项数 − 1）计算，序号从 1 开始。两题均值乘 100 后四舍五入。越靠后的选项分越高。</p>

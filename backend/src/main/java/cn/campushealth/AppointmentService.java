@@ -11,8 +11,8 @@ import static cn.campushealth.ApiException.*;
 @Service
 public class AppointmentService {
     private final AppointmentNumbers numbers;
-    final Database db;final AuthService auth;final CheckupGuide guides;
-    public AppointmentService(Database db,AppointmentNumbers numbers,AuthService auth,CheckupGuide guides){this.db=db;this.numbers=numbers;this.auth=auth;this.guides=guides;}
+    final Database db;final AuthService auth;final CheckupGuide guides;final RiskReviewService risks;
+    public AppointmentService(Database db,AppointmentNumbers numbers,AuthService auth,CheckupGuide guides,RiskReviewService risks){this.risks=risks;this.db=db;this.numbers=numbers;this.auth=auth;this.guides=guides;}
     void version(Map<String,Object> row,Map<String,Object> request){require(request.get("version") instanceof Number,"缺少记录版本，请刷新后重试。");conflict(((Number)row.get("version")).intValue()==((Number)request.get("version")).intValue(),"记录已发生变化，请刷新后重试。");}
     Map<String,Object> schedule(String id){return db.one("SELECT s.*,h.enabled AS hospital_enabled,h.service_kind,t.enabled AS type_enabled,d.enabled AS doctor_enabled,d.hospital_id AS doctor_hospital FROM exam_schedules s JOIN hospitals h ON h.id=s.hospital_id JOIN exam_types t ON t.id=s.type_id LEFT JOIN sys_users d ON d.id=s.doctor_id WHERE s.id=? FOR UPDATE",id);}
     void open(Map<String,Object> s){conflict(str(s,"service_kind").equals("campus"),"院外机构不开放直接预约，请先接受校医院医生检查。");if(s.get("doctor_id")!=null)conflict(bool(s.get("doctor_enabled"))&&str(s,"hospital_id").equals(str(s,"doctor_hospital")),"负责医生当前无法接诊，请联系管理员调整排班。");conflict(str(s,"status").equals("开放")&&bool(s.get("hospital_enabled"))&&bool(s.get("type_enabled")),"排班或关联服务已关闭。");LocalDate date=LocalDate.parse(str(s,"exam_date"));conflict(!date.isBefore(today()),"该排班已过期。");if(date.equals(today()))conflict(LocalTime.now(ZONE).isBefore(LocalTime.parse(str(s,"end_time"))),"该体检时段已结束。");}
@@ -400,6 +400,7 @@ public class AppointmentService {
         db.update("DELETE FROM exam_result_drafts WHERE appointment_id=?",id);
         db.insert("health_records",map("id",id("JK"),"student_id",a.get("student_id"),"type","体检结果","title",(a.get("guide_snapshot")==null?db.one("SELECT name FROM exam_types WHERE id=?",s.get("type_id")).get("name"):db.object(db.decode(a.get("guide_snapshot"))).get("typeName")),"record_date",date.toString(),"source_id",id,"operator_name",actor.name(),"summary",summary,"values_json",db.encode(metrics)));
         db.update("UPDATE appointments SET status='已完成',exam_date=?,student_notice_at=?,doctor_notice_at=NULL,version=version+1 WHERE id=?",date.toString(),now(),id);
+        if(!bool(a.get("is_simulated")))risks.generate(actor,str(a,"student_id"),"体检归档",id);
         // A completed appointment keeps its historical consumption but is no longer an active duplicate lock.
         db.update("DELETE FROM appointment_slots WHERE appointment_id=?",id);auth.audit(actor,"录入体检结果并归档",id);
     }

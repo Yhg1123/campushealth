@@ -1,4 +1,5 @@
 <script setup>
+import RiskReviews from '../components/RiskReviews.vue'
 import {scheduleEnded} from '../booking-utils.mjs'
 import {examPhase,examTask,examMember} from '../appointment-utils.mjs'
 import {archiveSummary, describeFacts, factGroups, summaryLimit} from '../consultation-facts.mjs'
@@ -17,8 +18,8 @@ import AnswerList from '../mobile/AnswerList.vue'
 import DoctorAttendance from '../components/DoctorAttendance.vue'
 import {currentUser,referralForm,reviewSubmissionApi,generateAiDraft,aiStatus,state,currentPage,routeQuery,replacePageQuery,navigate,DEMO_DAY,demoDateLabel,userName,hospitalName,typeName,scheduleFor,notify,openForm,confirmAction,acceptConsultation,endConsultation,log,uniqueId,nowText} from '../store'
 defineProps({mobile:Boolean})
-const titles={appointments:'体检预约',attendance:'签到与签退',overview:'医生工作台',consultations:'问诊处理',review:'问卷审核',results:'体检结果录入',records:'授权健康档案'}
-const descriptions={appointments:'处理本人排班的预约申请，核验到场后录入体检结果。',attendance:'发布到岗时间和接诊地点，让学生更方便找到你。',consultations:'及时接诊，认真回复，让每一次健康沟通都有回应。',review:'核对学生问卷答案，保留审核意见与评估依据。',results:'核对预约与学生信息，录入已完成体检的检查结果。',records:'查看授权范围内的学生健康记录，了解相关健康服务历史。'}
+const titles={predictions:'风险复核',appointments:'体检预约',attendance:'签到与签退',overview:'医生工作台',consultations:'问诊处理',review:'问卷审核',results:'体检结果录入',records:'授权健康档案'}
+const descriptions={predictions:'核实体检读数、问卷和已授权的病史，向学生反馈处理意见。',appointments:'处理本人排班的预约申请，核验到场后录入体检结果。',attendance:'发布到岗时间和接诊地点，让学生更方便找到你。',consultations:'及时接诊，认真回复，让每一次健康沟通都有回应。',review:'核对学生问卷答案，保留审核意见与评估依据。',results:'核对预约与学生信息，录入已完成体检的检查结果。',records:'查看授权范围内的学生健康记录，了解相关健康服务历史。'}
 const consultTab=computed(()=>{
  const target=state.consultations.find(c=>c.id===routeQuery.value.consultation)
  if(target&&(target.status==='待接诊'||target.doctorId===currentUser.value.id)&&['待接诊','进行中','已结束'].includes(target.status))return target.status
@@ -126,6 +127,9 @@ function aiDraft(c){
  <nav v-if="mobile&&['appointments','results'].includes(currentPage)" class="exam-nav" aria-label="体检服务">
   <button v-for="key in ['appointments','results']" :key="key" :aria-pressed="currentPage===key" @click="navigate(key)">{{titles[key]}}</button>
  </nav>
+ <nav v-if="mobile && ['review','predictions'].includes(currentPage) && !reviewDetail" class="exam-nav" aria-label="审核服务">
+  <button v-for="key in ['review','predictions']" :key="key" :aria-pressed="currentPage===key" @click="navigate(key)">{{titles[key]}}</button>
+ </nav>
  <DoctorOverview v-if="currentPage==='overview'" :schedules="assignedSchedules" :waiting="waiting" :active="active"
   :pending="pendingSubmissions.length" :exams="readyCount" :consultation-title="consultationTitle"
   @task="openTask" @accept="accept" @open="selectConversation"/>
@@ -140,6 +144,7 @@ function aiDraft(c){
   </section>
   <div class="notice"><UiIcon name="shield" :size="16"/><p>只有负责医生可以回复与结束问诊。结束前请补充病历摘要与处理意见，归档后保留完整沟通记录。</p></div>
  </template>
+ <RiskReviews v-else-if="currentPage==='predictions'"/>
  <template v-else-if="currentPage==='review'"><section v-if="reviewDetail" class="panel"><div class="survey-intro"><h2>{{reviewDetail.surveySnapshot?.title||surveyTitle(reviewDetail.surveyId)}}</h2><p>{{userName(reviewDetail.studentId)}}　·　{{reviewDetail.id}}　·　问卷版本 V{{reviewDetail.version}}<br>提交时间：{{reviewDetail.createdAt}}</p></div><div class="survey-form"><div v-if="reviewDetail.isSimulated" class="simulation-banner"><p><strong>案例资料</strong>这份内容用于展示问卷审核流程，尚未经过医生核验，不代表学生真实健康情况。</p></div><p v-if="!reviewDetail.questionSnapshot" class="notice">历史题目快照未保存，仅保留原审核结果。</p><div v-for="(q,i) in reviewDetail.questionSnapshot||[]" :key="q.id" class="question"><div class="question-title">{{i+1}}. {{q.title}}<small>{{q.type}}</small></div><p class="bubble">{{answerText(reviewDetail.answers[q.id])}}</p></div><label class="field">审核意见<textarea v-model="reviewComment" :disabled="reviewDetail.status!=='待审核'" rows="3" placeholder="填写核对说明；退回时请清楚说明需要补充的内容。" maxlength="500"></textarea></label><p v-if="reviewError" class="form-error" role="alert">{{reviewError}}</p><div v-if="reviewDetail.status==='待审核'" class="editor-actions"><button class="btn btn-primary" @click="review(true)"><UiIcon name="check" :size="16"/>通过审核</button><button class="btn btn-danger" @click="review(false)">退回修改</button></div><div class="notice"><UiIcon name="info" :size="16"/><p>评估只使用保存的答案快照与评分依据，审核页面不直接录入总分。</p></div></div></section><section v-else class="panel"><div class="filters"><label class="filter-field">审核状态<select v-model="reviewStatus"><option value="">全部状态</option><option v-for="s in ['待审核','已通过','已退回','模拟已归档']" :key="s">{{s==='模拟已归档'?'案例已归档':s}}</option></select></label><span class="filter-spacer"></span><span class="table-count">仅展示分配给当前医生的问卷提交</span></div>
   <AnswerList v-if="mobile" doctor :items="filteredSubmissions.slice((page-1)*6,page*6)" @open="openReview"/>
   <div v-else class="table-wrap"><table><thead><tr><th>学生信息</th><th>问卷名称</th><th>版本</th><th>提交时间</th><th>状态</th><th>操作</th></tr></thead><tbody><tr v-for="s in filteredSubmissions.slice((page-1)*6,page*6)" :key="s.id"><td><strong>{{userName(s.studentId)}}</strong><small>{{state.users.find(u=>u.id===s.studentId)?.number}}</small><small v-if="s.isSimulated" class="simulation-pill">案例资料</small></td><td>{{surveyTitle(s.surveyId)}}<small>{{s.id}}</small></td><td>V{{s.version}}</td><td>{{s.createdAt}}</td><td><StatusTag :value="s.status"/></td><td><button class="btn btn-small" :class="s.status==='待审核'?'btn-primary':''" @click="openReview(s)">{{s.status==='待审核'?'审核答案':'查看详情'}}</button></td></tr></tbody></table><div v-if="!filteredSubmissions.length" class="empty-state"><UiIcon name="clipboard" :size="38"/><h3>暂无{{reviewStatus||''}}问卷</h3><p>新的问卷提交将展示在这里。</p></div></div><DataPager v-model:page="page" :total="filteredSubmissions.length"/></section></template>
