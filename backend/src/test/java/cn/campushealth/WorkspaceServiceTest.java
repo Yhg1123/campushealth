@@ -59,9 +59,10 @@ class WorkspaceServiceTest {
 
     @Test void archivedSurveysRemainVisibleOnlyToTheirSubmitters(){
         var other=new Actor("S2","s2","student","学生二","",false);
+        when(db.one(contains("AS hasSubmissions"),eq("S"))).thenReturn(map("hasSubmissions",1));
+        when(db.one(contains("AS hasSubmissions"),eq("S2"))).thenReturn(map("hasSubmissions",0));
         doReturn(List.of()).when(views).rows(anyString(),any(Object[].class));
         doReturn(List.of(map("id","A","surveyId","closed"))).when(views).submissions("WHERE student_id=?","S");
-        doReturn(List.of()).when(views).submissions("WHERE student_id=?","S2");
         var published=List.of(map("id","open"));
         var all=List.of(map("id","open"),map("id","closed"));
         doReturn(all).when(views).surveys(contains("questionnaire_submissions"),eq("S"));
@@ -74,6 +75,26 @@ class WorkspaceServiceTest {
         assertEquals(List.of("S2"),another.get("authorizedStudentIds"));
         assertEquals("S2",((Map<?,?>)another.get("currentUser")).get("id"));
         verify(views,never()).surveys(anyString(),eq("S2"));
+        verify(views,never()).submissions("WHERE student_id=?","S2");
+    }
+
+    @Test void emptySectionsSkipQueriesAndNextRefreshSeesNewRecords(){
+        var catalog=new WorkspaceService.StudentCatalog(LocalDateTime.now(ZONE),map(),List.of(),List.of());
+        when(db.one(contains("AS hasRecords"),eq("S"))).thenReturn(
+            map("user_id","S","hasRecords",0),map("user_id","S","hasRecords",1));
+        doReturn(List.of()).when(views).rows(anyString(),any(Object[].class));
+        var records=List.of(map("studentId","S","id","R"));
+        doReturn(records).when(views).rows(contains("FROM health_records"),eq("S"));
+        var first=views.workspace(student,catalog);
+        for(String key:List.of("healthFollowups","appointments","consultations","records",
+                               "submissions","assessments","riskReviews","referrals")){
+            assertEquals(List.of(),first.get(key),key);
+        }
+        assertFalse(((Map<?,?>)first.get("profile")).containsKey("hasRecords"));
+        verify(views,never()).rows(contains("FROM health_records"),eq("S"));
+        assertEquals(records,views.workspace(student,catalog).get("records"));
+        verify(views,times(1)).rows(contains("FROM health_records"),eq("S"));
+        verify(views,never()).consultations(eq(student),anyString(),any(Object[].class));
     }
 
     @Test void catalogGroupsTeamMembersWithoutAnyIndividualStudentRecords(){
