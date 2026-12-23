@@ -14,9 +14,10 @@ export async function testPosters({admin,student,other,port,mark}){
  mark('海报图片上传的管理员权限、CSRF、大小与文件内容校验，以及登录后图片读取')
  const ws=await admin.get(),today=ws.serverDate,day=delta=>{const d=new Date(today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+delta);return d.toISOString().slice(0,10)}
  const loginUrl='http://127.0.0.1:'+port+'/api/login-banners'
- const publicList=async()=>{
+ const publicList=async expectedCache=>{
    const response=await fetch(loginUrl)
    assert.equal(response.status,200)
+   if(expectedCache && process.env.CAMPUS_REDIS_PORT)assert.equal(response.headers.get('x-banner-cache'),expectedCache)
    assert.match(response.headers.get('cache-control'),/no-store/)
    return (await response.json()).banners
  }
@@ -30,6 +31,7 @@ export async function testPosters({admin,student,other,port,mark}){
    await response.arrayBuffer()
  }
  const initial=await publicList()
+ if(process.env.CAMPUS_REDIS_PORT)assert.deepEqual(await publicList('HIT'),initial)
  assert.deepEqual(initial.map(b=>b.theme),['running','teal','blue'])
  assert.equal((await student.get()).loginBanners,undefined)
  const login={title:'校园服务',secondLine:'开放预约',label:'新学期',subtitle:'服务时间已更新',theme:'running',sort:2,enabled:true,imageId:uploaded.id,startsOn:day(1),endsOn:day(2)}
@@ -52,7 +54,8 @@ export async function testPosters({admin,student,other,port,mark}){
  await admin.put(loginPath,{...await current(),startsOn:today,endsOn:today})
  await admin.put(loginPath,future,409)
  await admin.post(loginPath+'/status',{enabled:false,version:future.version},409)
- const visible=await publicList()
+ const visible=await publicList('MISS')
+ if(process.env.CAMPUS_REDIS_PORT)assert.deepEqual(await publicList('HIT'),visible)
  assert.equal(visible.length,4)
  assert.equal(visible[0].id,initial[0].id)
  assert.equal(visible.at(-1).id,initial[2].id)
@@ -60,7 +63,8 @@ export async function testPosters({admin,student,other,port,mark}){
  assert.deepEqual((await admin.get()).banners,ws.banners)
  await readImage(200)
  await admin.post(loginPath+'/status',{enabled:false,version:(await current()).version})
- assert.deepEqual(await publicList(),initial)
+ assert.deepEqual(await publicList('MISS'),initial)
+ if(process.env.CAMPUS_REDIS_PORT)assert.deepEqual(await publicList('HIT'),initial)
  await readImage(404)
  mark('登录海报的匿名只读范围、日期边界、排序、图片撤回、版本校验与首页隔离')
  const base={title:'活动公告测试',subtitle:'活动提醒',theme:'teal',sort:1,enabled:true,kind:'notice',imageId:uploaded.id,presentation:'poster',content:'报到流程\n携带学生证',startsOn:today,endsOn:day(2)}

@@ -19,8 +19,9 @@ import static cn.campushealth.ApiException.*;
 @RequestMapping("/api")
 public class PosterImageController {
     final PosterService posters;
+    private final LoginBannerCache cache;
     final Database db;final AuthService auth;final PosterStorage storage;final Semaphore processing=new Semaphore(1);
-    public PosterImageController(Database db,AuthService auth,PosterService posters,PosterStorage storage){this.posters=posters;this.db=db;this.auth=auth;this.storage=storage;}
+    public PosterImageController(Database db,AuthService auth,PosterService posters,PosterStorage storage, LoginBannerCache cache){this.cache=cache;this.posters=posters;this.db=db;this.auth=auth;this.storage=storage;}
     @org.springframework.transaction.annotation.Transactional
     @PostMapping("/poster-images") public Object upload(@RequestAttribute Actor actor,@RequestParam("file") MultipartFile file) throws IOException {
         actor.require("admin");require(!file.isEmpty()&&file.getSize()<=4*1024*1024,"请选择不超过4MB的JPG或PNG图片。");
@@ -40,7 +41,11 @@ public class PosterImageController {
         }catch(ApiException e){throw e;}catch(Exception e){throw new ApiException(400,"图片处理失败，请选择有效的JPG或PNG图片。");}finally{processing.release();}
     }
     @GetMapping("/login-banners")
-    public Object loginBanners(){return Map.of("banners",posters.loginList(false));}
+    public Object loginBanners(jakarta.servlet.http.HttpServletResponse response){
+        var result = cache.read();
+        response.setHeader("X-Banner-Cache", result.status());
+        return Map.of("banners", result.banners());
+    }
 
     @GetMapping("/login-banners/images/{id}")
     public ResponseEntity<byte[]> loginImage(@PathVariable String id) throws IOException {

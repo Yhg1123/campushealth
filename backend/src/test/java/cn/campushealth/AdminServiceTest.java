@@ -16,7 +16,7 @@ class AdminServiceTest {
     private final AuthService auth=mock(AuthService.class);
     private final PlatformTransactionManager transactions=mock(PlatformTransactionManager.class);
     private final TransactionStatus tx=new SimpleTransactionStatus();
-    private final AdminService service=new AdminService(db,auth,new AppointmentService(db,null,auth,null,null),null,transactions);
+    private final AdminService service=new AdminService(db,auth,new AppointmentService(db,null,auth,null,null),null,transactions,null);
     private final Actor admin=new Actor("A","a","admin","管理员","",false);
     private final Map<String,Object> slot=map("hospitalId","H","doctorId","D2","typeId","T",
         "date",today().plusDays(2).toString(),"start","10:00","end","11:00","status","开放","capacity",5);

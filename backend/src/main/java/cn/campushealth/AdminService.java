@@ -14,8 +14,10 @@ import static cn.campushealth.ApiException.*;
 @Service
 public class AdminService {
     final Database db;final AuthService auth;final AppointmentService appointments;final PosterService posters;
+    private final LoginBannerCache loginCache;
     private final TransactionTemplate defaultWrite, scheduleWrite;
-    public AdminService(Database db,AuthService auth,AppointmentService appointments,PosterService posters,PlatformTransactionManager transactions){
+    public AdminService(Database db,AuthService auth,AppointmentService appointments,PosterService posters,PlatformTransactionManager transactions, LoginBannerCache loginCache){
+        this.loginCache=loginCache;
         this.db=db;this.auth=auth;this.appointments=appointments;this.posters=posters;
         defaultWrite=new TransactionTemplate(transactions);
         scheduleWrite=new TransactionTemplate(transactions);
@@ -136,6 +138,7 @@ public class AdminService {
         else{if(versioned)values.put("version",((Number)prior.get("version")).intValue()+1);db.edit(table,id,values);}
         if(changedTeam!=null)changedTeam.store(db,id);
         if(kind.equals("users")&&!enabled)db.update("DELETE FROM auth_sessions WHERE user_id=?",id);
+        if ("login-banners".equals(kind)) loginCache.changedAfterCommit();
         auth.audit(actor,(requestedId==null?"新增":"更新")+auditKind(kind),id,AuditDetails.adminChange(kind,values,prior));
         return Map.of("id",id);
     }
@@ -144,6 +147,7 @@ public class AdminService {
         if(kind.equals("hospitals")&&!enabled)protectAffiliations(id,str(row,"service_kind"),str(row,"service_kind"),false);
         if(kind.equals("users")){protectAdmin(actor,row,enabled);if(!enabled&&str(row,"role").equals("doctor"))protectDoctor(id);if(!enabled)db.update("DELETE FROM auth_sessions WHERE user_id=?",id);}if(kind.equals("rules")&&enabled)db.update("UPDATE assessment_rules SET enabled=FALSE WHERE type=?",row.get("type"));db.update("UPDATE "+table+" SET enabled=?"+(versioned?",version=version+1":"")+" WHERE id=?",enabled,id);
         row.put("enabled",enabled);
+        if ("login-banners".equals(kind)) loginCache.changedAfterCommit();
         auth.audit(actor,(enabled?"启用":"停用")+auditKind(kind),id,AuditDetails.adminChange(kind,row,null));
     }
     // 【后端】功能模块 · 用户信息管理与账号分配
