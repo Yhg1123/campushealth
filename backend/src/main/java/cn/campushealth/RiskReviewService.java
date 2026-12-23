@@ -142,6 +142,7 @@ public class RiskReviewService {
         return map("id",saved,"created",id.equals(saved));
     }
 
+    // 【后端】【病情预测】学生待复核时隐藏详细依据，医生发布意见后再显示相应内容。
     @Transactional(readOnly=true)
     // 【后端】【风险复核】查看详情前校验当前角色能否读取这条记录。
     public Object detail(Actor actor,String id) {
@@ -172,6 +173,7 @@ public class RiskReviewService {
     }
 
     private void authorize(Actor actor,Map<String,Object> row) {
+        // 【后端】【病情预测管理】校验任务可见范围，管理员可看进度，详细依据和意见正文另有限制。
         boolean allowed=switch(actor.role()) {
             case "admin" -> true;
             case "student" -> actor.id().equals(row.get("student_id"));
@@ -203,13 +205,16 @@ public class RiskReviewService {
             }
             case "提交反馈" -> {
                 actor.require("student");
+                // 【后端】【随访反馈】学生只能对待随访任务提交反馈，医生可继续安排或完成复核。
                 conflict(status.equals("待随访"),"当前无需提交反馈。");
                 note=note(body);
                 status="已反馈";
             }
+            // 【后端】 【风险复核】医生可直接完成复核并清除随访日期，选择安排随访时才需要日期。
             case "安排随访","完成复核" -> {
                 actor.require("doctor");
                 note=note(body);
+                // 【后端】【完成复核】直接完成时无需日期，清除原有随访截止日并保留处理意见。
                 if(action.equals("安排随访")) {
                     due=text(body,"dueOn",10);
                     try {

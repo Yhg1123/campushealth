@@ -34,6 +34,7 @@ public class AdminService {
         if(!previousKind.equals(kind) || (!enabled && previousKind.equals("external")))
             conflict(db.count("SELECT COUNT(*) FROM sys_users WHERE role='doctor' AND hospital_id=?",id)==0,"此机构仍关联医生，请先为相关医生调整接诊科室。");
     }
+    // 【后端】 【医生管理】停用或调科前检查医生名下未完成的风险复核与随访任务。
     void protectDoctor(String id){
         conflict(db.count("SELECT COUNT(*) FROM risk_reviews WHERE doctor_id=? AND status<>'已完成'",id)==0,
             "该医生有未完成的风险复核或随访，请先完成或转交。");
@@ -51,9 +52,11 @@ public class AdminService {
         ExamTeam changedTeam=null;
         switch(kind){
             // 【后端】【账号权限】账号分配同时核对角色与任职机构，避免变更后原业务失去负责人。
+            // 【后端】【人员与账号】管理员通过 users 维护学生、医生和管理员。已有账号保留原角色。
             case "users"->{
                 String name=text(request,"name",80),username=text(request,"number",64),label=text(request,"role",16),role=switch(label){case "学生"->"student";case "医生"->"doctor";case "管理员"->"admin";default->throw new ApiException(400,"账号角色无效。");};
                 require(username.matches("[A-Za-z0-9_@.\\-]{3,64}"),"账号只支持 3–64 位字母、数字及 _ @ . -。");require(prior==null||str(prior,"role").equals(role),"已有账号不能直接更改业务角色。");protectAdmin(actor,prior,enabled);
+                // 【后端】【医生管理】新增或编辑医生时校验校内接诊科室，外聘来源需另选有效的院外机构。
                 String hospital=role.equals("doctor")?text(request,"hospitalId",48):null;
                 if(prior!=null&&str(prior,"role").equals("doctor")&&(!enabled||!Objects.equals(hospital,prior.get("hospital_id"))))protectDoctor(id);
                 if(hospital!=null)activeHospital(hospital,"campus");
@@ -68,7 +71,10 @@ public class AdminService {
                 if(prior==null){String password=text(request,"initialPassword",72);auth.passwordPolicy(password);values.put("password_hash",auth.hashPassword(password));values.put("must_change_password",true);}
             }
             // 【后端】【科室管理】维护服务机构与体检项目，排班引用这里的机构和项目编号。
+            // 【后端】【校医院科室】校内科室和院外机构在 hospitals 中分开标记用途，变更前核对关联账号。
             case "hospitals"->{String kindValue=str(request,"kind");if(kindValue.isEmpty())kindValue=prior==null?"campus":str(prior,"service_kind");require(Set.of("campus","external").contains(kindValue),"服务机构类型无效。");if(prior!=null)protectAffiliations(id,str(prior,"service_kind"),kindValue,enabled);values.put("service_kind",kindValue);values.put("description",str(request,"description"));require(str(request,"description").length()<=1000,"服务说明过长。");values.putAll(map("name",text(request,"name",120),"address",text(request,"address",240),"phone",text(request,"phone",40),"hours",text(request,"hours",160),"enabled",enabled));}
+            // 【后端】【体检类型】校验体检项目名称、项目说明和预计时长，供排班引用。
+            // 【后端】【体检项目】体检项目的名称、说明和时长保存在 exam_types，具体时段由排班管理。
             case "types"->values.putAll(map("name",text(request,"name",100),"description",text(request,"description",1000),"duration",integer(request,"duration",5,300),"preparation",text(request,"preparation",1000),"service_flow",text(request.containsKey("serviceFlow")?request:map("serviceFlow",prior==null?"提交预约并等待确认\n按预约时间到报到地点核验身份\n按照现场指引完成检查\n医生审核归档后，在健康档案查看结果":prior.get("service_flow")),"serviceFlow",2000),"enabled",enabled));
             // 【后端】【体检排班】解析分工和开放状态，核对已有预约、名额及每位参与医生的时间冲突。
             case "schedules"->{
@@ -101,6 +107,7 @@ public class AdminService {
                 values.putAll(map("hospital_id",hospital,"type_id",type,"exam_date",date.toString(),"start_time",start,"end_time",end,"capacity",capacity,"reserved",reserved,"status",status,"doctor_id",doctor.isEmpty()?null:doctor,"checkin_location",location,"notes",notes));
             }
             // 【后端】【健康评估】维护评级与风险提示规则，已创建的系列不能跨类型修改。
+            // 【后端】【评估规则】保存评级或风险提示规则时核对系列、版本及适用范围。
             case "rules"->{
                 String type=text(request,"type",40);
                 require(Set.of("评级规则","风险提示").contains(type),"规则类型无效。");
@@ -120,7 +127,9 @@ public class AdminService {
                 if(enabled)db.update("UPDATE assessment_rules SET enabled=FALSE WHERE type=?",type);
             }
             // 【后端】【活动海报】区分工作台活动和登录轮播的保存规则。
+            // 【后端】 【活动与海报】工作台活动由 PosterService.values 校验，登录页轮播由 loginValues 校验。
             case "banners"->values.putAll(posters.values(request));
+            // 【后端】【登录页海报】登录页使用独立的 login-banners 资源，避免与学生首页活动混用。
             case "login-banners"->values.putAll(posters.loginValues(request));
         }
         if(prior==null){values.put("id",id);db.insert(table,values);if(kind.equals("users")&&str(values,"role").equals("student"))db.insert("student_profiles",map("user_id",id));}
@@ -130,6 +139,7 @@ public class AdminService {
         auth.audit(actor,(requestedId==null?"新增":"更新")+auditKind(kind),id,AuditDetails.adminChange(kind,values,prior));
         return Map.of("id",id);
     }
+    // 【后端】 【人员与账号】停用账号时检查管理员和医生承担的业务，随后注销该用户的现有会话。
     @Transactional public void toggle(Actor actor,String kind,String id,Map<String,Object> request){actor.require("admin");require(!kind.equals("schedules"),"请编辑排班的开放状态。");String table=table(kind);var row=db.one("SELECT * FROM "+table+" WHERE id=? FOR UPDATE",id);boolean enabled=bool(request.get("enabled"));boolean versioned=Set.of("users","hospitals","types","banners","login-banners").contains(kind);if(kind.equals("users")&&Set.of("pending","rejected").contains(str(row,"registration_status")))require(!enabled,"历史申请不能启用，请由管理员新建账号。");require(request.get("enabled") instanceof Boolean,"请指定启用状态。");if(versioned)appointments.version(row,request);
         if(kind.equals("hospitals")&&!enabled)protectAffiliations(id,str(row,"service_kind"),str(row,"service_kind"),false);
         if(kind.equals("users")){protectAdmin(actor,row,enabled);if(!enabled&&str(row,"role").equals("doctor"))protectDoctor(id);if(!enabled)db.update("DELETE FROM auth_sessions WHERE user_id=?",id);}if(kind.equals("rules")&&enabled)db.update("UPDATE assessment_rules SET enabled=FALSE WHERE type=?",row.get("type"));db.update("UPDATE "+table+" SET enabled=?"+(versioned?",version=version+1":"")+" WHERE id=?",enabled,id);
@@ -137,6 +147,7 @@ public class AdminService {
         auth.audit(actor,(enabled?"启用":"停用")+auditKind(kind),id,AuditDetails.adminChange(kind,row,null));
     }
     // 【后端】功能模块 · 用户信息管理与账号分配
+    // 【后端】【重置密码】管理员为指定账号更新初始密码，要求用户下次登录时修改。
     @Transactional public void resetPassword(Actor actor,String id,Map<String,Object> request){actor.require("admin");String password=text(request,"password",72);auth.passwordPolicy(password);var account=db.one("SELECT name FROM sys_users WHERE id=? FOR UPDATE",id);require(!actor.id().equals(id),"请通过修改密码入口修改自己的密码。");db.update("UPDATE sys_users SET password_hash=?,must_change_password=TRUE,version=version+1 WHERE id=?",auth.hashPassword(password),id);db.update("DELETE FROM auth_sessions WHERE user_id=?",id);auth.audit(actor,"重置账号密码",id,"重置「"+str(account,"name")+"」的登录密码，下次登录须修改");}
     // 【后端】【个人资料】独立更新性别时保留其余健康信息，完整资料更新见 profile。
     private static String profileGender(Map<String,Object> request){

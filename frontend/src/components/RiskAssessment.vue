@@ -12,6 +12,7 @@ const HealthProfile3D=defineAsyncComponent(()=>import('./HealthProfile3D.vue'))
 defineProps({gender:{type:String,required:true}})
 const emit=defineEmits(['consult'])
 const historyKind=ref('all'),activeDimensionId=ref('')
+// 【前端】【评级与风险提示】按当前学生筛选评估记录，联动历史趋势、依据、画像和关联的风险复核。
 const entries=computed(()=>state.assessments.filter(a=>a.studentId===currentUser.value.id).sort((a,b)=>Number(!!a.isSimulated)-Number(!!b.isSimulated)||b.date.localeCompare(a.date)||(b.reviewedAt||'').localeCompare(a.reviewedAt||'')||b.id.localeCompare(a.id)))
 // 【前端】功能模块 · 健康等级评定与风险提示开发
 const selected=computed(()=>routeQuery.value.assessment?entries.value.find(a=>a.id===routeQuery.value.assessment):entries.value[0])
@@ -30,17 +31,20 @@ const portrait=computed(()=>portraitState(selected.value,{
 const build=computed(()=>portraitBuild(selected.value,isCurrent.value,state.records,state.appointments,state.serverDate))
 watch(()=>selected.value?.id,()=>{activeDimensionId.value=''})
 const incomplete=computed(()=>selected.value?.score==null||dimensions.value.some(d=>d.score==null))
+// 【前端】 【健康评估】仅在问卷和计分条件可比较时展示历次变化。
 const priorities=computed(()=>dimensions.value.filter(d=>d.score==null||d.score<80).sort((a,b)=>(a.score??-1)-(b.score??-1)))
 const comparable=computed(()=>comparableHistory(entries.value,selected.value))
 const trend=computed(()=>comparable.value.slice(-8))
 const change=computed(()=>scoreChange(comparable.value,selected.value))
 const scoreColor=computed(()=>selected.value?.score==null?'#91a1b9':selected.value.score>=80?'#279b83':selected.value.score>=60?'#3475ef':'#d69931')
 const source=computed(()=>mySubmissions.value.find(s=>s.id===selected.value?.submissionId))
+// 【前端】 【评级与风险提示】选择历史评估时将记录编号写入页面地址，重新定位当次评估。
 function choose(a){navigate('assessments',{assessment:a.id})}
 function fillSurvey(){navigate('surveys',available.value?{survey:available.value.id}:{})}
 function consult(){emit('consult',{subject:'生活习惯评估与后续服务咨询',content:'希望了解生活习惯评估的含义，并咨询适合自己的作息、活动与后续服务安排。'})}
 function focusDimension(id){activeDimensionId.value=id;document.querySelector(`[data-dimension="${id}"]`)?.scrollIntoView({behavior:'smooth',block:'center'})}
 function showRecipes(){const section=document.getElementById('daily-recipes');section?.scrollIntoView({behavior:'smooth',block:'start'});section?.focus({preventScroll:true})}
+// 【前端】【评估解读】学生确认后才请求解读当前评估。
 function aiExplain(){const a=selected.value;if(!a)return;confirmAction('智能辅助解读',`${a.isSimulated?'当前记录为系统预置内容，不代表你的真实健康情况。':''}将本次保存的问卷和评估发给深度求索生成参考解释，系统会移除姓名与账号等身份信息。`,async()=>{const result=await explainAssessment(a);openForm({title:'智能评估解读 · 参考内容',description:result.text,submitText:'知道了',onSubmit:()=>{}});return false},'生成解读')}
 </script>
 <template>

@@ -19,10 +19,12 @@ module.exports=async function riskReviewFlow({pages,output,snapshot,booking,mark
     await panel(p).locator('.review-info,.review-rule').first().waitFor()
   }
   const close=p=>p.getByRole('button',{name:'关闭详情',exact:true}).click()
+  // 【前端测试】【病情预测】医生复核前，学生只看到待复核提示。
   await open(student,'病情预测')
   assert.match(await panel(student).innerText(),/等待医生复核/)
   assert.equal(await panel(student).locator('.review-metric').count(),0)
   await close(student)
+  // 【前端测试】【病情预测管理】管理员可查看规则版本，不能读取测量明细。
   await open(admin,'病情预测管理')
   await panel(admin).locator('summary').first().click()
   assert.match(await panel(admin).innerText(),/campus-review-v1/)

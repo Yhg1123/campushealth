@@ -8,22 +8,33 @@ defineEmits(['select'])
 const expanded = ref([])
 const definitions = {
   admin: [
+    // 【前端】【工作空间】管理员总览，医生与学生的工作空间入口见下方各角色定义。
     ['workspace', '工作空间', 'grid', ['overview']],
+    // 【前端】【人员与科室】人员与账号、医生管理和校医院科室共用这组导航。
     ['people', '人员与科室', 'users', ['users', 'doctors', 'hospitals']],
+    // 【前端】【体检服务】依次打开体检类型、体检排班和预约管理。
     ['checkups', '体检服务', 'calendar', ['types', 'schedules', 'appointments']],
+    // 【前端】【问诊与档案】查看问诊管理与学生健康档案。
     ['care', '问诊与档案', 'folder', ['consultations', 'records']],
+    // 【前端】【问卷与评估】问卷管理、评估规则、评级与风险记录和病情预测管理。
     ['assessment', '问卷与评估', 'clipboard', ['surveys', 'rules', 'assessments', 'predictions']],
+    // 【前端】【平台设置】活动与海报、操作日志的侧栏入口。
     ['settings', '平台设置', 'settings', ['banners', 'audit']]
   ],
   doctor: [
     ['workspace', '工作空间', 'grid', ['overview', 'attendance']],
+    // 【前端】【诊疗服务】问诊处理、体检预约、体检结果录入。
     ['care', '诊疗服务', 'pulse', ['consultations', 'appointments', 'results']],
+    // 【前端】【问卷与档案】问卷审核、风险复核与授权健康档案。
     ['records', '问卷与档案', 'clipboard', ['review', 'predictions', 'records']]
   ],
   student: [
     ['workspace', '工作空间', 'grid', ['overview']],
+    // 【前端】【健康服务】找医生、体检预约和健康问诊。
     ['care', '健康服务', 'heart', ['doctors', 'appointments', 'consultations']],
+    // 【前端】【健康记录】学生查看档案、问卷、评级与风险提示及病情预测。
     ['records', '健康记录', 'folder', ['records', 'surveys', 'assessments', 'predictions']],
+    // 【前端】【我的信息】学生维护个人资料的入口。
     ['profile', '我的信息', 'user', ['profile']]
   ]
 }

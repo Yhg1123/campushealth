@@ -5,6 +5,7 @@ import {aiStatus,generateMealPlan} from '../store'
 import UiIcon from './UiIcon.vue'
 import RecordDrawer from './RecordDrawer.vue'
 
+// 【前端】【AI食谱】选择用餐场景、口味和要避开的食材，仅发送本次选择。
 const scenes=['校园食堂','自己做饭'], tastes=['家常','清淡','微辣']
 const foods=['牛奶','鸡蛋','花生','坚果','大豆','小麦','鱼虾','猪肉','牛羊肉']
 const labels={breakfast:'早餐',lunch:'午餐',dinner:'晚餐'}
@@ -16,6 +17,7 @@ async function top(){
  panel.value?.focus({preventScroll:true})
 }
 function edit(){meals.value=null;error.value='';top()}
+// 【前端】【AI 定制三餐】生成早餐、午餐、晚餐，失败时保留上一次成功的搭配。
 async function generate(){
  if(busy.value||!aiStatus.configured)return
  busy.value=true;error.value=''

@@ -6,6 +6,7 @@ import UiIcon from './UiIcon.vue'
 import RecordDrawer from './RecordDrawer.vue'
 import {recipes,recipePrinciples} from '../healthy-recipes.mjs'
 
+// 【前端】 【健康食谱】展示三道主推食谱和备选搭配，按需在 AiMealPlanner 中定制。
 const selected=ref(null),featured=recipes.slice(0,3),alternatives=recipes.slice(3)
 const nextRecipe=computed(()=>recipes[(recipes.findIndex(recipe=>recipe.id===selected.value?.id)+1)%recipes.length])
 function show(recipe){selected.value=recipe;nextTick(()=>document.querySelector('.recipe-detail')?.closest('.record-drawer-body')?.scrollTo({top:0,behavior:'auto'}))}

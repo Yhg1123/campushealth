@@ -14,6 +14,7 @@ public class ScheduleQueryController {
     private final WorkspaceService views;
     public ScheduleQueryController(WorkspaceService views){this.views=views;}
 
+    // 【后端】 【体检排班】学生按日期、科室、项目或医生查询可预约的时段。
     @GetMapping("/schedules")
     public Object schedules(@RequestAttribute Actor actor,@RequestParam(defaultValue="") String date,
             @RequestParam(defaultValue="") String typeId,@RequestParam(defaultValue="") String hospitalId,

@@ -24,6 +24,7 @@ const revisitAdvice=computed(()=>state.consultations.filter(c=>{
 }).sort((a,b)=>b.closureReviewedAt.localeCompare(a.closureReviewedAt)))
 const myAppointments=computed(()=>state.appointments.filter(item=>item.studentId===currentUser.value.id))
 const arrangement=appointment=>checkupGuide(state,state.schedules.find(slot=>slot.id===appointment.scheduleId),appointment)
+// 【前端】【健康首页】学生首页按本人预约、进行中问诊和待填问卷整理健康安排。
 const upcoming=computed(()=>myAppointments.value.filter(appointment=>{
  const guide=arrangement(appointment)
  return !appointment.arrivedAt&&!appointment.isSimulated&&['待确认','已确认'].includes(appointment.status)&&guide.date&&(guide.date>today.value||(guide.date===today.value&&(!state.serverTime||guide.end?.slice(0,5)>state.serverTime.slice(0,5))))

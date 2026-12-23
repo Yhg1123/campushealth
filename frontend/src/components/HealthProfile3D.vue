@@ -17,6 +17,7 @@ const props=defineProps({
   activeDimension:{type:String,default:''}
 })
 const emit=defineEmits(['focusDimension'])
+// 【前端】 【健康画像】根据性别选择展示模型，姿态由 portrait 提供。
 const variant = props.gender === '女' ? 'female' : props.gender === '男' ? 'male' : 'neutral'
 const modelUrl = {male:maleModel, female:femaleModel, neutral:neutralModel}[variant]
 

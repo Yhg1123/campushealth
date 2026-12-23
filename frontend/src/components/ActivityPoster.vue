@@ -4,6 +4,7 @@ import BannerBackdrop from './BannerBackdrop.vue'
 import UiIcon from './UiIcon.vue'
 defineProps({banner:Object,preview:Boolean})
 defineEmits(['action','details'])
+// 【前端】 【活动海报】区分体检活动、问卷提醒和公告，按类型显示入口。
 const labels={booking:'体检活动',survey:'问卷提醒',notice:'校园公告'}
 </script>
 <template>

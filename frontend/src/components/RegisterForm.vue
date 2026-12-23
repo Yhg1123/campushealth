@@ -6,6 +6,7 @@ import {registerAccount} from '../store'
 defineEmits(['back'])
 const values=reactive({name:'',phone:'',department:'',username:'',password:'',confirmPassword:''})
 const busy=ref(false),error=ref('')
+// 【前端】【注册】校验注册信息后提交学生账号，医生及管理员账号由管理员分配。
 async function submit(){
  if(busy.value)return;error.value='';if(values.password!==values.confirmPassword){error.value='两次输入的密码不一致。';return}
  busy.value=true

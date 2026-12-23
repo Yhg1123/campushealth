@@ -36,6 +36,7 @@ const visibleSlides = computed(() => {
   const indices = new Set([scene.value, (scene.value + 1) % count, (scene.value + count - 1) % count])
   return scenes.value.filter((item, index) => item.src && indices.has(index))
 })
+// 【前端】【登录】提交账号和密码，成功后根据服务端返回的角色进入对应工作台。
 async function login() {
   if (busy.value) return
   busy.value = true; error.value = ''

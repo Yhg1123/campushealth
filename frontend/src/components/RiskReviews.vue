@@ -14,9 +14,11 @@ import RiskEvidence from './RiskEvidence.vue'
 const admin=role.value==='admin',doctor=role.value==='doctor',student=role.value==='student'
 const keyword=ref(''),page=ref(1),filter=ref(routeQuery.value.filter||'全部')
 const target=ref(''),busy=ref(false),error=ref(''),detail=ref(null),loading=ref(false)
+// 【前端】 【健康随访】处理方式、医生意见、随访日期和转交对象随当前任务切换。
 const action=ref(''),note=ref(''),dueOn=ref(''),nextDoctor=ref('')
 const students=computed(()=>state.users.filter(u=>u.role==='学生'&&u.enabled))
 const activeRule=computed(()=>state.rules.find(r=>r.type==='风险提示'&&r.enabled))
+// 【前端】【病情预测】学生优先看到逾期和待随访记录，复核前隐藏详细依据。
 const overdue=r=>r.dueOn && r.dueOn<state.serverDate
 const priority=r=>overdue(r)?0:student&&r.status==='待随访'?1:r.status==='已反馈'?1:r.status==='待复核'&&r.alertCount?2:r.status==='待复核'?3:r.status==='待随访'?4:5
 const records=computed(()=>state.riskReviews.filter(r=>[r.studentName,r.doctorName,r.triggerName,r.ruleName]
@@ -24,10 +26,13 @@ const records=computed(()=>state.riskReviews.filter(r=>[r.studentName,r.doctorNa
 const matches=(r,key)=>key==='全部'||(key==='已逾期'?overdue(r):r.status===key)
 const filtered=computed(()=>records.value.filter(r=>matches(r,filter.value)))
 const selected=computed(()=>state.riskReviews.find(r=>r.id===routeQuery.value.review))
+// 【前端】【病情预测管理】管理员可在参与原始业务的其他医生中选择转交对象。
 const candidates=computed(()=>(detail.value?.candidates||[]).filter(id=>id!==selected.value?.doctorId))
 const hasRule=computed(()=>student||!!activeRule.value)
+// 【前端】 【风险复核】已完成的记录只读。医生可安排随访，也可以直接完成复核。
 const showForm=computed(()=>selected.value?.status!=='已完成'&&(doctor||
   (student&&selected.value?.status==='待随访')||(admin&&candidates.value.length)))
+// 【前端】【完成复核】处理方式切换为完成复核后，不再显示日期输入框。
 const submitLabel=computed(()=>student?'提交反馈':admin?'确认转交':action.value==='安排随访'?'发布随访安排':'确认完成复核')
 watch([keyword,filter],()=>page.value=1)
 watch(()=>routeQuery.value.filter,f=>{filter.value=f||'全部'})
@@ -59,6 +64,7 @@ watch([()=>selected.value?.id,()=>selected.value?.version],async ([id,version],p
 },{immediate:true})
 
 // 【前端】【风险复核】依据选中学生的档案生成复核记录，打开详情查看依据。
+// 【前端】 【病情预测管理】按选中学生的最新资料生成任务，资料未变时打开原记录。
 async function generate(){
   if(busy.value)return
   busy.value=true
@@ -73,11 +79,13 @@ async function generate(){
   finally{busy.value=false}
 }
 // 【前端】【健康随访】根据当前角色和任务阶段提交处理意见或反馈。
+// 【前端】【随访反馈】学生反馈和医生处理共用提交入口，依据版本防止覆盖。
 async function process(){
   if(busy.value||!detail.value)return
   busy.value=true
   error.value=''
   try {
+    // 【前端】 【病情预测】学生提交反馈时带上当前记录版本，只有医生安排随访时才发送日期。
     await mutation('/risk-reviews/'+selected.value.id,{
       version:detail.value.version,action:action.value,note:note.value.trim(),
       dueOn:action.value==='安排随访'?dueOn.value:undefined,doctorId:nextDoctor.value||undefined

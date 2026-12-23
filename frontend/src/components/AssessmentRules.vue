@@ -7,6 +7,7 @@ import UiIcon from './UiIcon.vue'
 import TableAction from './TableAction.vue'
 import RecordDrawer from './RecordDrawer.vue'
 
+// 【前端】【评估规则】展示内置评分方法、适用范围与核对依据，规则编辑由 save 提交。
 const builtIn = {
   id:'campus-lifestyle-v1',name:'校园生活习惯四维自评',version:1,type:'问卷专属',enabled:true,
   appliesTo:'已开启四维评估、由指定医生审核通过的生活习惯问卷。',
@@ -46,6 +47,7 @@ function create(prior=null){
   }
 }
 defineExpose({create})
+// 【前端】 【评估规则】提交规则内容和版本，保存后同步列表和当前编辑状态。
 async function save(){
   if(busy.value)return
   const data={...editing.value}

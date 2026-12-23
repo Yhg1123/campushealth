@@ -59,6 +59,7 @@ try{
  mark('AI 食谱仅学生可用、只发送所选偏好、分餐展示并限制重复请求')
  // 旧版样例为已到场待录入，不受执行测试时的本地时刻影响。
  await databaseQuery("UPDATE "+testName+".appointments SET arrived_at=NOW(),arrived_by='D001' WHERE id='YY20261129003'")
+ // 【后端测试】【管理概览】管理端工作台查询登记学生及服务端时间。
  const initial=await admin.get(),students=initial.users.filter(u=>u.role==='学生')
  assert.deepEqual(students.map(s=>s.name).sort(),['翁子衡','徐锦康','冯靖宸','刘勇志','王子煜','陈键'].sort());assert.equal(initial.serverDate,new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date()));assert.match(initial.serverTime,/^\d{2}:\d{2}:\d{2}$/)
  mark('真实MySQL迁移初始化、六位组员资料与密码登录')
@@ -72,6 +73,7 @@ try{
  assert.equal(plain.response.headers.get('content-encoding'),null)
  assert.deepEqual(compressed.value.schedules,plain.value.schedules)
  assert.deepEqual(compressed.value.schedules,otherStudent.schedules)
+ // 【后端测试】【健康首页】并发读取两个学生的工作台，验证个人数据互不混入。
  for(const [student,home] of [[s1,compressed.value],[s2,otherStudent]]){
   assert.equal(home.profile.id,student.user.id)
   assert.deepEqual(home.authorizedStudentIds,[student.user.id])
@@ -99,6 +101,7 @@ try{
  assert.equal(initial.users.filter(u=>u.name.endsWith('接诊组')).length,3)
  mark('科室服务目录每科五类服务与充足未来排班、同科室医生关联、时长容量和来源记录')
  await testAttendance({admin,student:s1,doctor:d1,other:d2,databaseQuery,schema:testName,mark})
+ // 【后端测试】【个人资料】单独更新性别时，其他健康信息保持不变。
  const profileBefore=await s1.get();assert.equal(profileBefore.profile.medicalHistory,'');assert.equal(profileBefore.profile.currentConcern,'');assert.deepEqual(profileBefore.healthFollowups,[])
  const healthContext={name:profileBefore.profile.name,phone:profileBefore.profile.phone,gender:'未填写',birth:'',allergy:'无',emergency:'',medicalHistory:'隔离测试：既往情况，仅供接口验证。',currentConcern:'隔离测试：近几天持续观察的情况。'}
  await s1.put('/profile',healthContext);let ownProfile=await s1.get();assert.equal(ownProfile.profile.medicalHistory,healthContext.medicalHistory);assert.equal(ownProfile.profile.currentConcern,healthContext.currentConcern);assert.equal((await admin.get('/admin/students/S001/profile')).medicalHistory,undefined)
@@ -118,10 +121,12 @@ try{
  await admin.post('/health-followups',{trend:'差不多',note:'越权测试'},403);await s1.post('/health-followups',{trend:'未知状态',note:'无效趋势'},400);await s1.post('/health-followups',{trend:'好转',note:''},400)
  await s1.post('/health-followups',{trend:'好转',note:'隔离测试：今天的情况有所减轻。'});ownProfile=await s1.get();assert.equal(ownProfile.healthFollowups.length,1);assert.equal(ownProfile.healthFollowups[0].trend,'好转');assert.equal((await s2.get()).healthFollowups.length,0)
  mark('个人既往情况与当前关注写入MySQL、自我记录保存及学生间数据隔离')
+ // 【后端测试】【问诊管理】管理员读取预置问诊及 AI 交接数据，核对预置标记。
  const dialogueExamples=initial.consultations.filter(c=>c.id.startsWith('CDLG_'));assert.equal(dialogueExamples.length,12);assert.ok(dialogueExamples.every(c=>c.isSimulated&&c.status==='已结束'&&!c.aiEnabled&&c.messages.length===7));assert.ok(dialogueExamples.every(c=>c.messages.filter(m=>m.sender==='AI助手').length===2&&c.messages.filter(m=>m.sender==='AI助手').every(m=>m.model==='local-example'&&m.content.startsWith('课程模拟 · AI候诊示例'))));assert.ok(dialogueExamples.every(c=>c.aiBrief?.example&&c.aiBrief.text.includes('课程模拟交接示例')));assert.ok((await s1.get()).consultations.filter(c=>c.id.startsWith('CDLG_S001_')).length===2)
  mark('课程模拟多轮问诊、预置AI回复与交接摘要明确标识，全部只读且不调用模型')
  const impersonation=await anonymous.post('/auth/login',{username:'DEMO-S001',password:'Campus@2026',role:'admin'});assert.equal(impersonation.user.role,'student')
  const staffPassword='Init9'+randomBytes(12).toString('hex')
+ // 【后端测试】【人员与账号】验证医生和管理员的建号权限及角色限制。
  for(const [role,label,username] of [['doctor','医生','ASSIGNEDDOC001'],['admin','管理员','ASSIGNEDADMIN001']]){
   const person={name:'分配账号测试'+label,phone:'18812345678',department:'校医院',hospitalId:'H001'}
   const denied=await anonymous.request('/auth/register',{method:'POST',expect:400,body:{
@@ -135,6 +140,7 @@ try{
   await d1.post('/admin/users',payload,403)
   assert.ok(!(await admin.get()).users.some(u=>u.number===username),'拒绝的申请不能生成账号')
   if(role==='doctor'){
+   // 【后端测试】【医生管理】验证接诊科室与外聘来源，停用或解除关联前检查业务限制。
    await admin.post('/admin/users',{...payload,hospitalId:'H002'},400)
    await admin.post('/admin/users',{...payload,externalHospitalId:'H001'},400)
    payload.externalHospitalId='H002'
@@ -162,6 +168,7 @@ try{
  }
  mark('拒绝公开注册医生及管理员，只有管理员能分配账号，首次登录须改密')
  // 【后端测试】【健康档案】核对学生和管理员读取档案时的权限范围。
+ // 【后端测试】【授权健康档案】比较各角色获取学生资料和健康档案时的可见范围。
  await s1.request('/admin/students/S002/profile',{expect:403});assert.equal((await admin.get('/admin/students/S002/profile')).id,'S002')
  await s1.post('/appointments',{scheduleId:'SC003'},409).then(value=>assert.match(value.message,/院外/));await admin.post('/admin/schedules',{hospitalId:'H002',typeId:'E001',doctorId:'D002',date:initial.serverDate,start:'00:00',end:'23:59',capacity:2,status:'开放'},400)
  mark('自动识别数据库身份、科室预约范围及档案访问控制')
@@ -175,6 +182,7 @@ try{
  const lifestyleSubmission=await s2.post('/surveys/CHLIFE_V3/submissions',{version:3,answers:lifestyleAnswers,isSimulated:true,score:100,dimensions:[{id:'activity',score:100}]})
  let lifecycle=(await s2.get()).submissions.find(s=>s.id===lifestyleSubmission.id);assert.equal(lifecycle.isSimulated,false);assert.equal(lifecycle.status,'待审核');assert.ok(!(await s2.get()).assessments.some(a=>a.submissionId===lifecycle.id))
  await d2.post('/submissions/'+lifecycle.id+'/review',{approve:true},403);await d1.post('/submissions/'+lifecycle.id+'/review',{approve:true,comment:'隔离库四维评分验证。'})
+ // 【后端测试】【评级与风险提示】核对学生本人评估的分值、维度和来源。
  const result=(await s2.get()).assessments.find(a=>a.submissionId===lifecycle.id);assert.equal(result.score,72);assert.equal(result.isSimulated,false);assert.deepEqual(result.dimensions.map(d=>d.score),[100,25,75,88]);assert.equal(result.dimensions.find(d=>d.id==='recovery').evidence[0].score,100);assert.equal(result.ruleSnapshot.weights.activity,25);assert.equal(result.surveySnapshot.seriesCode,'CHLIFE')
  const cloned=structuredClone(lifestyle);cloned.id=null;cloned.seriesCode='';cloned.title='独立新版四维问卷';cloned.questions[0].scoring.scores=[5,10,15];const copy=await admin.post('/surveys',cloned);await admin.post('/surveys/'+copy.id+'/publish');assert.equal((await s2.get()).assessments.find(a=>a.id===result.id).dimensions[0].score,100)
  const feedback=initial.surveys.find(s=>s.id==='CH_SERVICE'),feedbackAnswers=Object.fromEntries(feedback.questions.map(q=>[q.id,q.type==='多选'?[q.options[0]]:q.type==='文本'?'反馈验证':q.options[0]]));const feedbackSubmission=await s2.post('/surveys/'+feedback.id+'/submissions',{version:1,answers:feedbackAnswers});await d1.post('/submissions/'+feedbackSubmission.id+'/review',{approve:true});const afterFeedback=await s2.get();assert.ok(!afterFeedback.assessments.some(a=>a.submissionId===feedbackSubmission.id));assert.equal(afterFeedback.records.find(r=>r.sourceId===feedbackSubmission.id).type,'问卷反馈')
@@ -199,6 +207,7 @@ try{
  const winners=booked.filter(Boolean);assert.equal(winners.length,1);const winner=winners[0].client,loser=winner===s1?s2:s1,booking=winners[0].result.id
  let workspace=await admin.get(),ap=workspace.appointments.find(a=>a.id===booking);assert.equal(workspace.schedules.find(s=>s.id===schedule.id).reserved,1);assert.equal(ap.studentId,winner.user.id)
  await loser.post(`/appointments/${booking}/cancel`,{reason:'越权测试',version:ap.version},403)
+ // 【后端测试】【预约管理】确认预约时校验版本，取消后核对剩余名额。
  await admin.post(`/appointments/${booking}/confirm`,{version:ap.version});await admin.post(`/appointments/${booking}/confirm`,{version:ap.version},409)
  ap=(await winner.get()).appointments.find(a=>a.id===booking)
  await winner.post(`/appointments/${booking}/cancel`,{reason:'自动化测试取消',version:ap.version});await winner.post(`/appointments/${booking}/cancel`,{reason:'重复取消',version:ap.version},409)
@@ -308,6 +317,7 @@ try{
  await cancelTestAppointment(changeId)
  mark('改期保留前后编号和时间，越权、跨科室、满额、版本变化及并发重复提交不丢失原预约')
  // Keep this entire responsibility/guide scenario inside the isolated test schema.
+ // 【后端测试】【体检类型】创建体检项目，随后修改项目验证预约指引快照。
  const serviceType=await admin.post('/admin/types',{name:'服务关联验证',description:'核验项目、准备与到场流程。',duration:35,preparation:'携带身份凭证。',serviceFlow:'等待预约确认\n到指定报到点核验身份\n按现场指引完成检查\n查看健康档案',enabled:true})
  const servicePayload={hospitalId:'H001',typeId:serviceType.id,doctorId:'D001',checkinLocation:'隔离测试报到处',notes:'请先核验预约编号。',date:initial.serverDate,start:'00:00',end:'23:59',capacity:3,status:'开放'}
  await admin.post('/admin/schedules',{...servicePayload,doctorId:''},400);await admin.post('/admin/schedules',{...servicePayload,doctorId:'S001'},400);await admin.post('/admin/schedules',{...servicePayload,doctorId:'D002'},400)
@@ -359,6 +369,7 @@ try{
  assert.ok(attended.arrivedAt)
  await admin.post(decision+'/cancel',{version:attended.version,reason:'到场后取消'},409)
  {
+  // 【后端测试】【体检结果录入】核对医生草稿的独立保存、续填和提交版本。
   const draftPath=decision+'/result-draft'
   const entry=await d1.get(draftPath)
   assert.equal(entry.revision,0)
@@ -455,7 +466,9 @@ try{
 
  // 【后端测试】【在线问诊】检查问诊消息和归档后学生可查阅的健康记录。
  // 【后端测试】测试入口 · 在线问诊与健康档案功能测试
+ // 【后端测试】【健康问诊】核对学生发起、补充消息与结束后的只读限制。
  const c=await s1.post('/consultations',{subject:'测试问诊流程',content:'仅用于验证问诊和归档。'})
+ // 【后端测试】【问诊处理】两位医生并发接诊时只允许一人成功。
  const accepts=await Promise.all([d1,d2].map(async client=>{try{await client.post(`/consultations/${c.id}/accept`);return client}catch(e){assert.match(e.message,/409/);return null}}));assert.equal(accepts.filter(Boolean).length,1)
  const owner=accepts.find(Boolean),other=owner===d1?d2:d1
  await other.post(`/consultations/${c.id}/messages`,{content:'越权'},403);await s2.post(`/consultations/${c.id}/messages`,{content:'越权'},403)
@@ -477,9 +490,11 @@ try{
  const answers={q1:'6至8小时',q2:'每周1至2次',q3:['规律作息'],q4:'测试回答'}
  await s1.post('/surveys/WJ001/submissions',{version:999,answers},400)
  const submission=await s1.post('/surveys/WJ001/submissions',{version:2,answers});await s1.post('/surveys/WJ001/submissions',{version:2,answers},409)
+ // 【后端测试】【问卷管理】从原版复制新问卷，验证版本发布和题目冻结。
  const old=(await admin.get()).surveys.find(s=>s.id==='WJ001'),clone=JSON.parse(JSON.stringify(old));clone.id=null;clone.seriesCode='WJ001';clone.title='自动化测试V3';clone.reviewerId='D002';clone.questions[0].title='新版本题干'
  const next=await admin.post('/surveys',clone);await admin.post(`/surveys/${next.id}/publish`)
  await admin.post('/surveys',{...old,title:'试图覆盖已发布版本'},409)
+ // 【后端测试】【问卷审核】验证指定审核人、退回理由和重复审核限制。
  await d2.post(`/submissions/${submission.id}/review`,{approve:true,comment:''},403)
  await d1.post(`/submissions/${submission.id}/review`,{approve:false,comment:''},400)
  await d1.post(`/submissions/${submission.id}/review`,{approve:true,comment:'已核对测试数据。'});await d1.post(`/submissions/${submission.id}/review`,{approve:true,comment:''},409)
@@ -500,12 +515,14 @@ try{
  assert.ok(!audit.some(l=>l.detail.includes('仅用于验证问诊和归档')))
  mark('操作日志仅管理员可见，保留变更项、原问卷和预约信息，排除密码、答卷与问诊正文')
  const protocol={appliesTo:'已审核生活习惯问卷',sourceNote:'自编教学规则',reviewSteps:'核对选项顺序和必答题完整性',revisionNote:'完善适用范围'}
+ // 【后端测试】【评估规则】修改已发布规则时检查版本和类型约束。
  await admin.put('/admin/rules/R001',{...originalRule,enabled:true},400)
  await admin.put('/admin/rules/R001',{...originalRule,...protocol,type:'风险提示'},400)
  const inactive=await admin.put('/admin/rules/R001',{...originalRule,...protocol,enabled:false})
  assert.equal((await admin.get()).rules.find(r=>r.id==='R001').enabled,true)
  assert.equal((await admin.get()).rules.find(r=>r.id===inactive.id).reviewSteps,protocol.reviewSteps)
  await admin.put('/admin/rules/R001',{...originalRule,...protocol,description:'更新规则说明，不覆盖旧评估。',enabled:true})
+ // 【后端测试】【评级与风险记录】规则换版后原评估依据仍使用原快照。
  const preserved=(await s1.get()).assessments.find(a=>a.id===assessment.id);assert.equal(preserved.ruleSnapshot.version,1);assert.equal((await admin.get()).rules.filter(r=>r.type==='评级规则'&&r.enabled).length,1)
  mark('规则新版本与历史评估输入、题目、规则快照保留')
  const currentAppointment=initial.appointments.find(a=>a.id==='YY20261129003'),futureAppointment=initial.appointments.find(a=>a.id==='YY20261201001')
@@ -526,11 +543,13 @@ try{
  let accountRow=(await admin.get()).users.find(u=>u.id===account.id);await admin.post(`/admin/users/${account.id}/status`,{enabled:false,version:accountRow.version});await changed.request('/workspace',{expect:401})
  const self=(await admin.get()).users.find(u=>u.id==='A001');await admin.put('/admin/users/A001',{...self,enabled:false},400)
  mark('创建真实账号、首次改密、旧会话失效、停用与管理员保护')
+ // 【后端测试】【校医院科室】新增、编辑和停用机构时验证版本冲突。
  const hospital=await admin.post('/admin/hospitals',{name:'测试医院',address:'测试地址',phone:'未填写',hours:'工作日',enabled:true})
  let h=(await admin.get()).hospitals.find(x=>x.id===hospital.id)
  await admin.put(`/admin/hospitals/${hospital.id}`,{...h,name:'测试医院新名称'});await admin.put(`/admin/hospitals/${hospital.id}`,{...h,name:'过期修改'},409)
  h=(await admin.get()).hospitals.find(x=>x.id===hospital.id);await admin.post(`/admin/hospitals/${hospital.id}/status`,{enabled:false,version:h.version})
  await admin.post('/admin/schedules',{hospitalId:h.id,typeId:'E001',date:future,start:'13:00',end:'14:00',capacity:1,status:'开放'},400)
+ // 【后端测试】【数据与备份】管理员导出的业务 JSON 排除口令、会话和密钥。
  const exported=await admin.get('/admin/export'),encoded=JSON.stringify(exported);assert.ok(!encoded.includes('password_hash'));assert.ok(!encoded.includes('Campus@2026'));assert.ok(!encoded.includes('csrfToken'));await s1.request('/admin/export',{expect:403})
  mark('基础资料CRUD版本检查、停用引用保护与脱敏数据导出')
  const registration={username:'REGISTER001',name:'注册接口测试学生',phone:'18812345678',department:'注册测试班',password:'CampusReg@2026',confirmPassword:'CampusReg@2026'}

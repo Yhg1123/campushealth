@@ -39,6 +39,7 @@ public class DoctorAttendance {
     }
     boolean active(Map<String,Object> row){return row!=null&&row.get("checked_out_at")==null&&((Timestamp)row.get("expected_end_at")).toLocalDateTime().isAfter(localNow());}
     void version(Map<String,Object> row,Map<String,Object> body){ApiException.conflict(((Number)row.get("version")).intValue()==integer(body,"version",0,Integer.MAX_VALUE),"接诊安排已更新，请刷新后重试。");}
+    // 【后端】【签到与签退】登记本班接诊时间、地点和安排，签退时关闭该班在线接诊。
     @Transactional public Object checkIn(Actor actor,Map<String,Object> body){
         var doctor=lockDoctor(actor);String location=text(body,"location",240),note=note(body);var finish=end(body);
         var previous=db.optional("SELECT * FROM doctor_attendance WHERE doctor_id=? AND checked_out_at IS NULL ORDER BY sequence_no DESC LIMIT 1 FOR UPDATE",actor.id());
@@ -75,6 +76,7 @@ public class DoctorAttendance {
         if(current!=null&&!actor.hospitalId().equals(str(current,"hospital_id")))current=null;
         return map("current",view(current),"history",rows.stream().map(this::view).toList());
     }
+    // 【后端】【找医生】为学生整理可接诊医生、当班信息和排班摘要。
     public List<Map<String,Object>> directory(List<Map<String,Object>> schedules,List<Map<String,Object>> examTypes,LocalDateTime now){
         var doctors=db.list("SELECT u.id,u.name,u.hospital_id,h.name AS hospital_name,e.name AS external_name FROM sys_users u JOIN hospitals h ON h.id=u.hospital_id LEFT JOIN hospitals e ON e.id=u.external_hospital_id AND e.service_kind='external' AND e.enabled=TRUE WHERE u.role='doctor' AND u.enabled=TRUE AND u.registration_status='approved' AND h.enabled=TRUE AND h.service_kind='campus' ORDER BY u.name,u.id");
         var shifts=db.list("SELECT * FROM doctor_attendance WHERE checked_in_at>=? ORDER BY sequence_no DESC",Timestamp.valueOf(now.toLocalDate().atStartOfDay()));

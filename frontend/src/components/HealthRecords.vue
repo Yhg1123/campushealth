@@ -10,10 +10,12 @@ import {state,role,userName,currentUser,routeQuery,navigate,replacePageQuery} fr
 defineEmits(['consultReport'])
 const types=['全部记录','体检结果','健康问诊','问卷评估','问卷反馈','转诊建议']
 const detail=ref(null)
+// 【前端】【授权健康档案】医生只可选服务端已授权的学生，直达链接也要校验学生范围。
 const authorized=computed(()=>state.users.filter(x=>x.role==='学生'&&state.authorizedStudentIds.includes(x.id)))
 const canRead=id=>role.value==='student'?id===currentUser.value.id:authorized.value.some(u=>u.id===id)
 const source=computed(()=>routeQuery.value.source)
 const linkedRecord=computed(()=>source.value&&state.records.find(r=>r.sourceId===source.value&&canRead(r.studentId)))
+// 【前端】 【授权健康档案】从指定来源、学生编号或当前选择中定位可查阅的学生。
 const studentId=computed(()=>{
  if(role.value==='student')return currentUser.value.id
  if(linkedRecord.value)return linkedRecord.value.studentId
@@ -22,6 +24,7 @@ const studentId=computed(()=>{
 })
 const selectedType=computed(()=>!source.value&&types.includes(routeQuery.value.type)?routeQuery.value.type:types[0])
 // 【前端】功能模块 · 体检结果录入与健康档案管理开发
+// 【前端】【我的健康档案】按当前学生、记录类型和指定来源筛选档案。
 const records=computed(()=>!studentId.value?[]:state.records.filter(x=>x.studentId===studentId.value&&
  (!source.value||x.sourceId===source.value)&&(selectedType.value===types[0]||x.type===selectedType.value)).sort((a,b)=>b.date.localeCompare(a.date)))
 // 仅在进入关联记录时展开，刷新工作台时保留用户主动收起的状态。

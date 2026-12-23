@@ -74,6 +74,7 @@ export async function testPosters({admin,student,other,port,mark}){
  await change({startsOn:today,endsOn:day(2)});const latest=(await admin.get()).banners.find(b=>b.id===id);await admin.post('/admin/banners/'+id+'/status',{enabled:false,version:latest.version});assert.equal((await student.get()).banners.some(b=>b.id===id),false)
  mark('活动海报保存、展示期限自动生效、停用同步与并发修改保护')
  const slot=ws.schedules.find(s=>s.date>today&&s.status==='开放'&&ws.hospitals.find(h=>h.id===s.hospitalId)?.kind==='campus')
+ // 【后端测试】【活动与海报】体检活动关联开放排班，问卷活动根据学生提交状态决定展示。
  const booking=(await admin.post('/admin/banners',{...base,title:'专项体检活动',presentation:'cover',kind:'booking',scheduleId:slot.id})).id
  poster=(await student.get()).banners.find(b=>b.id===booking);assert.ok(poster);assert.equal(poster.scheduleId,slot.id);assert.equal(poster.hospitalId,slot.hospitalId);assert.equal(poster.typeId,slot.typeId)
  await admin.post('/admin/banners',{...base,kind:'booking',scheduleId:slot.id,hospitalId:'invalid'},400)

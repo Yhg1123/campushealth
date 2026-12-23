@@ -6,6 +6,7 @@ import UiIcon from './UiIcon.vue'
 import {state,currentUser,hospitalName,navigate,confirmAction,checkOutDoctor,refreshWorkspace,notify} from '../store'
 import {currentShift as shift,editAttendance as edit} from '../doctor-attendance'
 defineProps({compact:Boolean})
+// 【前端】【签到与签退】展示当前班次及历史记录，签退时同步结束在线接诊。
 const history=computed(()=>state.doctorAttendance?.history||[])
 const today=computed(()=>state.serverDate||'')
 const todays=computed(()=>history.value.filter(s=>s.checkedInAt.startsWith(today.value)))

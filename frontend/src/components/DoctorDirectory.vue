@@ -10,6 +10,7 @@ const props=defineProps({appointments:Array,schedules:Array,today:String})
 const emit=defineEmits(['consult'])
 const {hospital,search,onlyDuty,onlyBookable,focusId:selected,clear}=useDoctorFilters()
 const busy=ref(false)
+// 【前端】【找医生】电脑端读取在岗安排和可约时段，筛选后可跳转预约。
 const doctors=computed(()=>state.doctorAvailability||[])
 const visible=computed(()=>doctorChoices({
  doctors:doctors.value.filter(d=>!selected.value||selected.value===d.id),schedules:props.schedules,

@@ -21,6 +21,7 @@ const error = computed(() => {
 const failureGuidance=computed(()=>props.doctor?'智能助手未能生成辅助回复，学生原消息已保存；医生请直接结合原始对话继续接诊。':!ai.value.enabled?'智能候诊已关闭；可重新开启并重试，或等待医生接诊。':ai.value.attempts>=3?'已达到自动重试上限；可补充新情况，或等待医生接诊。':'学生原消息已保存，可稍后重试，医生也可以直接接诊。')
 // 【前端】【智能候诊】交接摘要随当前问诊同步，独立于医生主动生成的归档草稿。
 const preparingBrief=computed(()=>active.value&&ai.value.enabled&&['queued','running'].includes(ai.value.status))
+// 【前端】【AI 交接摘要】根据后续人工消息提示摘要时效，医生可在会话顶部预览并查看全文。
 const stale=computed(()=>props.conversation.messages?.some(m=>m.sender!=='AI助手'&&m.id>props.conversation.aiBrief?.sourceMessageId))
 const handoffWaiting=computed(()=>ai.value.status==='handed_off'&&ai.value.attempts>=3&&ai.value.sourceMessageId===lastStudent.value?.id)
 const toggleLabel=computed(()=>ai.value.enabled?'关闭智能候诊':aiStatus.configured?'开启智能候诊':'智能候诊暂不可用')
@@ -29,6 +30,7 @@ const toggleHint=computed(()=>{
  if(!ai.value.enabled) return '医生不在线时，由智能助手先回应并整理信息'
  if(ai.value.doctorOnline) return '医生在线，智能助手暂停回复'
  return props.conversation.doctorId?'医生暂时离开，智能助手可先整理你的问题':'等待医生接诊，智能助手可先补充询问'
+// 【前端】 【智能候诊】学生确认授权后开启候诊，关闭仅停止辅助回复。
 })
 async function toggle(){
  if(busy.value)return

@@ -16,6 +16,7 @@ public class ConsultationAssistant {
     final Database db; final AiService ai; final DoctorPresence presence; final ConsultationService consultations;
     final AuthService auth; final TransactionTemplate transaction;final AssistantProgress progress;
     public ConsultationAssistant(Database db,AiService ai,DoctorPresence presence,ConsultationService consultations,AuthService auth,PlatformTransactionManager manager,AssistantProgress progress){this.progress=progress;this.db=db;this.ai=ai;this.presence=presence;this.consultations=consultations;this.auth=auth;transaction=new TransactionTemplate(manager);}
+    // 【后端】 【智能候诊】核对会话归属和状态，再更新候诊授权。
     @Transactional public Object configure(Actor actor,String id,Map<String,Object> body){
         actor.require("student");var c=db.one("SELECT * FROM consultations WHERE id=? FOR UPDATE",id);consultations.readable(actor,id);
         conflict(active(c),"已结束或撤销的问诊不能设置 AI 候诊。");

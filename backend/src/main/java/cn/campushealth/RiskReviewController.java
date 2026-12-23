@@ -11,6 +11,7 @@ public class RiskReviewController {
     private final RiskReviewService reviews;
     public RiskReviewController(RiskReviewService reviews) { this.reviews=reviews; }
 
+    // 【后端】 【病情预测】学生可按本人最新资料发起评估，管理员可指定学生补评。
     @PostMapping
     public Object create(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body) {
         actor.require("student","admin");

@@ -29,6 +29,7 @@ const healthPages = [
   {id:'predictions', label:'病情预测'}
 ]
 const chosenSurvey=ref(null),answers=ref({}),surveyError=ref(''),profile=ref({...state.profile}),followupTrend=ref('差不多'),followupNote=ref('')
+// 【前端】 【健康首页】按展示顺序播放首页海报，点击后由 openPoster 进入关联业务。
 const banners=computed(()=>state.banners.filter(x=>x.enabled).sort((a,b)=>a.sort-b.sort))
 const {index:bannerIndex}=useCarousel(()=>banners.value.length,{enabled:()=>currentPage.value==='overview'})
 const currentBanner=computed(()=>banners.value[bannerIndex.value]||{title:'把健康，放进你的校园日常',subtitle:'便捷预约、及时沟通，记录每一次健康变化。',theme:'teal'})
@@ -41,6 +42,7 @@ const bookingAppointments=computed(()=>{
  return myAppointments.value.filter(a=>!a.isSimulated&&['待确认','已确认','已完成'].includes(a.status))
    .map(a=>({...a,slot:slots.get(a.scheduleId)}))
 })
+// 【前端】【健康问诊】只列出当前学生的会话，新建入口为 newConsultation，结束入口为 finishVisit。
 const myConsultations=computed(()=>state.consultations.filter(x=>x.studentId===currentUser.value.id))
 const realConsultations=computed(()=>myConsultations.value.filter(x=>!x.isSimulated))
 const healthFollowups=computed(()=>state.healthFollowups||[])
@@ -98,6 +100,7 @@ function newConsultation(prefill,report){
  })
 }
 // 【前端】【问诊复核】关闭智能候诊、撤销和结束复核分别处理。
+// 【前端】【结束问诊】学生主动结束后保留消息，等待医生复核。撤销则退出候诊队列。
 function finishVisit(c){
  const draft=reply.value.trim()?'当前输入框里的内容尚未发送。':''
  confirmAction('确认结束问诊？',draft+'结束后将停止智能回复，不能再追加消息。医生和管理员仍可查看记录，医生会复核是否建议复诊。AI 回复仅供参考，如有紧急不适请立即线下求助。',()=>closeAsStudent(c),'确认结束')
@@ -120,6 +123,7 @@ async function changeGender(gender){
   notify(genderError.value)
  }finally{pendingGender.value=''}
 }
+// 【前端】 【个人资料】校验并提交学生资料，性别单独保存，健康跟进由 recordHealthFollowup 处理。
 async function saveProfile(){
  if(profileBusy.value)return
  profileSaving.value=true
@@ -130,6 +134,7 @@ async function saveProfile(){
 function focusProfileField(id){const field=document.getElementById('profile-'+id);field?.scrollIntoView({behavior:'smooth',block:'center'});field?.focus({preventScroll:true})}
 // 【前端】【健康跟进】记录近期变化，也可从健康记录继续发起问诊。
 async function recordHealthFollowup(){const note=followupNote.value.trim();if(!note){notify('请补充本次的变化或感受。');return}try{await saveHealthFollowup(followupTrend.value,note);followupNote.value=''}catch(e){notify(e.message)}}
+// 【前端】【带上资料发起问诊】将学生选用的近期跟进内容带入问诊表单，仍需确认提交。
 function startHealthConsultation(){const recent=healthFollowups.value.slice(0,5).map(x=>x.createdAt+' · '+x.trend+'：'+x.note);const content=['我想对当前情况做持续跟进，以下均为本人自述，供医生了解：','当前关注：'+(profile.value.currentConcern?.trim()||'暂未填写，请在问诊中补充。'),'既往病史：'+(profile.value.medicalHistory?.trim()||'暂未填写。'),'过敏信息：'+(profile.value.allergy?.trim()&&profile.value.allergy!=='未登记'?profile.value.allergy:'暂未填写。'),recent.length?'最近自我记录：\n'+recent.join('\n'):'最近自我记录：暂无。','希望先了解需要补充哪些信息，以及适合的后续服务安排。'].join('\n');newConsultation({subject:'健康情况持续跟进',content})}
 function openOverviewAppointments({view='available',id}={}){navigate('appointments',id?{appointment:id}:view==='mine'?{view:'mine'}:{})}
 function openOverviewSurveys(id){navigate('surveys',id?{survey:id}:{})}

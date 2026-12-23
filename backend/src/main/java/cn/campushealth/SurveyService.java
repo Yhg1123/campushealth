@@ -46,6 +46,7 @@ public class SurveyService {
         return values;
     }
     // 【后端】功能模块 · 健康问卷创建与编辑功能实现
+    // 【后端】【问卷管理】校验审核医生和题目，保存问卷草稿及版本。
     @Transactional public Object save(Actor actor,Map<String,Object> request){
         actor.require("admin");String title=text(request,"title",160),description=str(request,"description");require(description.length()<=2000,"问卷说明过长。");LocalDate start=LocalDate.parse(text(request,"start",10)),end=LocalDate.parse(text(request,"end",10));require(!start.isAfter(end),"开始日期不能晚于截止日期。");String reviewer=text(request,"reviewerId",48);doctor(reviewer);var list=validateQuestions(request.get("questions"));String method=str(request,"assessmentMethod");if(method.isBlank())method="legacy";require(Set.of("legacy",LifestyleAssessment.METHOD).contains(method),"评估方式无效。");if(method.equals(LifestyleAssessment.METHOD)){require(bool(request.get("assessmentEnabled")),"四维评估需要启用生成评估。");lifestyle.validate(list);}
         // 【后端】功能模块 · 问卷版本管理与历史记录功能完善
@@ -75,6 +76,7 @@ public class SurveyService {
         db.insert("submission_slots",map("student_id",actor.id(),"questionnaire_id",id,"version",raw.get("version"),"submission_id",submission));auth.audit(actor,"提交健康问卷",submission);return Map.of("id",submission);
     }
     // 【后端】功能模块 · 健康问卷审核与退回修改功能开发
+    // 【后端】【问卷审核】核对指定审核人，处理通过或退回并保留审核意见。
     @Transactional public void review(Actor actor,String id,Map<String,Object> request){
         actor.require("doctor");var raw=db.one("SELECT * FROM questionnaire_submissions WHERE id=? FOR UPDATE",id);if(!actor.id().equals(str(raw,"reviewer_id")))throw new ApiException(403,"只有分配的审核医生可以审核。");conflict(str(raw,"status").equals("待审核"),"该提交已被审核。");require(request.get("approve") instanceof Boolean,"请指定审核结果。");boolean approve=bool(request.get("approve"));String comment=str(request,"comment").trim();require(comment.length()<=1000&&(approve||!comment.isEmpty()),"退回时必须填写审核意见（最多 1000 字）。");
         String assessmentId=null;
@@ -84,10 +86,12 @@ public class SurveyService {
     }
     // 医生审核时冻结适用规则。问卷的题目和选项始终以学生提交时的版本为准。
     // 【后端】【健康评估】审核通过后根据问卷配置计算结果，四维计分见 LifestyleAssessment。
+    // 【后端】 【评级与风险提示】计分问卷审核通过后，根据提交时的题目和回答生成评估。
     String assess(Actor actor,Map<String,Object> submission){
         var metadata=db.object(submission.get("surveySnapshot"));
         var snapshot=db.objects(submission.get("questionSnapshot"));
         var answers=db.object(submission.get("answers"));
+        // 【后端】 【健康评估】按当前生效的风险提示规则生成本次评估的依据。
         var reminder=risks.activeRule("风险提示");
         var rule=new LinkedHashMap<String,Object>();
         String assessment=id("PG"),name,level,explanation,advice;
@@ -130,6 +134,7 @@ public class SurveyService {
         rule.put("reminderRule",reminder);
         rule.put("reviewerId",actor.id());
         rule.put("reviewedAt",now().toString());
+        // 【后端】 【评级与风险记录】保存等级、分值和规则快照，关联本次问卷提交。
         db.insert("health_assessments",map("id",assessment,"student_id",submission.get("studentId"),"submission_id",submission.get("id"),"assessed_on",today().toString(),"score",score,"level",level,"rule_name",name,"explanation",explanation,"status","已归档","dimensions_json",db.encode(dimensions),"rule_snapshot",db.encode(rule),"input_snapshot",db.encode(answers),"question_snapshot",db.encode(snapshot)));
         if(reminder!=null)db.insert("risk_predictions",map("id",id("FX"),"assessment_id",assessment,"student_id",submission.get("studentId"),"level",level,"advice",advice,"source_snapshot",db.encode(answers),"created_at",now()));
         db.insert("health_records",map("id",id("JK"),"student_id",submission.get("studentId"),"type","问卷评估","title",metadata.get("title"),"record_date",today().toString(),"source_id",submission.get("id"),"operator_name",actor.name(),"summary","问卷已审核通过，已保存题目、答案与规则快照，供健康管理复核。"));

@@ -14,6 +14,7 @@ public class ConsultationService {
     public ConsultationService(Database db,AuthService auth,DoctorPresence presence){this.db=db;this.auth=auth;this.presence=presence;}
     public Map<String,Object> readable(Actor actor,String id){var c=db.one("SELECT * FROM consultations WHERE id=?",id);if(actor.role().equals("student")&&!actor.id().equals(str(c,"student_id")))throw new ApiException(403,"只能查看本人问诊。");if(actor.role().equals("doctor")&&!actor.id().equals(str(c,"doctor_id"))&&!str(c,"status").equals("待接诊"))throw new ApiException(403,"只能查看本人负责的问诊。");return c;}
     // 【后端】功能模块 · 在线问诊会话功能实现
+    // 【后端】【健康问诊】创建学生会话和首条消息，校验关联体检报告归属。
     @Transactional public Object create(Actor actor,Map<String,Object> request){
         actor.require("student");
         String id=id("QZ"),content=text(request,"content",4000),subject=text(request,"subject",160);
@@ -39,6 +40,7 @@ public class ConsultationService {
     }
     void message(String id,Actor actor,String content){db.insert("consultation_messages",map("consultation_id",id,"sender_id",actor.id(),"sender_role",actor.role(),"content",content,"sent_at",now()));}
     // 【后端】功能模块 · 医生接诊与在线消息交互开发
+    // 【后端】【问诊处理】领取待接诊会话，后续由负责医生回复并归档。
     @Transactional public void accept(Actor actor,String id){actor.require("doctor");conflict(db.update("UPDATE consultations SET doctor_id=?,status='进行中',version=version+1 WHERE id=? AND status='待接诊' AND doctor_id IS NULL",actor.id(),id)==1,"该问诊已被接诊或撤销。");presence.resumeOnDuty(actor);auth.audit(actor,"接诊",id);}
     @Transactional public void reply(Actor actor,String id,Map<String,Object> request){actor.require("doctor","student");var c=db.one("SELECT * FROM consultations WHERE id=? FOR UPDATE",id);readable(actor,id);conflict(str(c,"status").equals("进行中")||(actor.role().equals("student")&&str(c,"status").equals("待接诊")),"当前问诊不可追加消息。");if(actor.role().equals("doctor")&&!actor.id().equals(str(c,"doctor_id")))throw new ApiException(403,"只有负责医生可以回复。");if(actor.role().equals("doctor"))presence.resumeOnDuty(actor);message(id,actor,text(request,"content",4000));db.update("UPDATE consultations SET version=version+1 WHERE id=?",id);auth.audit(actor,"发送问诊回复",id);}
     @Transactional public void withdraw(Actor actor,String id){actor.require("student");readable(actor,id);conflict(db.update("UPDATE consultations SET status='已撤销',version=version+1 WHERE id=? AND student_id=? AND status='待接诊'",id,actor.id())==1,"只有待接诊问诊可以撤销。");auth.audit(actor,"撤销问诊",id);}
@@ -56,6 +58,7 @@ public class ConsultationService {
     }
 
     // 无人接诊时允许队列中的一位医生复核。复核只反馈是否建议复诊，不新增病历或授予档案权限。
+    // 【后端】 【问诊复核】已接诊的会话由原医生复核，未接诊的只保存首位医生提交的结果。
     @Transactional public void reviewClosure(Actor actor,String id,Map<String,Object> request) {
         actor.require("doctor");
         var c=db.one("SELECT * FROM consultations WHERE id=? FOR UPDATE",id);

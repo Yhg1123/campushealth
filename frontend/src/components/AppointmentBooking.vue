@@ -30,6 +30,7 @@ const doctors=computed(()=>{
     &&(assigned.has(u.id)||u.id===requestedDoctor.value))
 })
 const doctorSlots=computed(()=>byMode.value.filter(s=>!requestedDoctor.value||s.doctorId===requestedDoctor.value))
+// 【前端】【体检项目】按医生和时段筛出当前可以选择的体检类型。
 const availableTypes = computed(() => state.examTypes.filter(t=>t.enabled&&(!hospital.value||doctorSlots.value.some(s=>s.hospitalId===hospital.value&&s.typeId===t.id))))
 const filtered = computed(() => doctorSlots.value.filter(s => (!period.value||schedulePeriod(s.start)===period.value) && (!hospital.value || s.hospitalId===hospital.value) && (!examType.value || s.typeId===examType.value)))
 const availability = s => slotState(s,props.appointments,props.today,state.serverTime || '')
@@ -124,6 +125,7 @@ function choose(slot){
   requestedMissing.value=''
   remember()
 }
+// 【前端】 【体检预约】学生确认可约时段后触发 book，父页面负责最终提交。
 function book(){if(canBook.value)emit('book',selected.value)}
 function statusText(slot){
   return {available:`余 ${remaining(slot)} 个名额`,completed:'已完成',booked:'已预约',conflict:'时间冲突',full:'已满额',ended:'已结束',closed:'已关闭'}[availability(slot)]

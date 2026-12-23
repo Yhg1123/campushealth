@@ -36,6 +36,7 @@ record ExamTeam(String name, Map<String,List<String>> assignments) {
         return ExamMeasurements.ITEMS.stream().filter(i->keys.contains(i.key())).toList();
     }
 
+    // 【后端】 【体检分工】按排班读取组员与检查分项，组装可供查阅的分工信息。
     static List<Map<String,Object>> members(Database db,String condition,Object...args){
         var rows=db.list("""
             SELECT m.schedule_id AS scheduleId,m.doctor_id AS doctorId,u.name AS doctorName,m.items_json

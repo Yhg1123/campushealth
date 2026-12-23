@@ -42,6 +42,7 @@ const canCheckIn=computed(()=>{
    state.serverTime?.slice(0,5)>=s.start&&state.serverTime.slice(0,5)<s.end
 })
 function scheduleForAppointment(a){return state.schedules.find(s=>s.id===a?.scheduleId)}
+// 【前端】【预约改期】从原预约进入可选时段，提交后保留新旧预约的关联。
 function reschedule({appointment,guide}){
  const today=state.serverDate||DEMO_DAY
  const schedules=new Map(state.schedules.map(s=>[s.id,s]))
@@ -69,6 +70,7 @@ function reschedule({appointment,guide}){
    }
  })
 }
+// 【前端】【体检报到】学生提交报到后，还需由医生核验到场。
 function checkIn(a){
  const copy={...a}
  confirmAction('确认到场报到','请在到达报到地点后操作，并向现场医生出示预约编号。',()=>appointmentAction(copy,'check-in'),'确认报到')

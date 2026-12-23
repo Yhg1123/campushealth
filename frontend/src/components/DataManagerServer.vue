@@ -1,5 +1,6 @@
 <script setup>
 // 【前端】【数据管理】提供管理端数据操作界面，实际数据由服务器维护。
+// 【前端】【数据与备份】管理员导出业务资料和日志，完整数据库备份与恢复通过项目 BAT 入口处理。
 import {ref,watch,nextTick} from 'vue'
 import UiIcon from './UiIcon.vue'
 import {state,storageStatus,exportDemoBackup} from '../store'

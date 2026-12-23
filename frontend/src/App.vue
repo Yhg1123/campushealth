@@ -33,11 +33,13 @@ watch(role,()=>{if(!role.value)passwordOpen.value=false;mobileMenu.value=false;s
 const title=computed(()=>currentPage.value==='account'?'我的':menus[role.value]?.find(x=>x[0]===currentPage.value)?.[1]||'健康首页')
 function passwordForm(){mobileMenu.value=false;passwordOpen.value=true}
 function openBackup(){mobileMenu.value=false;dataTools.value=true}
+// 【前端】【退出登录】退出前提醒当前用户，确认后清理登录会话及未发送的草稿。
 function requestLogout(){
   mobileMenu.value=false
   const message=role.value==='admin'?'退出后需要重新登录。':'退出后需要重新登录，未发送的问诊草稿会清空。'
   confirmAction('退出登录',message,logout,'确认退出')
 }
+// 【前端】 【使用帮助】从侧栏或手机端打开当前角色的帮助内容。
 function help(){
   mobileMenu.value=false
   openForm({title:'校园健康服务帮助',fields:[{type:'serviceHelp'}]})

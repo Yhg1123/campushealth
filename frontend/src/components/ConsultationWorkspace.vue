@@ -121,6 +121,7 @@ function displayMessage(message) {
   const content = message?.content || ''
   return message?.sender === 'AI助手' ? content.replace(/^AI候诊参考[，,]/, '智能候诊参考，') : content
 }
+// 【前端】 【在线问诊】根据联系人、标题、消息和复核内容筛选会话。
 const visibleConversations = computed(() => {
   const query = search.value.trim().toLocaleLowerCase()
   return props.conversations.filter(c => !query || [otherName(c),displaySubject(c),c.closureDecision,c.closureNote,...(c.messages||[]).map(displayMessage)].join(' ').toLocaleLowerCase().includes(query))

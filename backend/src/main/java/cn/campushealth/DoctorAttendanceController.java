@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 public class DoctorAttendanceController {
     final DoctorAttendance attendance;
     public DoctorAttendanceController(DoctorAttendance attendance){this.attendance=attendance;}
+    // 【后端】 【签到与签退】依次提供签到、修改当班安排和签退三个入口。
     @PostMapping("/check-in") public Object checkIn(@RequestAttribute Actor actor,@RequestBody Map<String,Object> body){return attendance.checkIn(actor,body);}
     @PutMapping("/{id}") public Object update(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){attendance.update(actor,id,body);return BusinessController.ok();}
     @PostMapping("/{id}/check-out") public Object checkOut(@RequestAttribute Actor actor,@PathVariable String id,@RequestBody Map<String,Object> body){attendance.checkOut(actor,id,body);return BusinessController.ok();}

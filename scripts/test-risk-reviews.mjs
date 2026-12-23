@@ -15,6 +15,7 @@ export async function testRiskReviews({admin,s1,s2,d1,d2,initial,answers,surveyI
   assert.ok(original.evidence.alerts.some(t=>t.includes('活动与久坐')))
   assert.equal(original.evidence.history,'')
   assert.equal(original.evidence.metrics.find(m=>m.label==='身高').points[0].value,162.5)
+  // 【后端测试】【病情预测】学生待复核时隐藏提醒数量和详细依据。
   assert.equal(examTask.alertCount,null)
   assert.equal((await s2.get(api+'/'+examTask.id)).evidence,undefined)
   assert.equal((await admin.get(api+'/'+examTask.id)).evidence,undefined)
@@ -39,6 +40,7 @@ export async function testRiskReviews({admin,s1,s2,d1,d2,initial,answers,surveyI
   assert.equal(detail.evidence.survey.answers.length,2)
   assert.ok(!JSON.stringify(detail).includes(answers.q4))
   assert.equal(detail.rule.reminder.id,'R002')
+  // 【后端测试】【病情预测管理】转交时检查医生资格和原负责医生的访问范围。
   await admin.post(url,{version:0,action:'转交',doctorId:'S001'},400)
   await admin.post(url,{version:0,action:'转交',doctorId:'D001'})
   await d2.request(url,{expect:403})

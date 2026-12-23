@@ -11,6 +11,7 @@ const props=defineProps({schedules:Array,appointments:Array,today:String})
 const emit=defineEmits(['consult'])
 const {hospital,search,onlyDuty,onlyBookable,focusId,clear}=useDoctorFilters()
 const busy=ref(false)
+// 【前端】 【找医生】手机端按姓名、科室、在岗状态和余号筛选医生。
 const doctors=computed(()=>doctorChoices({
   doctors:state.doctorAvailability.filter(d=>!focusId.value||focusId.value===d.id),schedules:props.schedules,appointments:props.appointments,
   today:props.today,time:state.serverTime,hospital:hospital.value,search:search.value,

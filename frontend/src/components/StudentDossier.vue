@@ -16,6 +16,7 @@ const kind=ref('全部历程'),profile=ref(null),loading=ref(false),error=ref(''
 const students=computed(()=>state.users.filter(u=>u.role==='学生'||state.authorizedStudentIds.includes(u.id)))
 const studentId=computed(()=>routeQuery.value.student||students.value[0]?.id||'')
 const student=computed(()=>students.value.find(s=>s.id===studentId.value))
+// 【前端】 【健康档案】管理端按学生定位档案，并关联预约、问诊、问卷及评估记录。
 const records=computed(()=>state.records.filter(r=>r.studentId===studentId.value))
 const assessments=computed(()=>state.assessments.filter(a=>a.studentId===studentId.value))
 const events=computed(()=>{

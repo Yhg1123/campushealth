@@ -7,6 +7,7 @@ import {mutation, notify, refreshWorkspace, saveExamResult} from '../store'
 
 const props = defineProps({appointment:Object, earliest:String, today:String})
 const emit = defineEmits(['close'])
+// 【前端】【体检结果录入】按预约加载本人负责的检查项目及草稿，组长汇总、退回或归档。
 const path = '/appointments/' + props.appointment.id + '/result-draft'
 const definition = ref(null)
 const values = ref({})
@@ -118,6 +119,7 @@ function checkMeasurements() {
     return [items.value.find(i=>i.key==='systolic'),'请核对两项血压，收缩压须大于舒张压。']
   }
 }
+// 【前端】【体检结果】组长或负责医生确认归档后，报告进入学生健康档案。
 async function archive() {
   if (busy.value || !definition.value) return
   const invalid = checkMeasurements()

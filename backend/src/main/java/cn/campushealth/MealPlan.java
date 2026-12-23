@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.*;
 
+// 【后端】【AI 定制三餐】限制可提交的偏好并校验模型返回的菜品、食材和步骤。
 record MealPlan(String scene, String taste, List<String> avoid) {
     static final String KIND = "三餐食谱";
     static final String INSTRUCTION = """
@@ -28,6 +29,7 @@ record MealPlan(String scene, String taste, List<String> avoid) {
         "牛羊肉", List.of("牛肉", "牛腩", "牛排", "肥牛", "牛柳", "羊肉", "羊排", "肥羊")
     );
 
+    // 【后端】 【健康食谱】只接受固定的用餐场景、口味和忌口选项。
     static MealPlan from(Map<String,Object> input) {
         if (!input.keySet().equals(Set.of("scene", "taste", "avoid"))
                 || !(input.get("scene") instanceof String scene) || !Set.of("校园食堂", "自己做饭").contains(scene)

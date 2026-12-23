@@ -6,6 +6,7 @@ module.exports=async({pages,base,snapshot,output,mark})=>{
  await student.setViewportSize({width:390,height:844})
  await doctor.setViewportSize({width:390,height:844})
  await doctor.goto(base+'#/doctor/attendance');await doctor.locator('.attendance-panel').waitFor()
+ // 【前端测试】【签到与签退】核对医生签到、调整接诊安排及签退后的展示状态。
  await doctor.getByRole('button',{name:'签到并开始接诊',exact:true}).click()
  const form=doctor.getByRole('dialog')
  const note=form.getByLabel('接诊说明',{exact:true})
@@ -30,6 +31,7 @@ module.exports=async({pages,base,snapshot,output,mark})=>{
  assert.equal((await snapshot(doctor)).doctorAttendance.current.note,initial)
  assert.equal((await snapshot(doctor)).doctorAttendance.current.location,'综合服务楼二层201诊室')
  await doctor.screenshot({path:path.join(output,'server-doctor-attendance.png'),fullPage:true})
+ // 【前端测试】【找医生】学生按在岗医生和可约时段进入预约页面。
  await student.goto(base+'#/student/doctors');await student.locator('[data-doctor-visit="D001"]').waitFor()
  const card=student.locator('[data-doctor-visit="D001"]')
  // 手机目录提供最近可约时段，桌面目录展示医生已公布的排班摘要，分别验证。

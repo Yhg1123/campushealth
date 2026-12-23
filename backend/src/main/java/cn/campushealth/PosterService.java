@@ -105,6 +105,7 @@ public class PosterService {
         }return result;
     }
 
+    // 【后端】 【活动海报】用学生的答卷状态判断是否隐藏已完成的活动。
     static List<Map<String,Object>> forStudent(List<Banner> banners,List<Map<String,Object>> submissions){
         var visible=new ArrayList<Map<String,Object>>();
         for(var banner:banners){

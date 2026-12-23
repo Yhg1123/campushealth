@@ -32,15 +32,22 @@ watch(currentPage,()=>{clinicKind.value='campus';page.value=1;search.value='';fi
 watch([search,filterRole,statusFilter],()=>page.value=1)
 // 【前端】【后台管理】各资源的列表字段和表单配置，实际写入由 editEntity 发起。
 const config=computed(()=>({
+ // 【前端】【医生管理】管理员表格复用 users 数据。rows 只取角色为医生的账号，value 计算开放排班和待处理预约。
  doctors:{key:'users',singular:'医生',columns:[['name','医生'],['hospitalId','接诊科室'],['externalHospitalId','聘用来源'],['department','科室 / 所属单位'],['assigned','开放排班'],['pending','待处理预约'],['enabled','状态']]},
+ // 【前端】【人员与账号】展示各角色共用的账号列，新增和编辑由 editEntity 组装字段。
  users:{key:'users',singular:'账号',prefix:'U',columns:[['name','姓名'],['number','学号 / 工号'],['role','角色'],['department','班级 / 所属单位'],['phone','联系方式'],['enabled','账号状态']]},
  hospitals:{key:'hospitals',singular:clinicKind.value==='external'?'院外机构':'科室',prefix:'H',columns:[['name','科室 / 机构名称'],['address','服务地址'],['phone','联系电话'],['hours','服务时间'],['enabled','状态']]},
+ // 【前端】【体检类型】维护项目名称、预计时长和说明，关联排班可在 SchedulePreview 中查看。
  types:{key:'examTypes',singular:'体检类型',prefix:'E',columns:[['name','类型名称'],['description','项目说明'],['duration','预计时长（分钟）'],['preparation','检查准备'],['serviceFlow','到场流程'],['enabled','状态']]},
  schedules:{key:'schedules',singular:'排班',prefix:'SC',columns:[['hospitalId','校内科室'],['typeId','体检类型'],['doctorId','负责医生'],['checkinLocation','报到地点'],['date','体检日期'],['time','开放时段'],['capacity','总名额'],['reserved','已占名额'],['status','状态']]},
  rules:{key:'rules',singular:'评估规则',prefix:'R',columns:[['name','规则名称'],['type','规则类型'],['version','版本'],['description','规则说明'],['appliesTo','适用范围'],['sourceNote','依据与来源'],['reviewSteps','复核步骤'],['revisionNote','变更说明'],['enabled','状态']]},
+ // 【前端】【预约管理】按预约编号、学生和排班展示预约，详情由 selectedAppointment 定位。
  appointments:{key:'appointments',singular:'预约',columns:[['appointmentNumber','预约编号'],['studentId','学生'],['scheduleId','体检安排'],['createdAt','提交时间'],['status','预约状态']]},
+ // 【前端】【问诊管理】管理员查看问诊状态与学生结束后的复核结果，详情保留原始消息。
  consultations:{key:'consultations',singular:'问诊',columns:[['subject','问诊标题'],['studentId','学生'],['doctorId','负责医生'],['createdAt','发起时间'],['status','状态'],['closureDecision','学生结束后复核']]},
+ // 【前端】【评级与风险记录】列表和导出共用这些字段，从 selectedAssessment 查看评估依据和原始问卷。
  assessments:{key:'assessments',singular:'评估记录',columns:[['studentId','学生'],['date','评估日期'],['score','参考分值'],['level','评估结果'],['rule','规则版本']]},
+ // 【前端】 【操作日志】表格和 CSV 共用操作时间、操作人、类型、详情与结果列。
  audit:{key:'logs',singular:'操作日志',columns:[['at','操作时间'],['operator','操作人'],['action','操作类型'],['detail','操作详情'],['result','处理结果']]}
 }[currentPage.value]))
 const rows=computed(()=>{const c=config.value;if(!c)return[]
@@ -52,6 +59,7 @@ const rows=computed(()=>{const c=config.value;if(!c)return[]
  return state[c.key].filter(x=>(currentPage.value!=='doctors'||x.role==='医生')&&(!routeQuery.value.doctor||x.doctorId===routeQuery.value.doctor)&&(!routeQuery.value.type||x.typeId===routeQuery.value.type)&&(!routeQuery.value.hospital||x.hospitalId===routeQuery.value.hospital||currentPage.value==='doctors'&&x.externalHospitalId===routeQuery.value.hospital)&&(!routeQuery.value.schedule||x.scheduleId===routeQuery.value.schedule)&&(!search.value||Object.values(x).filter(v=>typeof v!=='object').join(' ').includes(search.value)||userName(x.studentId).includes(search.value)||currentPage.value==='doctors'&&[x.hospitalId,x.externalHospitalId].some(id=>id&&hospitalName(id).includes(search.value)))&&(!filterRole.value||x.role===filterRole.value)&&(!statusFilter.value||x.status===statusFilter.value))})
 const currentRows=computed(()=>rows.value.slice((page.value-1)*6,page.value*6))
 const editable=computed(()=>['users','doctors','hospitals','types','schedules','rules'].includes(currentPage.value))
+// 【前端】 【问卷管理】按标题、编号和审核医生筛选问卷，编辑后按问卷编号恢复所在页。
 const surveys=computed(()=>state.surveys.filter(x=>(!search.value||[x.title,x.id,userName(x.reviewerId)].some(v=>v.toLowerCase().includes(search.value.trim().toLowerCase())))&&(!statusFilter.value||x.status===statusFilter.value)))
 const pendingReview=computed(()=>state.submissions.filter(x=>!x.isSimulated&&x.status==='待审核'))
 const selectedAppointment=computed(()=>state.appointments.find(a=>a.id===routeQuery.value.appointment))
@@ -70,11 +78,16 @@ function value(row,k){
  if(k==='assigned')return state.schedules.filter(s=>(s.doctorId===row.id||s.team?.members.some(m=>m.doctorId===row.id))&&s.status==='开放'&&!scheduleEnded(s,state.serverDate||DEMO_DAY,state.serverTime)).length+' 个';if(k==='pending')return state.appointments.filter(a=>['待确认','已确认'].includes(a.status)&&scheduleFor(a.scheduleId)?.doctorId===row.id).length+' 项';if(k==='checkinLocation')return row.checkinLocation||state.hospitals.find(h=>h.id===row.hospitalId)?.address||'待完善';if(k==='doctorId')return row[k]?userName(row[k]):'院内协作（未指定）';if(k==='studentId')return userName(row[k]);if(k==='subject')return row.isSimulated?'预置问诊 · '+row[k]:row[k];if(k==='hospitalId')return hospitalName(row[k]);if(k==='typeId')return typeName(row[k]);if(k==='time')return `${row.start}–${row.end}`;if(k==='scheduleId'){const s=scheduleFor(row[k]);return s?`${s.date} ${s.start}`:'—'}if(k==='version')return 'V'+row[k];return row[k]??'—'}
 // 【前端】【体检排班】管理员通用编辑入口，根据资源类型组装字段、关联医生与排班分工。
 function editEntity(row){const c=config.value;let fields=[],values={...row};const enabled={key:'enabledValue',label:'状态',type:'select',options:['启用','停用'],required:true};values.enabledValue=row?.enabled===false?'停用':'启用';
+ // 【前端】 【人员与账号】首次创建时指定账号角色，编辑已有人员时保留原角色。
  if(['users','doctors'].includes(currentPage.value)){fields=[{key:'name',label:'姓名',required:true},{key:'number',label:'学号 / 工号',required:true},{key:'role',label:'角色',type:'select',options:['学生','医生','管理员'],required:true},{key:'department',label:'班级 / 所属单位',required:true},{key:'phone',label:'联系方式',required:true},enabled];values.role||=currentPage.value==='doctors'?'医生':'学生';if(row||currentPage.value==='doctors')fields=fields.filter(f=>f.key!=='role')}
+ // 【前端】 【校医院科室】校内科室与院外机构共用编辑表单，由 kind 区分用途。
  if(currentPage.value==='hospitals')fields=[{key:'kind',label:'机构用途',type:'select',options:[{value:'campus',label:'校内科室'},{value:'external',label:'院外协作机构'}],required:true},{key:'description',label:'服务说明',type:'textarea',wide:true,maxlength:1000},{key:'name',label:'科室 / 机构名称',required:true,wide:true},{key:'address',label:'服务地址',required:true,wide:true},{key:'phone',label:'联系电话',required:true},{key:'hours',label:'服务时间',required:true},enabled]
+ // 【前端】 【体检类型】设置体检时长和项目说明，保存时将 types 交给 saveEntity。
  if(currentPage.value==='types')fields=[{key:'name',label:'体检类型名称',required:true},{key:'duration',label:'预计时长（分钟）',type:'number',required:true,min:5,max:300},{key:'description',label:'体检项目说明',type:'textarea',required:true,wide:true},{key:'preparation',label:'检查准备要求',type:'textarea',required:true,wide:true},{key:'serviceFlow',label:'到场流程（每行一步）',type:'textarea',required:true,wide:true,rows:5,maxlength:2000},enabled];if(currentPage.value==='types')values.serviceFlow||='提交预约并等待确认\n按预约时间到报到地点核验身份\n按照现场指引完成检查\n医生审核归档后，在健康档案查看结果'
+ // 【前端】 【体检排班】根据所选科室筛选负责医生，再配置日期、时段、容量和分项人员。
  if(currentPage.value==='schedules'){fields=[{key:'hospitalId',label:'校内科室',type:'select',options:state.hospitals.filter(x=>x.enabled&&x.kind==='campus'||x.id===row?.hospitalId).map(x=>({value:x.id,label:x.name})),required:true},{key:'typeId',label:'体检类型',type:'select',options:state.examTypes.filter(x=>x.enabled||x.id===row?.typeId).map(x=>({value:x.id,label:x.name})),required:true},{key:'date',label:'体检日期',type:'date',required:true},{key:'capacity',label:'总名额',type:'number',required:true,min:Math.max(1,row?.reserved||0),max:500},{key:'start',label:'开始时间',type:'time',required:true},{key:'end',label:'结束时间',type:'time',required:true},{key:'status',label:'开放状态',type:'select',options:['开放','关闭'],required:true}];values={date:dateAfter(3),start:'08:30',end:'11:30',capacity:30,status:'开放',hospitalId:'H001',typeId:'E001',...values}}
  if(currentPage.value==='schedules'){values.team=row?.team?JSON.parse(JSON.stringify(row.team)):null;fields.push({key:'doctorId',label:'负责医生',type:'select',options:v=>state.users.filter(u=>u.role==='医生'&&u.enabled&&u.hospitalId===v.hospitalId).map(u=>({value:u.id,label:u.name+' · '+(u.externalHospitalId?'外聘 · '+hospitalName(u.externalHospitalId):u.department)})),required:v=>v.status==='开放'||!!v.team},{key:'team',type:'examTeam'},{key:'checkinLocation',label:'具体报到地点（留空使用医院地址）',wide:true,maxlength:240},{key:'notes',label:'到场补充说明',type:'textarea',wide:true,maxlength:1000});values.doctorId||=routeQuery.value.doctor||'';if(!row&&values.doctorId)values.hospitalId=state.users.find(u=>u.id===values.doctorId)?.hospitalId||values.hospitalId;if(routeQuery.value.type&&!row)values.typeId=routeQuery.value.type}
+ // 【前端】 【医生管理】新增和编辑医生时分别选择校内接诊科室和外聘来源，保存及启停都提交到 users。
  if(['users','doctors'].includes(currentPage.value)){
   const departments=state.hospitals.filter(h=>h.enabled&&h.kind==='campus')
   const previous=legacyOrigin(row)
@@ -97,11 +110,14 @@ function editEntity(row){const c=config.value;let fields=[],values={...row};cons
  openForm({title:`${row?'编辑':'新增'}${c.singular}`,description:currentPage.value==='schedules'?'同一医生的排班时间不能重叠，前一场结束后可立即安排下一场。已有预约的排班只能调整容量或关闭；需要更改医生或地点时，请关闭原时段并另建排班。':['users','doctors'].includes(currentPage.value)?(row?'账号角色已确定，可更新个人资料和启用状态。':'请为新账号单独设置初始密码，首次登录时须修改。'):'资料保存到项目数据库，历史业务引用会保留。',fields,values,onSubmit:async v=>{const data={...v,enabled:v.enabledValue==='启用'};delete data.enabledValue;if(['users','doctors'].includes(currentPage.value))data.externalHospitalId=data.role==='医生'&&data.externalHospitalId!=='internal'?data.externalHospitalId:'';await saveEntity(currentPage.value==='doctors'?'users':currentPage.value,row,data)}})
 }
 function toggle(row){confirmAction(row.enabled?'停用确认':'启用确认','状态变更将保存到数据库；已产生的历史记录会保留。',()=>toggleEntity(currentPage.value==='doctors'?'users':currentPage.value,row),row.enabled?'确认停用':'确认启用')}
+// 【前端】 【预约管理】确认、拒绝和取消预约前核对当前记录，写入后刷新余号。
 function confirmAppointment(a){confirmAction('确认体检预约',`${userName(a.studentId)} · ${a.appointmentNumber}。确认前请核对排班安排。`,()=>confirmAppointmentApi(a),'确认预约')}
 function cancel(a){openForm({title:a.status==='待确认'?'拒绝预约':'取消预约',description:'操作后释放本次预约占用的名额，历史记录保留。',fields:[{key:'reason',label:'处理原因',type:'textarea',required:true,wide:true}],submitText:'确认处理',onSubmit:v=>a.status==='待确认'?appointmentAction(a,'reject',v.reason):cancelAppointment(a,v.reason)})}
+// 【前端】【导出】按当前筛选结果和可见列生成 CSV，完整业务 JSON 由数据与备份页导出。
 function exportCsv(){const c=config.value;if(!c)return;const quote=v=>'"'+(/^[\s]*[=+@-]/.test(String(v??''))?"'"+String(v??''):String(v??'')).replaceAll('"','""')+'"';const csv='\uFEFF'+[c.columns.map(x=>quote(x[1])).join(','),...rows.value.map(r=>c.columns.map(([k])=>quote(k==='enabled'?(r.enabled?'启用':'停用'):value(r,k))).join(','))].join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=titles[currentPage.value]+'_'+DEMO_DAY+'.csv';a.click();URL.revokeObjectURL(url);notify('筛选结果已导出为 CSV。')}
 // 【前端】功能模块 · 健康问卷创建与编辑功能实现
 // 【前端】【健康问卷】进入设计器，保存问卷版本后可发布、关闭或查看回收结果。
+// 【前端】【问卷管理】新建、编辑或复制问卷，交给 SurveyDesigner 编排题目，发布后冻结版本。
 function surveyEdit(source,clone=false){
  const start=state.serverDate||DEMO_DAY
  const copy=source?JSON.parse(JSON.stringify(source)):{
@@ -131,11 +147,15 @@ async function surveySaved(id){
 function publishSurvey(s){confirmAction('发布问卷',`发布《${s.title}》V${s.version}后题目冻结，同系列旧版本停止接收新回答。`,()=>publishSurveyApi(s),'确认发布')}
 function closeSurvey(s){confirmAction('关闭问卷','停止接收新的回答，保留已有答案与审核历史。',()=>closeSurveyApi(s),'确认关闭')}
 // 【前端】【账号权限】管理员从人员列表发起密码重置。
+// 【前端】【重置密码】管理员设置新初始密码，下次登录时该用户需修改密码。
 function passwordReset(user){openForm({title:'重置账号密码',description:`为 ${user.name} 设置新的初始密码，下次登录时需要修改。`,fields:[{key:'password',label:'新初始密码',type:'password',required:true,wide:true,maxlength:72}],onSubmit:v=>resetUserPassword(user,v.password)})}
+// 【前端】【问卷回答】按问卷编号切换至回收结果，答卷详情使用提交时的快照。
 function viewAnswers(s){answersSurvey.value=s.id;nextTick(()=>document.querySelector('.survey-responses')?.scrollIntoView({block:'start'}))}
 function closeAnswers(){answersSurvey.value='';window.scrollTo(0,0)}
 function useLifestyleTemplate(){const source=state.surveys.find(s=>s.id==='CHLIFE_V3');if(!source){notify('问卷模板尚未载入，请刷新后重试。');return}surveyEdit(source,true);editor.value.seriesCode='';editor.value.version=1;editor.value.title='校园生活习惯自评（新问卷）';editor.value.start=state.serverDate||DEMO_DAY;editor.value.end=dateAfter(20)}
+// 【前端】 【问诊管理】根据链接中的 consultation 打开会话详情，同时展示复核意见和归档情况。
 const selectedConsultation=computed(()=>state.consultations.find(c=>c.id===routeQuery.value.consultation))
+// 【前端】 【评级与风险记录】根据评估编号查找记录，详情可追溯到提交时的问卷。
 const selectedAssessment=computed(()=>state.assessments.find(a=>a.id===routeQuery.value.assessment))
 const consultationTitle=consultation=>consultation?.isSimulated?'预置问诊 · '+consultation.subject:consultation?.subject||''
 watch([currentPage,routeQuery],()=>{if(currentPage.value!=='surveys'){answersSurvey.value='';return}if(routeQuery.value.submission){const submission=state.submissions.find(s=>s.id===routeQuery.value.submission);if(submission){answersSurvey.value=submission.surveyId;nextTick(()=>document.querySelector('.survey-responses')?.scrollIntoView({block:'start'}))}}})

@@ -15,6 +15,7 @@ const emit=defineEmits(['task','accept','open'])
 const today=computed(()=>state.serverDate||DEMO_DAY)
 const dateLabel=computed(()=>new Date(today.value+'T12:00:00').toLocaleDateString('zh-CN',{dateStyle:'full'}))
 const {entries,matches,count}=useDoctorAppointments()
+// 【前端】 【医生工作台】分别统计问诊、预约、体检录入与问卷审核的待办，点击后进入对应队列。
 const tasks=computed(()=>[
   {id:'waiting',label:'待接诊',icon:'chat',value:props.waiting.length},
   {id:'active',label:'进行中问诊',icon:'users',value:props.active.length},

@@ -36,6 +36,7 @@ public class AuthService {
     public String cookie(HttpServletRequest request){if(request.getCookies()!=null)for(var cookie:request.getCookies())if(COOKIE.equals(cookie.getName()))return cookie.getValue();return "";}
     public Map<String,Object> session(HttpServletRequest request){String token=cookie(request);if(token.length()!=64)throw new ApiException(401,"请先登录。");var s=db.optional("SELECT u.*,s.csrf_token,s.token_hash FROM auth_sessions s JOIN sys_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND u.enabled=TRUE",hash(token));if(s==null)throw new ApiException(401,"登录已过期或账号已停用，请重新登录。");return s;}
     void setCookie(HttpServletResponse response,String token,Duration age){response.addHeader(HttpHeaders.SET_COOKIE,ResponseCookie.from(COOKIE,token).httpOnly(true).secure(secure).sameSite("Strict").path("/api").maxAge(age).build().toString());}
+    // 【后端】【注册】自助注册仅创建学生账号，同时建立当前会话。
     @Transactional
     // 【后端】【账号权限】处理新用户注册与初始资料。
     public Map<String,Object> register(Map<String,Object> values,HttpServletRequest request,HttpServletResponse response){
@@ -61,6 +62,7 @@ public class AuthService {
         attempts.remove(address+":"+username);
         return createSession(user,request,response);
     }
+    // 【后端】【登录】核对账号状态和口令，再创建会话。
     @Transactional
     // 【后端】【账号权限】验证登录信息后创建会话，退出与改密在下方处理。
     public Map<String,Object> login(Map<String,Object> values,HttpServletRequest request,HttpServletResponse response){
@@ -82,7 +84,9 @@ public class AuthService {
         db.insert("auth_sessions",map("token_hash",hash(token),"user_id",user.get("id"),"csrf_token",csrf,"expires_at",java.sql.Timestamp.from(Instant.now().plus(Duration.ofHours(8))),"created_at",now()));
         setCookie(response,token,Duration.ofHours(8));Actor actor=Actor.from(user);audit(actor,"登录系统",actor.id(),"以"+WorkspaceService.roleLabel(actor.role())+"身份登录校园健康平台");return map("user",actor.view(),"csrfToken",csrf);
     }
+    // 【后端】【退出登录】注销当前会话，清理客户端登录标识。
     public void logout(HttpServletRequest request,HttpServletResponse response){String token=cookie(request);if(token.length()==64)db.update("DELETE FROM auth_sessions WHERE token_hash=?",hash(token));setCookie(response,"",Duration.ZERO);}
+    // 【后端】【修改密码】验证旧密码并更新口令，注销已有会话。
     @Transactional
     public void changePassword(Actor actor,Map<String,Object> values,HttpServletRequest request,HttpServletResponse response){
         String old=text(values,"currentPassword",128),next=text(values,"newPassword",128);passwordPolicy(next);

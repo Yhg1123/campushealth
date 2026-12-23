@@ -71,6 +71,7 @@ public class AppointmentService {
     }
 
     // 【后端】功能模块 · 预约状态流转与名额管理功能开发
+    // 【后端】【预约管理】确认预约前核对责任医生、预约版本与当前状态。
     @Transactional public void confirm(Actor actor,String id,Map<String,Object> request){
         actor.require("admin","doctor");
         var b=lockAppointment(id);
@@ -100,6 +101,7 @@ public class AppointmentService {
     }
 
     // 【后端】功能模块 · 预约改期。先锁学生，再按固定顺序锁两个排班，任何一步失败都回滚原名额。
+    // 【后端】【预约改期】校验原时段和新时段，在同一事务内调整名额。
     @Transactional public Object reschedule(Actor actor,String id,Map<String,Object> request){
         actor.require("student");
         String targetId=scheduleId(request);
@@ -142,6 +144,7 @@ public class AppointmentService {
         auth.audit(actor,"拒绝体检预约",id);
     }
 
+    // 【后端】【取消预约】区分学生取消和管理端处理，核对预约状态后释放名额。
     @Transactional public void cancel(Actor actor,String id,Map<String,Object> request){
         actor.require("student","admin");
         var b=lockAppointment(id);
@@ -257,6 +260,7 @@ public class AppointmentService {
     }
 
     // 【后端】【体检登记】打开录入页时按医生读取草稿与版本，写入时再比对版本。
+    // 【后端】【体检结果录入】读取本人可填写的体检项目和草稿版本，分项提交与最终归档分开校验。
     @Transactional public Object examDraft(Actor actor,String id){
         var entry=examBooking(actor,id);
         var b=entry.booking();
@@ -384,6 +388,7 @@ public class AppointmentService {
     }
 
     // 【后端】功能模块 · 体检结果录入与健康档案管理开发
+    // 【后端】【体检结果】校验分项完成情况，将最终报告写入学生档案。
     @Transactional public void result(Actor actor,String id,Map<String,Object> request){
         var entry=examBooking(actor,id);
         var b=entry.booking();

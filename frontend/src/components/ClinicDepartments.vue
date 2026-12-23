@@ -9,6 +9,7 @@ defineEmits(['edit','toggle'])
 const kind=defineModel('kind',{type:String,required:true})
 const search=ref('')
 const rows=computed(()=>state.hospitals.filter(h=>(h.kind||'campus')===kind.value&&(!search.value||[h.name,h.description,h.address].join(' ').includes(search.value))))
+// 【前端】【校医院科室】校内按接诊科室统计医生，院外按聘用来源关联医生。
 const doctors=id=>state.users.filter(u=>u.role==='医生'&&(kind.value==='campus'?u.enabled&&u.hospitalId===id:u.externalHospitalId===id||u.hospitalId===id))
 </script>
 <template><div class="clinic-directory"><section class="panel"><div class="tabs"><button :class="{active:kind==='campus'}" @click="kind='campus'">校医院科室</button><button :class="{active:kind==='external'}" @click="kind='external'">院外协作机构</button></div><div class="filters"><label class="filter-field grow">{{kind==='campus'?'查找科室':'查找协作机构'}}<div class="search-input"><UiIcon name="search" :size="16"/><input v-model="search" :aria-label="kind==='campus'?'查找科室':'查找协作机构'" placeholder="搜索名称、服务或地点"/></div></label></div></section>

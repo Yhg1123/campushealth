@@ -14,6 +14,7 @@ const errorPanel=ref(null)
 watch(error,async value=>{if(value){await nextTick();errorPanel.value?.focus();errorPanel.value?.scrollIntoView({block:'nearest'})}})
 const kinds=[{id:'booking',label:'体检活动',icon:'calendar',hint:'关联科室、项目与预约时段'},{id:'survey',label:'问卷提醒',icon:'clipboard',hint:'提醒填写，可自动隐藏已提交内容'},{id:'notice',label:'校园公告',icon:'bell',hint:'发布通知与完整活动说明'}]
 const placement=ref('home'),mobilePreview=ref(false)
+// 【前端】【活动与海报】根据展示位置切换工作台活动和登录页海报，两类列表分别维护。
 const isLogin=computed(()=>placement.value==='login')
 const entity=computed(()=>isLogin.value?'login-banners':'banners')
 const collection=computed(()=>isLogin.value?state.loginBanners:state.banners)
@@ -23,6 +24,7 @@ const types=computed(()=>state.examTypes.filter(t=>t.enabled))
 const slots=computed(()=>state.schedules.filter(s=>s.status==='开放'&&s.date>=(state.serverDate||DEMO_DAY)&&(!editor.value.hospitalId||s.hospitalId===editor.value.hospitalId)&&(!editor.value.typeId||s.typeId===editor.value.typeId)))
 const surveys=computed(()=>state.surveys.filter(s=>s.status==='已发布'))
 const displayCount=computed(()=>collection.value.filter(b=>b.displayStatus==='展示中').length)
+// 【前端】【登录页海报】编辑时按展示位置初始化图片、文案、展示期限和跳转设置。
 function edit(row){
   error.value=''
   mobilePreview.value=false
@@ -38,6 +40,7 @@ function targetChanged(){editor.value.scheduleId=''}
 function chooseSlot(){const s=state.schedules.find(s=>s.id===editor.value.scheduleId);if(s){editor.value.hospitalId=s.hospitalId;editor.value.typeId=s.typeId}}
 function preset(){editor.value.imageId='';editor.value.imageUrl='';if(editor.value.presentation==='poster')editor.value.presentation='cover'}
 async function upload(event){const file=event.target.files?.[0];event.target.value='';if(!file)return;error.value='';if(file.size>4*1024*1024){error.value='图片不能超过4MB。';return}uploading.value=true;try{const body=new FormData();body.append('file',file);const image=await api('/poster-images',{method:'POST',body,timeout:60000});editor.value.imageId=image.id;editor.value.imageUrl=image.url}catch(e){error.value=e.message}finally{uploading.value=false}}
+// 【前端】 【活动与海报】保存海报时根据展示位置选择 banners 或 login-banners。
 async function save(){error.value='';busy.value=true;try{await saveEntity(entity.value,original.value,editor.value);editor.value=null}catch(e){error.value=e.message}finally{busy.value=false}}
 function toggle(row){
   const target=entity.value

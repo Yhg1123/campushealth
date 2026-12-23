@@ -18,6 +18,7 @@ const templates=computed(()=>{
   }
   return [...options.values()]
 })
+// 【前端】 【体检分工】从排班表单创建分组，再指定组长和各分项人员。
 function createGroup(){
   if(!team.value)team.value={name:'',members:[member(props.form.doctorId),member('')]}
 }

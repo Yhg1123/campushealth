@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 
 export async function testAttendance({admin,student,doctor,other,databaseQuery,schema,mark}){
+ // 【后端测试】【找医生】学生仅能读取校内医生对外公布的接诊信息。
  const before=await student.get(),entry=w=>w.doctorAvailability.find(d=>d.id==='D001')
  assert.equal(before.doctorAttendance,null);assert.equal(entry(before).onDuty,false)
  assert.ok(!before.doctorAvailability.some(d=>d.id==='D002'),'院外医生不显示为校内接诊医生')
@@ -14,12 +15,14 @@ export async function testAttendance({admin,student,doctor,other,databaseQuery,s
  }
  await assertOff()
  const values={location:'隔离检查：综合楼二层201室',endTime:'23:59',note:'按已确认的预约到场，先到前台报到。',doctorId:'D002',hospitalId:'H002'}
+ // 【后端测试】【签到与签退】验证签到权限、班次时间、重复签到及签退结果。
  await student.post('/doctor-attendance/check-in',values,403);await admin.post('/doctor-attendance/check-in',values,403);await other.post('/doctor-attendance/check-in',values,400)
  await doctor.post('/doctor-attendance/check-in',{...values,location:''},400)
  await doctor.post('/doctor-attendance/check-in',{...values,endTime:'25:00'},400)
  await doctor.post('/doctor-attendance/check-in',{...values,endTime:before.serverTime.slice(0,5)},400)
  const checkins=await Promise.allSettled([doctor.post('/doctor-attendance/check-in',values),doctor.post('/doctor-attendance/check-in',values)])
  assert.equal(checkins.filter(x=>x.status==='fulfilled').length,1);assert.match(checkins.find(x=>x.status==='rejected').reason.message,/409/)
+ // 【后端测试】【医生工作台】核对当前班次与医生在线状态。
  let mine=await doctor.get(),shift=mine.doctorAttendance.current
  assert.equal(shift.doctorId,'D001');assert.equal(shift.hospitalId,'H001');assert.equal(mine.doctorPresence.online,true)
  assert.equal(mine.doctorPresence.available,true);assert.equal(mine.doctorPresence.attendanceId,shift.id)
