@@ -1,0 +1,16 @@
+/* 【智能候诊】候诊提示、智能回复和交接内容的显示样式。 */
+.doctor-availability{display:inline-flex;align-items:center;gap:7px;padding:7px 9px;border:1px solid #dcebe6;border-radius:7px;color:#29816a;background:#f3faf7;font-size:11px;white-space:nowrap}.presence-dot{width:6px;height:6px;background:#299d7e;border-radius:50%}.doctor-availability.away{color:#7c8799;background:#f6f7fa;border-color:#e5e9ef}.doctor-availability.away .presence-dot{background:#9aa6b5}.doctor-availability:focus-visible,.assistant-switch:focus-visible{outline:2px solid #7c8fe8;outline-offset:3px}
+.assistant-brief{margin:0 24px 16px;padding:12px 15px;background:#f8f7fe;border:1px solid #e8e3f8;border-radius:8px}.assistant-brief>p{white-space:pre-wrap;font-size:12px;line-height:1.85;color:#5f5e78;margin:12px 0;overflow-wrap:anywhere}.assistant-brief>small{font-size:10px;line-height:1.8;color:#9590aa}.message.ai .avatar{background:#ece8fb;color:#7967b2;font-size:11px}.message.ai .bubble{border-color:#e5dff5;background:#faf8ff;color:#645e7f}.message.ai .message-meta strong{color:#7c71ac}.ai-message-source{display:block;font-size:10px;color:#9b91b7;margin-top:6px}.assistant-typing{font-size:11px;color:#8d83ad;display:flex;gap:8px;align-items:center;padding:10px 0}.field.checkbox-field{display:grid;grid-template-columns:18px 1fr;gap:7px 10px;align-items:start;padding:14px;border:1px solid #e4e7f3;border-radius:8px;background:#fafbff}.checkbox-field>input[type=checkbox]{grid-column:1;grid-row:1;width:16px;height:16px;min-height:0;padding:0;margin:2px 0 0;accent-color:#4677e7}.checkbox-field>span{grid-column:2;font-size:13px}.checkbox-field>small{grid-column:2;line-height:1.8}
+@media(max-width:760px){.presence-label{display:none}.doctor-availability{gap:5px;padding:7px}}
+.assistant-brief>h3{font-size:15px;color:#665b97}.record-drawer .assistant-brief{margin:0;padding:20px;background:white}.record-drawer .assistant-brief>p{font-size:14px;line-height:1.9}
+.chat-actions .assistant-switch,.chat-actions .assistant-brief-trigger{color:#6550a1;border-color:#e0d9f6;background:#fff}
+.chat-actions .assistant-switch[aria-pressed="true"],.chat-actions .assistant-brief-trigger{background:#f6f3ff}
+.chat-actions .assistant-switch:hover:not(:disabled),.chat-actions .assistant-brief-trigger:hover{background:#eee9ff;border-color:#bfb1e9;color:#574099}
+.chat-actions .assistant-switch:disabled{opacity:.6;cursor:not-allowed}
+.chat-actions .assistant-brief-trigger:focus-visible{outline:2px solid #9683c6;outline-offset:2px}
+.chat-assistant-active{color:#6550a1;font-size:11px}
+.chat-handoff-note{padding:8px 16px;background:#f6f3ff;color:#6550a1;font-size:12px}
+.assistant-error{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:8px 16px;padding:8px 10px;border:1px solid #f3d4d1;border-radius:7px;background:#fff4f2;color:#9b4b43;font-size:12px;line-height:1.6;max-height:30%;overflow:auto;flex:none}
+.assistant-error strong{flex:none;color:#ad433c;font-size:11px}
+.assistant-error span{flex:1;min-width:0}
+.assistant-error button{color:#8b4842}
