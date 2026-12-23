@@ -1,0 +1,28 @@
+[Unit]
+Description=Campus Health MinIO private poster storage
+After=network.target
+
+[Service]
+User=campusminio
+Group=campusminio
+StateDirectory=campus-minio
+StateDirectoryMode=0700
+EnvironmentFile=/etc/campus-health/minio.env
+Environment=MINIO_BROWSER=off
+Environment=GOMEMLIMIT=400MiB
+Environment=GOMAXPROCS=2
+Environment=MINIO_API_REQUESTS_MAX=4
+ExecStart=/usr/local/bin/campus-minio server --address 127.0.0.1:9000 /var/lib/campus-minio
+MemoryHigh=384M
+MemoryMax=608M
+Restart=on-failure
+RestartSec=5
+UMask=0077
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
